@@ -269,16 +269,63 @@ describe('Solana RPC balance proxy & Jupiter Swap V2 API', () => {
     }
   });
 
-  it('validates canonical Solana base58 addresses strictly and rejects malformed ones', async () => {
+  it('validates canonical Solana base58 addresses strictly and rejects malformed, 31-byte, and 33-byte strings', async () => {
+    const encodeBase58 = (bytes: Uint8Array): string => {
+      const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+      let leadingZeros = 0;
+      while (leadingZeros < bytes.length && bytes[leadingZeros] === 0) {
+        leadingZeros += 1;
+      }
+      const digits: number[] = [];
+      for (let i = leadingZeros; i < bytes.length; i += 1) {
+        let carry = bytes[i] ?? 0;
+        for (let j = 0; j < digits.length; j += 1) {
+          carry += (digits[j] ?? 0) << 8;
+          digits[j] = carry % 58;
+          carry = Math.floor(carry / 58);
+        }
+        while (carry > 0) {
+          digits.push(carry % 58);
+          carry = Math.floor(carry / 58);
+        }
+      }
+      let encoded = '1'.repeat(leadingZeros);
+      for (let i = digits.length - 1; i >= 0; i -= 1) {
+        encoded += alphabet[digits[i] ?? 0];
+      }
+      return encoded;
+    };
+
+    const max32Bytes = 'JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG'; // 0xff * 32 (44 chars, 32 bytes)
+    const min33Bytes = 'JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFH'; // 2^256 (44 chars, 33 bytes!)
+    const max31Bytes = encodeBase58(new Uint8Array(31).fill(0xff)); // 43 chars, 31 bytes!
+    const exact33ZeroLead = encodeBase58(Uint8Array.from([0, ...new Array<number>(32).fill(0xff)])); // 33 bytes
+
+    expect(encodeBase58(new Uint8Array(32).fill(0xff))).toBe(max32Bytes);
+    expect(max31Bytes.length).toBeGreaterThanOrEqual(32);
+    expect(min33Bytes.length).toBe(44);
+
+    // Valid exact 32-byte canonical Solana addresses
     expect(isValidSolanaAddress(SYSTEM_PROGRAM_WALLET)).toBe(true);
+    expect(isValidSolanaAddress(`${'1'.repeat(31)}2`)).toBe(true);
     expect(isValidSolanaAddress(SAMPLE_WALLET)).toBe(true);
     expect(isValidSolanaAddress(USDC_MINT)).toBe(true);
+    expect(isValidSolanaAddress(max32Bytes)).toBe(true);
 
-    // Invalid base58 chars (0, O, I, l), wrong lengths, whitespace, empty
+    // Invalid byte lengths (31 bytes, 33 bytes, 24 bytes) even when string length is 32..44 chars
+    expect(isValidSolanaAddress(max31Bytes)).toBe(false);
+    expect(isValidSolanaAddress(min33Bytes)).toBe(false);
+    expect(isValidSolanaAddress(exact33ZeroLead)).toBe(false);
+    expect(isValidSolanaAddress('1'.repeat(31))).toBe(false); // 31 zero bytes
+    expect(isValidSolanaAddress('1'.repeat(33))).toBe(false); // 33 zero bytes
+    expect(isValidSolanaAddress('2'.repeat(32))).toBe(false); // 32 chars, only 24 decoded bytes
+    expect(isValidSolanaAddress('z'.repeat(44))).toBe(false); // 44 chars, 33 decoded bytes
+
+    // Invalid base58 chars (0, O, I, l), non-ASCII, whitespace, empty
     expect(isValidSolanaAddress('')).toBe(false);
     expect(isValidSolanaAddress('not-a-solana-address')).toBe(false);
     expect(isValidSolanaAddress('0OIl1111111111111111111111111111')).toBe(false);
-    expect(isValidSolanaAddress('1111111111111111111111111111111')).toBe(false); // 31 chars
+    expect(isValidSolanaAddress(`${'1'.repeat(31)}é`)).toBe(false);
     expect(isValidSolanaAddress(` ${SAMPLE_WALLET} `)).toBe(false);
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch');

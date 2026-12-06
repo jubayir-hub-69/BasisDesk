@@ -1,4 +1,3 @@
-import { PublicKey } from '@solana/web3.js';
 import { ASSET_REGISTRY, USDC_DECIMALS, USDC_MINT } from '@/lib/assets';
 import { atomicToDecimal } from '@/lib/clients/jupiter';
 import type { DbClient } from '@/lib/db';
@@ -19,6 +18,18 @@ export const DEFAULT_SOLANA_RPC_TIMEOUT_MS = 12_000 as const;
 
 const UNSIGNED_INT_REGEX = /^\d+$/;
 const UNSIGNED_DECIMAL_REGEX = /^\d+(?:\.\d+)?$/;
+
+const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const BASE58_LOOKUP = (() => {
+  const table = new Int8Array(128);
+  table.fill(-1);
+  for (let i = 0; i < BASE58_ALPHABET.length; i += 1) {
+    table[BASE58_ALPHABET.charCodeAt(i)] = i;
+  }
+  return table;
+})();
+
+const SOLANA_PUBKEY_BYTE_LENGTH = 32;
 
 export type WalletTokenSymbol = 'SOL' | 'WSOL' | 'USDC' | 'JUP' | 'BONK' | 'WIF';
 
@@ -155,7 +166,54 @@ export function shortenSolanaAddress(address: string): string {
 }
 
 /**
- * Validate a canonical base58-encoded 32-byte Solana public key using `@solana/web3.js`.
+ * Decode a canonical Bitcoin/Solana Base58 string into raw big-endian bytes without
+ * external dependencies. Returns `null` on invalid characters or empty input.
+ */
+function decodeBase58(value: string): Uint8Array | null {
+  if (value.length === 0) {
+    return null;
+  }
+
+  let leadingZeros = 0;
+  while (leadingZeros < value.length && value.charCodeAt(leadingZeros) === 49) {
+    leadingZeros += 1;
+  }
+
+  // Little-endian base-256 accumulator for the non-leading-'1' suffix.
+  const bytes: number[] = [];
+  for (let i = leadingZeros; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code >= 128) {
+      return null;
+    }
+    const digit = BASE58_LOOKUP[code];
+    if (digit === undefined || digit < 0) {
+      return null;
+    }
+
+    let carry = digit;
+    for (let j = 0; j < bytes.length; j += 1) {
+      carry += (bytes[j] ?? 0) * 58;
+      bytes[j] = carry & 0xff;
+      carry >>= 8;
+    }
+    while (carry > 0) {
+      bytes.push(carry & 0xff);
+      carry >>= 8;
+    }
+  }
+
+  const out = new Uint8Array(leadingZeros + bytes.length);
+  for (let i = 0; i < bytes.length; i += 1) {
+    out[leadingZeros + i] = bytes[bytes.length - 1 - i] ?? 0;
+  }
+  return out;
+}
+
+/**
+ * Validate a canonical base58-encoded 32-byte Solana public key using a pure,
+ * zero-dependency Base58 decoder (matching `@solana/web3.js` `PublicKey` strictly
+ * without importing `rpc-websockets` on serverless runtimes).
  */
 export function isValidSolanaAddress(address: string): boolean {
   if (typeof address !== 'string') {
@@ -164,12 +222,8 @@ export function isValidSolanaAddress(address: string): boolean {
   if (address.length < 32 || address.length > 44 || address.trim() !== address) {
     return false;
   }
-  try {
-    const pubkey = new PublicKey(address);
-    return pubkey.toBase58() === address && pubkey.toBytes().byteLength === 32;
-  } catch {
-    return false;
-  }
+  const decoded = decodeBase58(address);
+  return decoded !== null && decoded.byteLength === SOLANA_PUBKEY_BYTE_LENGTH;
 }
 
 /**
