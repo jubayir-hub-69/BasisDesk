@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/schedules/collect/route.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/matrix/route.ts": {
+      "maxDuration": 300
+    }
+  },
+  "schedules": {
+    "basisdesk-collector": {
+      "schedule": "*/15 * * * *",
+      "function": "api/schedules/collect"
+    }
+  }
+}

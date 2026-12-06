@@ -227,11 +227,12 @@ describe('Phase 2 read-only Next.js API routes', () => {
     });
   });
 
-  it('exports force-dynamic and nodejs runtime on all 4 API routes', () => {
+  it('exports force-dynamic and nodejs runtime on all 4 API routes (and maxDuration=300 on matrix)', () => {
     for (const mod of [matrixRoute, assetRoute, ledgerRoute, healthRoute]) {
       expect(mod.dynamic).toBe('force-dynamic');
       expect(mod.runtime).toBe('nodejs');
     }
+    expect(matrixRoute.maxDuration).toBe(300);
   });
 
   describe('GET /api/matrix', () => {

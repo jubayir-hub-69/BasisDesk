@@ -20,6 +20,7 @@ import {
   computeFundingPercentile30d,
   getFundingRange,
   getLatestFunding,
+  getLatestQuote,
   insertPaperFundingIdempotent,
   listOpenPaperPositions,
   saveMatrixSnapshot,
@@ -74,6 +75,7 @@ export const HOUR_MS = 3_600_000;
 export const SEVEN_DAYS_MS = 7 * 24 * HOUR_MS;
 export const THIRTY_DAYS_MS = 30 * 24 * HOUR_MS;
 export const BACKFILL_MIN_ROWS_30D = 650;
+export const TURSO_QUOTE_FALLBACK_MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes
 
 export const LOCK_TTLS_MS = {
   FUNDING_BACKFILL: 90_000,
@@ -1025,12 +1027,45 @@ export async function runMatrixBuildJob(
         }
       }
 
+      // Hydrate any missing Redis quotes (180s TTL expired during fast Phase-A refresh)
+      // from recent Turso `quote_snapshot` rows ONLY if <= 30 minutes old (never fabricate!).
+      const missingQuoteIndices: number[] = [];
+      for (let i = 0; i < quoteKeyPlan.length; i += 1) {
+        if (!rawQuotes[i]) {
+          missingQuoteIndices.push(i);
+        }
+      }
+
+      const resolvedQuotes: Array<QuoteSnapshotRow | null> = [...rawQuotes];
+      if (missingQuoteIndices.length > 0) {
+        const dbFallbacks = await Promise.all(
+          missingQuoteIndices.map((idx) => {
+            const { asset, sizeUsd, side } = quoteKeyPlan[idx]!;
+            return getLatestQuote(db, asset, sizeUsd, side).catch(() => null);
+          }),
+        );
+
+        for (let j = 0; j < missingQuoteIndices.length; j += 1) {
+          const idx = missingQuoteIndices[j]!;
+          const dbQuote = dbFallbacks[j] ?? null;
+          if (
+            dbQuote &&
+            Number.isFinite(dbQuote.ts) &&
+            dbQuote.ts > 0 &&
+            nowMs - dbQuote.ts <= TURSO_QUOTE_FALLBACK_MAX_AGE_MS &&
+            dbQuote.ts <= nowMs + 60_000
+          ) {
+            resolvedQuotes[idx] = dbQuote;
+          }
+        }
+      }
+
       // Map 24 Jupiter quotes
       const jupiterQuotes: BuildCarryMatrixInput['jupiterQuotes'] = {};
       let latestJupTs: number | null = null;
       for (let i = 0; i < quoteKeyPlan.length; i += 1) {
         const { asset, sizeUsd, side } = quoteKeyPlan[i]!;
-        const quote = rawQuotes[i] ?? null;
+        const quote = resolvedQuotes[i] ?? null;
         const assetMap = jupiterQuotes[asset] ?? {};
         const pair: QuotePairInput = assetMap[sizeUsd] ?? { buy: null, sell: null };
         pair[side] = quote;

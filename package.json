@@ -19,6 +19,7 @@
     "@solana/wallet-adapter-base": "^0.9.28",
     "@solana/wallet-adapter-react": "^0.15.40",
     "@solana/web3.js": "^1.99.0",
+    "@vercel/schedules": "^0.0.3",
     "dotenv": "^18.0.10",
     "ioredis": "^6.1.1",
     "lucide-react": "^1.88.0",
