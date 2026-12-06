@@ -1,0 +1,87 @@
+/* Native modal <dialog> styling for Paper Blotter dialogs.
+   Follows BasisDesk obsidian surfaces (#0E1118) + modern-web-guidance top-layer rules:
+   - overscroll-behavior: contain on dialog:modal & dialog::backdrop (with overflow: hidden)
+   - display scoped strictly to dialog[open]
+   - @starting-style + transition-property with overlay + separate transition-behavior: allow-discrete
+   - [data-closing] fallback for Firefox/Safari exit transitions
+   - scale transforms guarded by prefers-reduced-motion: no-preference */
+
+.modal {
+  margin: auto;
+  padding: 0;
+  width: min(var(--modal-width, 580px), calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(88dvh, 840px);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: #0e1118;
+  color: var(--ink, #e7ebf3);
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal {
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+.modal:modal {
+  overscroll-behavior: contain;
+}
+
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(6px) scale(0.97);
+    }
+  }
+}
+
+.modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(4, 6, 10, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+.modal[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(4, 6, 10, 0.68);
+  backdrop-filter: blur(6px);
+
+  @starting-style {
+    background-color: rgba(4, 6, 10, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal::backdrop {
+    transition-duration: 100ms;
+  }
+}

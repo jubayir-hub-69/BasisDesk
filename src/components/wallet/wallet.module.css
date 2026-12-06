@@ -1,0 +1,79 @@
+/* BasisDesk wallet account panel — native `<dialog popover="auto">` (non-modal, light-dismiss).
+   Pinned under the TopNav's right edge (header is h-14, max-w 1360px, px-4 / sm:px-6).
+   Top-layer enter/exit uses @starting-style + `overlay` / `display` with allow-discrete;
+   translate motion only under prefers-reduced-motion: no-preference. */
+
+.panel {
+  position: fixed;
+  inset: auto;
+  top: 62px;
+  right: 16px;
+  margin: 0;
+  padding: 0;
+  width: min(352px, calc(100vw - 24px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: #0e1118;
+  color: var(--ink, #e7ebf3);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (min-width: 640px) {
+  .panel {
+    right: max(24px, calc((100vw - 1360px) / 2 + 24px));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    translate: 0 -4px;
+  }
+}
+
+.panel:popover-open {
+  display: block;
+  opacity: 1;
+  translate: 0 0;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+
+.panel::backdrop {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition-duration: 80ms;
+  }
+}
+
+/* Connected pill status dot: steady emerald, soft halo. */
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+  flex: none;
+}
