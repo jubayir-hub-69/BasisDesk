@@ -1,9 +1,5 @@
 import type { MatrixVenueSnapshot, VenueId } from '@/lib/types';
-import {
-  formatApr,
-  formatPct,
-  formatTimestampUtc,
-} from '@/components/shell';
+import { formatApr, formatPct, formatTimestampUtc } from '@/components/shell';
 
 const VENUES: ReadonlyArray<{ id: VenueId; short: string; name: string }> = [
   { id: 'hyperliquid', short: 'HL', name: 'Hyperliquid' },
@@ -17,9 +13,9 @@ export interface VenueFundingStripProps {
 
 function rateToneClass(rate: number | null): string {
   if (rate === null || !Number.isFinite(rate) || Math.abs(rate) < 1e-12) {
-    return 'text-ink-3';
+    return 'text-[#9aa7b6]';
   }
-  return rate > 0 ? 'text-pos' : 'text-neg';
+  return rate > 0 ? 'text-[#34d399]' : 'text-[#fbbf24]';
 }
 
 function buildTooltip(name: string, snapshot: MatrixVenueSnapshot | undefined): string {
@@ -37,12 +33,12 @@ function buildTooltip(name: string, snapshot: MatrixVenueSnapshot | undefined): 
 
 /**
  * Compact cross-venue normalized funding comparison strip (`HL 1h`, `BIN 4h/8h`, `BYB 4h/8h`).
- * Uses each venue's verified settlement interval from the live snapshot — never assumed.
+ * Uses each venue's verified settlement interval from the live snapshot and strictly the 8-color palette.
  */
 export function VenueFundingStrip({ venues }: VenueFundingStripProps) {
   return (
     <div
-      className="mt-2 flex flex-wrap items-center gap-1"
+      className="mt-1.5 flex flex-wrap items-center gap-1.5"
       aria-label="Cross-venue normalized current funding APR"
     >
       {VENUES.map(({ id, short, name }) => {
@@ -55,13 +51,13 @@ export function VenueFundingStrip({ venues }: VenueFundingStripProps) {
           <span
             key={id}
             title={buildTooltip(name, snapshot)}
-            className="inline-flex items-center gap-1 rounded border border-white/[0.06] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[10.5px] leading-none tabular-nums"
+            className="bd-num inline-flex items-center gap-1 rounded-[7px] border border-[#1f2733] bg-[#0b0f14] px-2 py-0.5 text-[12px] leading-tight"
           >
-            <span className="text-ink-3">
+            <span className="text-[#9aa7b6]">
               {short}
               {intervalTag ? ` ${intervalTag}` : ''}
             </span>
-            <span className={`font-medium ${rateToneClass(apr)}`}>
+            <span className={`font-semibold ${rateToneClass(apr)}`}>
               {formatApr(apr, { digits: 1 })}
             </span>
           </span>

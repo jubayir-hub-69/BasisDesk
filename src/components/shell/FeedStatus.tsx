@@ -15,12 +15,19 @@ export type FeedState = 'connecting' | 'live' | 'stale' | 'cold' | 'error';
 
 export type FeedDataSource = 'redis' | 'turso_fallback' | 'none';
 
+export type RefreshHandler = () => void | Promise<void>;
+
 export interface FeedStatus {
   state: FeedState;
   /** Matrix snapshot timestamp (epoch ms) — the data timestamp every figure is tied to. */
   updatedAt: number | null;
   stale: boolean;
   dataSource: FeedDataSource | null;
+}
+
+export interface ReportFeedInput extends FeedStatus {
+  /** Optional active-page refresh callback wired into the global footer Refresh button. */
+  onRefresh?: RefreshHandler | null;
 }
 
 const INITIAL_FEED: FeedStatus = {
@@ -34,8 +41,14 @@ interface FeedContextValue {
   feed: FeedStatus;
   /** Number of API calls currently buffered in the Redis ledger (null until first read). */
   ledgerCount: number | null;
-  /** Pages that load `/api/matrix` push their freshest status here for instant header updates. */
-  reportFeed: (next: FeedStatus) => void;
+  /** True while a manual footer refresh is currently running. */
+  refreshing: boolean;
+  /** Pages that load `/api/matrix` or `/api/blotter` push their freshest status (and optional onRefresh) here. */
+  reportFeed: (next: ReportFeedInput) => void;
+  /** Register an active-page refresh handler; returns an unregister cleanup function. */
+  registerRefresh: (handler: RefreshHandler | null) => () => void;
+  /** Trigger the active page's refresh handler (or re-poll `/api/health` if none is registered). */
+  triggerRefresh: () => void;
   refreshLedgerCount: () => void;
 }
 
@@ -67,12 +80,9 @@ export function feedFromMatrix(input: {
 export function FeedStatusProvider({ children }: { children: ReactNode }) {
   const [feed, setFeed] = useState<FeedStatus>(INITIAL_FEED);
   const [ledgerCount, setLedgerCount] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const lastPageReportAt = useRef<number>(0);
-
-  const reportFeed = useCallback((next: FeedStatus) => {
-    lastPageReportAt.current = Date.now();
-    setFeed(next);
-  }, []);
+  const refreshHandlerRef = useRef<RefreshHandler | null>(null);
 
   const loadLedgerCount = useCallback(async () => {
     try {
@@ -81,61 +91,102 @@ export function FeedStatusProvider({ children }: { children: ReactNode }) {
       const body = (await res.json()) as { totalBuffered?: number };
       if (typeof body.totalBuffered === 'number') setLedgerCount(body.totalBuffered);
     } catch {
-      /* header badge is best-effort */
+      /* ledger badge is best-effort */
     }
+  }, []);
+
+  const pollHealth = useCallback(async (force = false) => {
+    if (!force && Date.now() - lastPageReportAt.current < PAGE_REPORT_PRECEDENCE_MS) return;
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      const body = (await res.json()) as HealthBody;
+      const updatedAt = typeof body.updatedAt === 'number' ? body.updatedAt : null;
+      if (updatedAt === null || body.dataSource === 'none') {
+        setFeed({ state: 'cold', updatedAt: null, stale: false, dataSource: 'none' });
+        return;
+      }
+      setFeed({
+        state: body.stale ? 'stale' : 'live',
+        updatedAt,
+        stale: Boolean(body.stale),
+        dataSource: body.dataSource ?? null,
+      });
+    } catch {
+      setFeed((prev) =>
+        prev.state === 'connecting' || force
+          ? { state: 'error', updatedAt: null, stale: false, dataSource: null }
+          : prev,
+      );
+    }
+  }, []);
+
+  const reportFeed = useCallback((next: ReportFeedInput) => {
+    lastPageReportAt.current = Date.now();
+    if (next.onRefresh !== undefined) {
+      refreshHandlerRef.current = next.onRefresh;
+    }
+    setFeed({
+      state: next.state,
+      updatedAt: next.updatedAt,
+      stale: next.stale,
+      dataSource: next.dataSource,
+    });
+  }, []);
+
+  const registerRefresh = useCallback((handler: RefreshHandler | null) => {
+    refreshHandlerRef.current = handler;
+    return () => {
+      if (refreshHandlerRef.current === handler) {
+        refreshHandlerRef.current = null;
+      }
+    };
   }, []);
 
   const refreshLedgerCount = useCallback(() => {
     void loadLedgerCount();
   }, [loadLedgerCount]);
 
-  useEffect(() => {
-    let active = true;
-
-    const pollHealth = async () => {
-      // A page that fetched /api/matrix recently is authoritative.
-      if (Date.now() - lastPageReportAt.current < PAGE_REPORT_PRECEDENCE_MS) return;
+  const triggerRefresh = useCallback(() => {
+    setRefreshing(true);
+    const run = async () => {
       try {
-        const res = await fetch('/api/health', { cache: 'no-store' });
-        const body = (await res.json()) as HealthBody;
-        if (!active) return;
-        const updatedAt = typeof body.updatedAt === 'number' ? body.updatedAt : null;
-        if (updatedAt === null || body.dataSource === 'none') {
-          setFeed({ state: 'cold', updatedAt: null, stale: false, dataSource: 'none' });
-          return;
+        if (refreshHandlerRef.current) {
+          await refreshHandlerRef.current();
+        } else {
+          await pollHealth(true);
         }
-        setFeed({
-          state: body.stale ? 'stale' : 'live',
-          updatedAt,
-          stale: Boolean(body.stale),
-          dataSource: body.dataSource ?? null,
-        });
-      } catch {
-        if (!active) return;
-        setFeed((prev) =>
-          prev.state === 'connecting'
-            ? { state: 'error', updatedAt: null, stale: false, dataSource: null }
-            : prev,
-        );
+        await loadLedgerCount();
+      } finally {
+        setRefreshing(false);
       }
     };
+    void run();
+  }, [pollHealth, loadLedgerCount]);
 
+  useEffect(() => {
     const tick = () => {
-      void pollHealth();
+      void pollHealth(false);
       void loadLedgerCount();
     };
 
     tick();
     const id = window.setInterval(tick, POLL_INTERVAL_MS);
     return () => {
-      active = false;
       window.clearInterval(id);
     };
-  }, [loadLedgerCount]);
+  }, [pollHealth, loadLedgerCount]);
 
   const value = useMemo<FeedContextValue>(
-    () => ({ feed, ledgerCount, reportFeed, refreshLedgerCount }),
-    [feed, ledgerCount, reportFeed, refreshLedgerCount],
+    () => ({
+      feed,
+      ledgerCount,
+      refreshing,
+      reportFeed,
+      registerRefresh,
+      triggerRefresh,
+      refreshLedgerCount,
+    }),
+    [feed, ledgerCount, refreshing, reportFeed, registerRefresh, triggerRefresh, refreshLedgerCount],
   );
 
   return <FeedContext.Provider value={value}>{children}</FeedContext.Provider>;

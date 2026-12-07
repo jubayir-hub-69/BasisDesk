@@ -10,17 +10,16 @@ import {
 import { ApiLedgerDrawer } from './ApiLedgerDrawer';
 import { ComplianceFooter } from './ComplianceFooter';
 import { FeedStatusProvider, useFeedStatus } from './FeedStatus';
-import { StaleBanner } from './StaleBanner';
 import { TopNav } from './TopNav';
 
 export interface AppShellProps {
   children: ReactNode;
-  /** Phase 4 slot: Solana wallet-connect button rendered at the right edge of the header. */
+  /** Optional override for the header wallet control (defaults to `<WalletButton />`). */
   walletSlot?: ReactNode;
 }
 
 function ShellFrame({ children, walletSlot }: AppShellProps) {
-  const { feed, ledgerCount, refreshLedgerCount } = useFeedStatus();
+  const { feed, ledgerCount, refreshing, triggerRefresh, refreshLedgerCount } = useFeedStatus();
   const [ledgerOpen, setLedgerOpen] = useState(false);
 
   const openLedger = useCallback(() => setLedgerOpen(true), []);
@@ -30,10 +29,10 @@ function ShellFrame({ children, walletSlot }: AppShellProps) {
   }, [refreshLedgerCount]);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-[#0b0f14] text-[#e8edf3]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2 focus:text-[13px] focus:text-ink"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-[10px] focus:border focus:border-[#3ea6ff] focus:bg-[#121821] focus:px-4 focus:py-2 focus:text-[14px] focus:font-semibold focus:text-[#e8edf3]"
       >
         Skip to content
       </a>
@@ -43,13 +42,15 @@ function ShellFrame({ children, walletSlot }: AppShellProps) {
         onOpenLedger={openLedger}
         walletSlot={walletSlot ?? <WalletButton />}
       />
-      {feed.stale && feed.state === 'stale' ? (
-        <StaleBanner updatedAt={feed.updatedAt} dataSource={feed.dataSource} />
-      ) : null}
       <div id="main" className="flex-1">
         {children}
       </div>
-      <ComplianceFooter />
+      <ComplianceFooter
+        feed={feed}
+        refreshing={refreshing}
+        onRefresh={triggerRefresh}
+        onOpenLedger={openLedger}
+      />
       <ApiLedgerDrawer open={ledgerOpen} onClose={closeLedger} />
       <WalletConnectModal />
       <SpotSwapModal />
@@ -58,8 +59,8 @@ function ShellFrame({ children, walletSlot }: AppShellProps) {
 }
 
 /**
- * Global application shell: sticky glass header, stale banner, content region,
- * compliance footer, global API Ledger drawer, and Solana wallet/swap overlays.
+ * Global application shell: 72px header, content region, footer with Refresh & API Ledger,
+ * global API Ledger drawer, and Solana wallet/swap overlays.
  */
 export function AppShell({ children, walletSlot }: AppShellProps) {
   return (

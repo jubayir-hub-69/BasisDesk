@@ -95,12 +95,11 @@ interface SwapReceipt {
 }
 
 function formatPriceImpact(pct: number | null): { text: string; tone: string } {
-  if (pct === null || !Number.isFinite(pct)) return { text: EM_DASH, tone: 'text-ink-3' };
+  if (pct === null || !Number.isFinite(pct)) return { text: EM_DASH, tone: 'text-[#9aa7b6]' };
   const abs = Math.abs(pct);
   const formatted = `${pct > 0 ? '+' : ''}${pct.toFixed(abs < 0.1 ? 3 : 2)}%`;
-  if (abs >= 1) return { text: formatted, tone: 'text-neg' };
-  if (abs >= 0.35) return { text: formatted, tone: 'text-amber-300' };
-  return { text: formatted, tone: 'text-ink-2' };
+  if (abs >= 0.35) return { text: formatted, tone: 'text-[#fbbf24]' };
+  return { text: formatted, tone: 'text-[#e8edf3]' };
 }
 
 function describeExecutionError(err: unknown): string {
@@ -119,7 +118,7 @@ function describeExecutionError(err: unknown): string {
  * - Mainnet only for the spot leg; perp leg stays paper-traded (zero exchange keys/custody).
  * - Safe $25 USDC default, mandatory high-notional confirmation at >= $500.
  * - Live quote review before non-custodial wallet signing (base64 -> Uint8Array -> VersionedTransaction).
- * - Post-swap Solscan receipt + 1-click Paper Blotter short perp pairing.
+ * - Post-swap Solscan receipt + 1-click Paper Trading short perp pairing.
  */
 export function SpotSwapModal() {
   const titleId = useId();
@@ -131,7 +130,7 @@ export function SpotSwapModal() {
       open={swapModalOpen}
       onClose={closeSwap}
       labelledBy={titleId}
-      maxWidth="580px"
+      maxWidth="600px"
       busy={busy}
     >
       {swapSession > 0 ? (
@@ -410,61 +409,68 @@ function SpotSwapBody({
 
     return (
       <>
-        <header className="flex items-start justify-between gap-4 border-b border-white/[0.07] px-5 pb-4 pt-5">
+        <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] px-6 pb-4 pt-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="bd-eyebrow">Solana Mainnet Receipt</span>
-              <span className={`bd-pill ${isSuccess ? 'tone-viable' : 'tone-squeeze'}`}>
-                <span className="bd-dot" aria-hidden="true" />
+              <span className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#3ea6ff]">
+                Solana mainnet receipt
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                  isSuccess
+                    ? 'bg-[#0f2a22] text-[#34d399]'
+                    : 'bg-[#241d0c] text-[#fcd679]'
+                }`}
+              >
                 {exec.status}
               </span>
             </div>
-            <h1 id={titleId} className="mt-2 text-[17px] font-semibold tracking-tight text-ink">
-              {isSuccess ? 'Spot Swap Executed on Mainnet' : 'Spot Swap Reported Error'}
+            <h1 id={titleId} className="mt-2 text-[20px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+              {isSuccess ? 'Spot swap executed on mainnet' : 'Spot swap reported error'}
             </h1>
           </div>
           <button
             type="button"
-            className="bd-btn bd-btn-icon shrink-0"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent text-[#9aa7b6] transition-colors duration-150 hover:border-[#3ea6ff] hover:text-[#e8edf3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
             onClick={onClose}
             aria-label="Close swap receipt"
           >
-            <X size={15} aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {/* Status summary box */}
           <div
-            className={`rounded-[12px] border px-4 py-4 ${
+            className={`rounded-[14px] border px-4 py-4 ${
               isSuccess
-                ? 'border-[rgba(16,185,129,0.28)] bg-[rgba(16,185,129,0.06)]'
-                : 'border-[rgba(244,63,94,0.3)] bg-[rgba(244,63,94,0.07)]'
+                ? 'border-[#1f2733] bg-[#0f2a22]'
+                : 'border-[#1f2733] bg-[#241d0c]'
             }`}
           >
             <div className="flex items-start gap-3">
               {isSuccess ? (
-                <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-[#34d399]" aria-hidden="true" />
               ) : (
-                <AlertCircle size={18} className="mt-0.5 shrink-0 text-rose-400" aria-hidden="true" />
+                <AlertCircle size={18} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
               )}
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-2 font-mono text-[15px] font-semibold tabular-nums text-ink">
+                <div className="flex flex-wrap items-baseline gap-2 text-[16px] font-bold tabular-nums text-[#e8edf3]">
                   <span>
                     {formatTokenAmount(executedInUi, inSym)} {inSym}
                   </span>
-                  <ArrowRight size={14} className="text-ink-3" aria-hidden="true" />
-                  <span className={isSuccess ? 'text-pos' : 'text-ink'}>
+                  <ArrowRight size={14} className="text-[#9aa7b6]" aria-hidden="true" />
+                  <span className={isSuccess ? 'text-[#34d399]' : 'text-[#fcd679]'}>
                     {formatTokenAmount(executedOutUi, outSym)} {outSym}
                   </span>
                 </div>
-                <p className="mt-1 font-mono text-[11.5px] tabular-nums text-ink-3">
+                <p className="mt-1 text-[13px] tabular-nums text-[#9aa7b6]">
                   Router {receipt.quote.router ?? 'Jupiter V2'}
                   {exec.slot !== null ? ` · Slot #${exec.slot.toLocaleString('en-US')}` : ''}
                   {receipt.quote.costBps !== null ? ` · ${formatBps(receipt.quote.costBps)}` : ''}
                 </p>
                 {exec.error ? (
-                  <p className="mt-2 text-[12px] text-rose-200">{exec.error}</p>
+                  <p className="mt-2 text-[13px] text-[#fcd679]">{exec.error}</p>
                 ) : null}
               </div>
             </div>
@@ -472,25 +478,23 @@ function SpotSwapBody({
 
           {/* Signature + Solscan */}
           {exec.signature ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.08] bg-[#090c12] px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#1f2733] bg-[#0b0f14] px-4 py-3.5">
               <div className="min-w-0">
-                <div className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">
-                  Transaction Signature
-                </div>
-                <div className="mt-0.5 truncate font-mono text-[12px] text-ink" title={exec.signature}>
+                <div className="text-[12px] font-medium text-[#9aa7b6]">Transaction signature</div>
+                <div className="mt-0.5 truncate text-[14px] font-semibold tabular-nums text-[#e8edf3]" title={exec.signature}>
                   {shortAddress(exec.signature, 10, 10)}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="bd-btn h-7 px-2.5 text-[11.5px]"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#2a3647] bg-transparent px-3.5 text-[14px] font-semibold text-[#e8edf3] transition-colors duration-150 hover:border-[#3ea6ff] hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
                   onClick={() => void handleCopySignature(exec.signature!)}
                 >
                   {sigCopied ? (
-                    <Check size={12} className="text-pos" aria-hidden="true" />
+                    <Check size={14} className="text-[#34d399]" aria-hidden="true" />
                   ) : (
-                    <Copy size={12} aria-hidden="true" />
+                    <Copy size={14} className="text-[#9aa7b6]" aria-hidden="true" />
                   )}
                   <span aria-live="polite">{sigCopied ? 'Copied' : 'Copy'}</span>
                 </button>
@@ -499,10 +503,10 @@ function SpotSwapBody({
                     href={exec.solscanUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bd-btn h-7 border-[rgba(56,189,248,0.32)] bg-[rgba(56,189,248,0.08)] px-2.5 text-[11.5px] text-[#e8f7ff] hover:border-[rgba(56,189,248,0.52)]"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border border-[#3ea6ff] bg-[#1b2a3d] px-4 text-[14px] font-semibold text-[#e8edf3] transition-colors duration-150 hover:bg-[#3ea6ff] hover:text-[#06121f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
                   >
                     <span>View on Solscan</span>
-                    <ExternalLink size={12} aria-hidden="true" />
+                    <ExternalLink size={14} aria-hidden="true" />
                   </a>
                 ) : null}
               </div>
@@ -510,39 +514,52 @@ function SpotSwapBody({
           ) : null}
 
           {/* 1-Click Paper Perp Pairing Callout */}
-          <div className="rounded-[12px] border border-[rgba(56,189,248,0.24)] bg-[rgba(56,189,248,0.05)] p-4">
+          <div className="rounded-[14px] border border-[#1f2733] bg-[#0b0f14] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="bd-eyebrow text-accent">Complete Delta-Neutral Carry</span>
-              <span className="bd-pill tone-accent">Perp Leg: Paper Traded</span>
+              <span className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#3ea6ff]">
+                Complete delta-neutral carry
+              </span>
+              <span className="inline-flex items-center rounded-full bg-[#1b2a3d] px-2.5 py-0.5 text-[12px] font-semibold text-[#3ea6ff]">
+                Perp leg: paper traded
+              </span>
             </div>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-2">
-              Pair your Solana {receipt.asset} spot leg with a paper short perp in the BasisDesk
-              Blotter (2x isolated leverage, zero exchange keys).
+            <p className="mt-2 text-[14px] leading-relaxed text-[#9aa7b6]">
+              Pair your Solana {receipt.asset} spot leg with a paper short perp in Paper Trading
+              (2x isolated leverage, zero exchange keys).
               {receipt.amountUsd < 100
-                ? ' Paper Blotter opens at its $100 minimum notional.'
+                ? ' Paper Trading opens at its $100 minimum notional.'
                 : ''}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <Link
                 href={blotterPairHref}
                 onClick={onClose}
-                className="bd-btn bd-btn-primary"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
               >
-                <span>Pair with Short Perp in Paper Blotter →</span>
+                <span>Pair with short perp in Paper Trading</span>
+                <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
           </div>
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-5 py-3.5">
-          <span className="text-[11.5px] text-ink-3">
-            Wallet balances refreshed automatically via server RPC proxy.
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2733] px-6 py-4">
+          <span className="text-[13px] text-[#9aa7b6]">
+            Wallet balances refreshed via server RPC proxy.
           </span>
-          <div className="flex items-center gap-2">
-            <button type="button" className="bd-btn" onClick={handleResetToNewSwap}>
-              New Swap
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-4 text-[15px] font-semibold text-[#e8edf3] transition-colors duration-150 hover:border-[#3ea6ff] hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
+              onClick={handleResetToNewSwap}
+            >
+              New swap
             </button>
-            <button type="button" className="bd-btn bd-btn-primary" onClick={onClose}>
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
+              onClick={onClose}
+            >
               Done
             </button>
           </div>
@@ -556,68 +573,85 @@ function SpotSwapBody({
 
   return (
     <>
-      <header className="flex items-start justify-between gap-4 border-b border-white/[0.07] px-5 pb-4 pt-5">
+      <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] px-6 pb-4 pt-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="bd-eyebrow">Jupiter Swap V2</span>
-            <span className="bd-pill tone-friction">
-              <span className="bd-dot" aria-hidden="true" />
-              Mainnet Spot Leg
+            <span className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#3ea6ff]">
+              Jupiter Swap V2
             </span>
-            <span className="bd-pill tone-accent">Perp Leg: Paper</span>
+            <span className="inline-flex items-center rounded-full bg-[#241d0c] px-2.5 py-0.5 text-[12px] font-semibold text-[#fcd679]">
+              Mainnet spot leg
+            </span>
+            <span className="inline-flex items-center rounded-full bg-[#1b2a3d] px-2.5 py-0.5 text-[12px] font-semibold text-[#3ea6ff]">
+              Perp leg: paper
+            </span>
           </div>
-          <h1 id={titleId} className="mt-2 text-[17px] font-semibold tracking-tight text-ink">
-            Non-Custodial Solana Spot Swap
+          <h1 id={titleId} className="mt-2 text-[20px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+            Non-custodial Solana spot swap
           </h1>
-          <p className="mt-1 text-[12px] leading-relaxed text-ink-3">
+          <p className="mt-1 text-[13px] leading-relaxed text-[#9aa7b6]">
             Mainnet only for the spot leg, small $25 default size, live quote before signing, never
             holds a key. Perp leg stays on paper — no exchange keys and no custody.
           </p>
         </div>
         <button
           type="button"
-          className="bd-btn bd-btn-icon shrink-0"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent text-[#9aa7b6] transition-colors duration-150 hover:border-[#3ea6ff] hover:text-[#e8edf3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50"
           onClick={onClose}
           disabled={isBusy}
           aria-label="Close spot swap modal"
         >
-          <X size={15} aria-hidden="true" />
+          <X size={16} aria-hidden="true" />
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
         {/* Side toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="bd-seg" role="group" aria-label="Swap direction">
+          <div
+            className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+            role="group"
+            aria-label="Swap direction"
+          >
             <button
               type="button"
               aria-pressed={side === 'buy'}
               disabled={isBusy}
               onClick={() => updateOrderParam(() => setSide('buy'), true)}
+              className={`min-h-[44px] cursor-pointer rounded-[7px] px-3.5 text-[14px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50 ${
+                side === 'buy'
+                  ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                  : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+              }`}
             >
-              Buy Spot (USDC → {asset})
+              Buy spot (USDC → {asset})
             </button>
             <button
               type="button"
               aria-pressed={side === 'sell'}
               disabled={isBusy}
               onClick={() => updateOrderParam(() => setSide('sell'), true)}
+              className={`min-h-[44px] cursor-pointer rounded-[7px] px-3.5 text-[14px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50 ${
+                side === 'sell'
+                  ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                  : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+              }`}
             >
-              Sell Spot ({asset} → USDC)
+              Sell spot ({asset} → USDC)
             </button>
           </div>
 
           {address ? (
-            <span className="font-mono text-[11px] text-ink-3" title={address}>
-              Taker {shortAddress(address)}
+            <span className="text-[13px] tabular-nums text-[#9aa7b6]" title={address}>
+              Wallet {shortAddress(address)}
             </span>
           ) : null}
         </div>
 
         {/* Asset picker */}
         <div>
-          <div className="bd-eyebrow mb-2">Asset</div>
-          <div className="grid grid-cols-4 gap-2" role="group" aria-label="Select spot asset">
+          <div className="mb-2 text-[13px] font-medium text-[#9aa7b6]">Asset</div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Select spot asset">
             {ASSETS.map((sym) => {
               const selected = sym === asset;
               const held = balances?.tokens[sym]?.amount ?? null;
@@ -628,15 +662,15 @@ function SpotSwapBody({
                   aria-pressed={selected}
                   disabled={isBusy}
                   onClick={() => updateOrderParam(() => setAsset(sym), true)}
-                  className={`rounded-[10px] border px-3 py-2 text-left transition-colors duration-150 ${
+                  className={`min-h-[56px] cursor-pointer rounded-[10px] border px-3.5 py-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50 ${
                     selected
-                      ? 'border-[rgba(56,189,248,0.44)] bg-[rgba(56,189,248,0.09)] text-ink'
-                      : 'border-white/[0.07] bg-white/[0.02] text-ink-2 hover:border-white/[0.14] hover:bg-white/[0.04]'
+                      ? 'border-[#3ea6ff] bg-[#1b2a3d] text-white'
+                      : 'border-[#1f2733] bg-[#0b0f14] text-[#9aa7b6] hover:border-[#2a3647] hover:text-[#e8edf3]'
                   }`}
                 >
-                  <div className="font-mono text-[13px] font-semibold text-ink">{sym}</div>
-                  <div className="mt-0.5 truncate font-mono text-[10.5px] tabular-nums text-ink-3">
-                    {held !== null ? `${formatTokenAmount(held, sym)}` : ASSET_REGISTRY[sym].name}
+                  <div className="text-[15px] font-bold text-[#e8edf3]">{sym}</div>
+                  <div className="mt-0.5 truncate text-[12px] tabular-nums text-[#9aa7b6]">
+                    {held !== null ? formatTokenAmount(held, sym) : ASSET_REGISTRY[sym].name}
                   </div>
                 </button>
               );
@@ -647,14 +681,14 @@ function SpotSwapBody({
         {/* Amount presets + custom USD input */}
         <div>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <label htmlFor={amountInputId} className="bd-eyebrow">
-              Order Size (USD)
+            <label htmlFor={amountInputId} className="text-[13px] font-medium text-[#9aa7b6]">
+              Order size (USD)
             </label>
-            <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-ink-3">
+            <div className="flex items-center gap-2 text-[13px] tabular-nums text-[#9aa7b6]">
               {side === 'buy' ? (
                 <span>
                   Wallet USDC:{' '}
-                  <strong className="font-medium text-ink-2">
+                  <strong className="font-semibold text-[#e8edf3]">
                     {walletUsdc !== null ? formatTokenAmount(walletUsdc, 'USDC') : EM_DASH}
                   </strong>
                 </span>
@@ -662,7 +696,7 @@ function SpotSwapBody({
                 <>
                   <span>
                     Wallet {asset}:{' '}
-                    <strong className="font-medium text-ink-2">
+                    <strong className="font-semibold text-[#e8edf3]">
                       {walletAssetToken?.amount !== null && walletAssetToken?.amount !== undefined
                         ? formatTokenAmount(walletAssetToken.amount, asset)
                         : EM_DASH}
@@ -684,7 +718,7 @@ function SpotSwapBody({
                         );
                         updateOrderParam(() => setAmountInput(String(half)), true);
                       }}
-                      className="rounded border border-white/[0.09] bg-white/[0.03] px-1.5 py-px text-[10px] text-accent hover:border-[rgba(56,189,248,0.4)]"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[10px] border border-[#2a3647] bg-[#0b0f14] px-3 text-[13px] font-semibold text-[#3ea6ff] hover:border-[#3ea6ff] hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
                     >
                       50%
                     </button>
@@ -694,24 +728,35 @@ function SpotSwapBody({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="bd-seg" role="group" aria-label="USD size presets">
-              {SIZE_PRESETS_USD.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  disabled={isBusy}
-                  aria-pressed={amountValid && parsedAmount === preset}
-                  onClick={() => updateOrderParam(() => setAmountInput(String(preset)), true)}
-                  className="font-mono tabular-nums"
-                >
-                  ${preset.toLocaleString('en-US')}
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+              role="group"
+              aria-label="USD size presets"
+            >
+              {SIZE_PRESETS_USD.map((preset) => {
+                const active = amountValid && parsedAmount === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={isBusy}
+                    aria-pressed={active}
+                    onClick={() => updateOrderParam(() => setAmountInput(String(preset)), true)}
+                    className={`min-h-[44px] cursor-pointer rounded-[7px] px-3 text-[14px] font-semibold tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50 ${
+                      active
+                        ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                        : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                    }`}
+                  >
+                    ${preset.toLocaleString('en-US')}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="relative min-w-[124px] flex-1">
-              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-3">
+            <div className="relative min-w-[130px] flex-1">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#9aa7b6]">
                 $
               </span>
               <input
@@ -726,13 +771,15 @@ function SpotSwapBody({
                 onChange={(e) => updateOrderParam(() => setAmountInput(e.target.value), false)}
                 aria-invalid={!amountValid || undefined}
                 placeholder="25"
-                className="bd-input w-full pl-6 font-mono tabular-nums"
+                className={`min-h-[44px] w-full rounded-[10px] border bg-[#0b0f14] pl-7 pr-3.5 text-[15px] font-medium tabular-nums text-[#e8edf3] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] ${
+                  amountValid ? 'border-[#1f2733] hover:border-[#2a3647]' : 'border-[#fbbf24]'
+                }`}
               />
             </div>
           </div>
 
           {!amountValid ? (
-            <p className="mt-1.5 text-[11.5px] text-neg">
+            <p className="mt-2 text-[13px] text-[#fcd679]">
               Enter an order size between ${MIN_SWAP_USD} and ${MAX_SWAP_USD.toLocaleString('en-US')}.
             </p>
           ) : null}
@@ -741,17 +788,17 @@ function SpotSwapBody({
         {/* Live Quote Review Box */}
         <section
           aria-label="Live Jupiter Swap V2 quote review"
-          className="overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#090c12]"
+          className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#0b0f14]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-2.5">
-            <span className="bd-eyebrow">
-              Live Quote Before Signing · {inputTokenLabel} → {outputTokenLabel}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f2733] px-4 py-2.5">
+            <span className="text-[13px] font-semibold text-[#9aa7b6]">
+              Live quote before signing · {inputTokenLabel} → {outputTokenLabel}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {quoteAgeSeconds !== null && !quoteLoading ? (
                 <span
-                  className={`font-mono text-[10.5px] tabular-nums ${
-                    quoteStale ? 'text-amber-300' : 'text-ink-3'
+                  className={`text-[12px] tabular-nums ${
+                    quoteStale ? 'text-[#fbbf24]' : 'text-[#9aa7b6]'
                   }`}
                 >
                   {formatAgeSeconds(quoteAgeSeconds)} ago
@@ -759,82 +806,86 @@ function SpotSwapBody({
               ) : null}
               <button
                 type="button"
-                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-white/[0.025] px-2 py-0.5 text-[11px] font-medium text-ink-2 transition-colors hover:border-white/[0.16] hover:text-ink disabled:opacity-50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#2a3647] bg-transparent px-3 text-[13px] font-semibold text-[#e8edf3] transition-colors duration-150 hover:border-[#3ea6ff] hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={handleRefreshQuote}
                 disabled={quoteLoading || !amountValid || isBusy}
               >
-                <RefreshCw size={11} className={quoteLoading ? 'bd-spin' : ''} aria-hidden="true" />
-                Refresh
+                <RefreshCw
+                  size={13}
+                  className={quoteLoading ? 'bd-spin text-[#3ea6ff]' : 'text-[#9aa7b6]'}
+                  aria-hidden="true"
+                />
+                <span>Refresh</span>
               </button>
             </div>
           </div>
 
           {quoteLoading ? (
             <div className="space-y-3 p-4" aria-busy="true">
-              <div className="bd-skeleton h-12 w-full" />
+              <div className="h-12 w-full rounded-[10px] bg-[#121821]" />
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="bd-skeleton h-11" />
-                <div className="bd-skeleton h-11" />
-                <div className="bd-skeleton h-11" />
-                <div className="bd-skeleton h-11" />
+                <div className="h-12 rounded-[10px] bg-[#121821]" />
+                <div className="h-12 rounded-[10px] bg-[#121821]" />
+                <div className="h-12 rounded-[10px] bg-[#121821]" />
+                <div className="h-12 rounded-[10px] bg-[#121821]" />
               </div>
               <span className="sr-only">Fetching live Jupiter Swap V2 quote…</span>
             </div>
           ) : activeQuote?.kind === 'error' ? (
-            <div className="flex items-start gap-2.5 p-4 text-[12.5px] text-rose-200" role="alert">
-              <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-400" aria-hidden="true" />
+            <div className="flex items-start gap-3 bg-[#241d0c] p-4 text-[14px] text-[#fcd679]" role="alert">
+              <AlertCircle size={17} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="font-medium">Could not fetch live Jupiter quote</p>
-                <p className="mt-0.5 text-[12px] text-ink-2">{activeQuote.message}</p>
+                <p className="font-semibold">Could not fetch live Jupiter quote</p>
+                <p className="mt-1 text-[13px] text-[#fcd679]">{activeQuote.message}</p>
                 <button
                   type="button"
-                  className="bd-btn mt-2.5 h-7 px-2.5 text-[11.5px]"
+                  className="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[#2a3647] bg-[#121821] px-4 text-[14px] font-semibold text-[#e8edf3] hover:border-[#3ea6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
                   onClick={handleRefreshQuote}
                 >
-                  Retry Quote
+                  Retry quote
                 </button>
               </div>
             </div>
           ) : liveQuote ? (
             <>
               {/* Input -> Output Hero Row */}
-              <div className="flex flex-col gap-2 border-b border-white/[0.06] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2.5 border-b border-[#1f2733] px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">
-                    You Pay ({inputTokenLabel})
+                  <div className="text-[12px] font-medium text-[#9aa7b6]">
+                    You pay ({inputTokenLabel})
                   </div>
-                  <div className="mt-0.5 font-mono text-[16px] font-semibold tabular-nums text-ink">
+                  <div className="mt-0.5 text-[18px] font-bold tabular-nums text-[#e8edf3]">
                     {formatTokenAmount(liveQuote.inAmountDecimal, inputTokenLabel)} {inputTokenLabel}
                   </div>
                 </div>
 
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-ink-3"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1b2a3d] text-[#3ea6ff]"
                 >
-                  <ArrowRight size={12} className="hidden sm:block" />
-                  <ArrowDown size={12} className="sm:hidden" />
+                  <ArrowRight size={14} className="hidden sm:block" />
+                  <ArrowDown size={14} className="sm:hidden" />
                 </span>
 
                 <div className="min-w-0 sm:text-right">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">
-                    Estimated Output ({outputTokenLabel})
+                  <div className="text-[12px] font-medium text-[#9aa7b6]">
+                    Estimated output ({outputTokenLabel})
                   </div>
-                  <div className="mt-0.5 font-mono text-[16px] font-semibold tabular-nums text-pos">
+                  <div className="mt-0.5 text-[18px] font-bold tabular-nums text-[#34d399]">
                     {formatTokenAmount(liveQuote.outAmountDecimal, outputTokenLabel)} {outputTokenLabel}
                   </div>
                 </div>
               </div>
 
               {/* Execution Telemetry Grid */}
-              <dl className="grid grid-cols-2 gap-px bg-white/[0.06] sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-px bg-[#1f2733] sm:grid-cols-4">
                 <QuoteCell
-                  label="CoinGecko Mid"
+                  label="CoinGecko mid"
                   value={formatPrice(liveQuote.midPrice)}
                   sub={`Solana ${cfg.symbol} mid`}
                 />
                 <QuoteCell
-                  label="Effective Exec"
+                  label="Effective exec"
                   value={formatPrice(effectiveExecPrice)}
                   sub={
                     liveQuote.costBps !== null
@@ -843,17 +894,17 @@ function SpotSwapBody({
                   }
                   tone={
                     liveQuote.costBps !== null && liveQuote.costBps > 25
-                      ? 'text-amber-300'
-                      : 'text-ink'
+                      ? 'text-[#fbbf24]'
+                      : 'text-[#e8edf3]'
                   }
                 />
                 <QuoteCell
-                  label="Platform Fee"
+                  label="Platform fee"
                   value={liveQuote.feeBps !== null ? `${liveQuote.feeBps} bps` : '0 bps'}
                   sub="included inside quote"
                 />
                 <QuoteCell
-                  label="Impact · Router"
+                  label="Impact · router"
                   value={impact.text}
                   tone={impact.tone}
                   sub={liveQuote.router ?? 'Jupiter V2'}
@@ -864,15 +915,15 @@ function SpotSwapBody({
               {liveQuote.errorMessage || !liveQuote.transaction ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 border-t border-[rgba(245,158,11,0.3)] bg-[rgba(245,158,11,0.08)] px-4 py-3 text-[12px] text-amber-200"
+                  className="flex items-start gap-2.5 border-t border-[#1f2733] bg-[#241d0c] px-4 py-3.5 text-[13px] text-[#fcd679]"
                 >
-                  <ShieldAlert size={15} className="mt-0.5 shrink-0 text-amber-400" aria-hidden="true" />
+                  <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="font-medium">
+                    <p className="font-semibold">
                       Transaction not executable for connected wallet
                       {liveQuote.errorCode !== null ? ` (code ${liveQuote.errorCode})` : ''}
                     </p>
-                    <p className="mt-0.5 text-amber-100/85">
+                    <p className="mt-0.5 text-[#fcd679]">
                       {liveQuote.errorMessage ??
                         'Jupiter V2 returned a quote without an unsigned transaction — check that your wallet holds sufficient input tokens and SOL for fees.'}
                     </p>
@@ -883,16 +934,16 @@ function SpotSwapBody({
               {!signTransaction ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 border-t border-[rgba(245,158,11,0.3)] bg-[rgba(245,158,11,0.08)] px-4 py-2.5 text-[12px] text-amber-200"
+                  className="flex items-start gap-2.5 border-t border-[#1f2733] bg-[#241d0c] px-4 py-3 text-[13px] text-[#fcd679]"
                 >
-                  <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-400" aria-hidden="true" />
+                  <AlertTriangle size={15} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
                   <span>Connected wallet adapter does not expose transaction signing.</span>
                 </div>
               ) : null}
 
               {walletSol !== null && walletSol < 0.002 && hasSignableTx ? (
-                <div className="flex items-start gap-2 border-t border-white/[0.06] px-4 py-2 text-[11px] text-amber-300/90">
-                  <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="flex items-start gap-2 border-t border-[#1f2733] bg-[#241d0c] px-4 py-2.5 text-[13px] text-[#fcd679]">
+                  <AlertTriangle size={14} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
                   <span>
                     Low native SOL ({formatTokenAmount(walletSol, 'SOL')} SOL) — Solana mainnet
                     network fees require a small SOL balance.
@@ -901,7 +952,7 @@ function SpotSwapBody({
               ) : null}
             </>
           ) : (
-            <div className="p-4 text-[12.5px] text-ink-3">
+            <div className="p-4 text-[14px] text-[#9aa7b6]">
               Enter a valid USD amount to request a live Jupiter Swap V2 mainnet quote.
             </div>
           )}
@@ -911,7 +962,7 @@ function SpotSwapBody({
         {requiresHighNotionalCheck ? (
           <label
             htmlFor={confirmGuardId}
-            className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-[rgba(245,158,11,0.34)] bg-[rgba(245,158,11,0.08)] px-3.5 py-3 text-[12.5px] text-amber-100"
+            className="flex cursor-pointer items-start gap-3 rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]"
           >
             <input
               id={confirmGuardId}
@@ -919,10 +970,10 @@ function SpotSwapBody({
               checked={highNotionalConfirmed}
               disabled={isBusy}
               onChange={(e) => setHighNotionalConfirmed(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-amber-400"
+              className="mt-1 h-4 w-4 shrink-0 accent-[#fbbf24]"
             />
             <span className="leading-snug">
-              <strong className="font-semibold text-amber-200">
+              <strong className="font-semibold text-[#fbbf24]">
                 High-notional mainnet confirmation ({formatUsd(parsedAmount)}):
               </strong>{' '}
               I understand this executes a real Solana Mainnet spot swap signed by my wallet and
@@ -935,41 +986,46 @@ function SpotSwapBody({
         {execError ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-[10px] border border-[rgba(244,63,94,0.3)] bg-[rgba(244,63,94,0.08)] px-3.5 py-3 text-[12.5px] text-rose-200"
+            className="flex items-start gap-2.5 rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]"
           >
-            <AlertCircle size={15} className="mt-0.5 shrink-0 text-rose-400" aria-hidden="true" />
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
             <span>{execError}</span>
           </div>
         ) : null}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-5 py-3.5">
-        <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-3">
-          <ShieldCheck size={13} className="text-emerald-400" aria-hidden="true" />
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2733] px-6 py-4">
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-[#9aa7b6]">
+          <ShieldCheck size={15} className="shrink-0 text-[#34d399]" aria-hidden="true" />
           Signed locally in your wallet · zero key custody
         </span>
-        <div className="flex items-center gap-2">
-          <button type="button" className="bd-btn" onClick={onClose} disabled={isBusy}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-4 text-[15px] font-semibold text-[#e8edf3] transition-colors duration-150 hover:border-[#3ea6ff] hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={onClose}
+            disabled={isBusy}
+          >
             Cancel
           </button>
           <button
             type="button"
-            className="bd-btn bd-btn-primary"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => void handleSignAndExecute()}
             disabled={!canSign}
           >
             {execPhase === 'signing' ? (
               <>
-                <Loader2 size={14} className="bd-spin" aria-hidden="true" />
-                Approve in Wallet…
+                <Loader2 size={15} className="bd-spin" aria-hidden="true" />
+                <span>Approve in wallet…</span>
               </>
             ) : execPhase === 'executing' ? (
               <>
-                <Loader2 size={14} className="bd-spin" aria-hidden="true" />
-                Submitting to Mainnet…
+                <Loader2 size={15} className="bd-spin" aria-hidden="true" />
+                <span>Submitting to mainnet…</span>
               </>
             ) : (
-              `Sign & Execute ${side === 'buy' ? `Buy ${asset}` : `Sell ${asset}`}`
+              `Sign & execute ${side === 'buy' ? `buy ${asset}` : `sell ${asset}`}`
             )}
           </button>
         </div>
@@ -990,12 +1046,12 @@ function QuoteCell({
   tone?: string;
 }) {
   return (
-    <div className="bg-[#090c12] px-3.5 py-2.5">
-      <dt className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">{label}</dt>
-      <dd className={`mt-1 truncate font-mono text-[13px] font-semibold tabular-nums ${tone ?? 'text-ink'}`}>
+    <div className="bg-[#0b0f14] px-3.5 py-3">
+      <dt className="text-[12px] font-medium text-[#9aa7b6]">{label}</dt>
+      <dd className={`mt-1 truncate text-[14px] font-semibold tabular-nums ${tone ?? 'text-[#e8edf3]'}`}>
         {value}
       </dd>
-      {sub ? <div className="mt-0.5 truncate text-[10px] text-ink-3">{sub}</div> : null}
+      {sub ? <div className="mt-0.5 truncate text-[12px] text-[#9aa7b6]">{sub}</div> : null}
     </div>
   );
 }

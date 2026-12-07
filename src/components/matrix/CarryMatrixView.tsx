@@ -1,7 +1,8 @@
 'use client';
 
-import { AlertCircle, Clock, Database, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ASSET_REGISTRY } from '@/lib/assets';
 import {
   BPS_PER_UNIT,
   computeCapitalRequiredUsd,
@@ -22,18 +23,18 @@ import {
 } from '@/lib/types';
 import {
   EM_DASH,
+  VerdictBadge,
   feedFromMatrix,
   formatApr,
   formatBps,
   formatPct,
-  formatRelativeAge,
+  formatPctPoints,
+  formatPrice,
   formatTimestampUtc,
   formatUsd,
-  median,
   useFeedStatus,
-  useNow,
 } from '@/components/shell';
-import { WalletBalanceBar, useBasisWallet } from '@/components/wallet';
+import { useBasisWallet } from '@/components/wallet';
 import { MatrixControls, type HorizonDays } from './MatrixControls';
 import { MatrixTable, type ComputedMatrixRow } from './MatrixTable';
 
@@ -102,7 +103,6 @@ function computeMatrixRows(
     const oiChange24hPct = asset?.oiChange24hPct ?? null;
 
     if (spotCostUsd !== null) {
-      // Preserve live L2 orderbook slippage rate when available; otherwise fall back to explicit 2 bps assumption.
       const slippageSourceHint =
         precomputed?.perpSlippageSource ?? asset?.perpSlippageSource ?? 'assumption_2bps';
       let orderBookSlippageRate: number | null = null;
@@ -218,15 +218,37 @@ function computeMatrixRows(
   });
 }
 
+function buildUnderHoodSummary(rows: ReadonlyArray<ComputedMatrixRow>, viableCount: number): string {
+  const total = rows.length;
+  if (total === 0) return 'No tracked assets available.';
+  if (viableCount === total) {
+    return `All ${total} tracked assets qualify for carry right now.`;
+  }
+  if (viableCount === 0) {
+    const allNoCarry = rows.every((r) => r.verdictLabel === 'NO CARRY');
+    return allNoCarry
+      ? `All ${total} tracked assets have no carry right now.`
+      : `None of the ${total} tracked assets qualify for carry right now.`;
+  }
+  const otherRows = rows.filter((r) => r.verdictLabel !== 'VIABLE CARRY');
+  const otherCount = otherRows.length;
+  const allOtherNoCarry = otherRows.every((r) => r.verdictLabel === 'NO CARRY');
+  if (allOtherNoCarry) {
+    return `The other ${otherCount} tracked ${otherCount === 1 ? 'asset has' : 'assets have'} no carry right now.`;
+  }
+  return `The other ${otherCount} tracked ${otherCount === 1 ? 'asset does' : 'assets do'} not qualify right now.`;
+}
+
 export function CarryMatrixView() {
-  const { reportFeed, refreshLedgerCount } = useFeedStatus();
+  const { reportFeed, registerRefresh, refreshLedgerCount } = useFeedStatus();
   const { connected, balances, openSwap } = useBasisWallet();
-  const now = useNow();
 
   const [sizeUsd, setSizeUsd] = useState<StandardSizeUsd>(10_000);
   const [leverage, setLeverage] = useState<LeverageTier>(3);
   const [horizonDays, setHorizonDays] = useState<HorizonDays>(30);
   const [fixedCostInput, setFixedCostInput] = useState<string>('0');
+  const [selectedSymbol, setSelectedSymbol] = useState<AssetSymbol | null>(null);
+  const [showAllAssets, setShowAllAssets] = useState(false);
 
   const [state, setState] = useState<FetchState>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -306,14 +328,10 @@ export function CarryMatrixView() {
         if (controller.signal.aborted) return;
         const checkedAt = Date.now();
         setState((prev) => {
-          // Keep existing live snapshot visible if a background poll blips; surface error if no data yet.
           if (prev.status === 'ready' && !isManual) return prev;
           return {
             status: 'error',
-            message:
-              err instanceof Error
-                ? err.message
-                : 'Unable to reach /api/matrix.',
+            message: err instanceof Error ? err.message : 'Unable to reach /api/matrix.',
             checkedAt,
           };
         });
@@ -325,6 +343,11 @@ export function CarryMatrixView() {
     },
     [reportFeed, refreshLedgerCount],
   );
+
+  // Wire global footer Refresh button to live matrix reload.
+  useEffect(() => {
+    return registerRefresh(() => loadMatrix(true));
+  }, [registerRefresh, loadMatrix]);
 
   useEffect(() => {
     void loadMatrix(false);
@@ -349,230 +372,79 @@ export function CarryMatrixView() {
     );
   }, [state, sizeUsd, leverage, horizonDays, fixedCostUsd]);
 
-  const kpis = useMemo(() => {
-    if (rows.length === 0) return null;
-
-    const withNet = rows.filter(
-      (r): r is ComputedMatrixRow & { netCarryUsd: number } => r.netCarryUsd !== null,
-    );
-    const bestNetRow =
-      withNet.length > 0
-        ? withNet.reduce((best, cur) => (cur.netCarryUsd > best.netCarryUsd ? cur : best))
+  const { bestViableRow, closestRow, viableCount } = useMemo(() => {
+    const viable = rows.filter((r) => r.verdictLabel === 'VIABLE CARRY');
+    const best =
+      viable.length > 0
+        ? viable.reduce((acc, cur) =>
+            (cur.netCarryUsd ?? -Infinity) > (acc.netCarryUsd ?? -Infinity) ? cur : acc,
+          )
         : null;
 
-    const viableCount = rows.filter((r) => r.verdictLabel === 'VIABLE CARRY').length;
-    const frictionCount = rows.filter((r) => r.verdictLabel === 'HIGH FRICTION').length;
-    const squeezeCount = rows.filter((r) => r.verdictLabel === 'SQUEEZE DANGER').length;
-    const noCarryCount = rows.filter((r) => r.verdictLabel === 'NO CARRY').length;
-
-    const aprs = rows
-      .map((r) => r.trailing7dFundingApr)
-      .filter((v): v is number => v !== null && Number.isFinite(v));
-    const topApr = aprs.length > 0 ? Math.max(...aprs) : null;
-    const topAprRow =
-      topApr !== null ? rows.find((r) => r.trailing7dFundingApr === topApr) ?? null : null;
-
-    const frictionBpsList = rows
-      .map((r) => r.totalFrictionBps)
-      .filter((v): v is number => v !== null && Number.isFinite(v));
-    const medianFrictionBps = median(frictionBpsList);
+    const closest =
+      rows.length > 0
+        ? rows.reduce((acc, cur) => {
+            const curScore = cur.netCarryUsd ?? cur.trailing7dFundingApr ?? -Infinity;
+            const accScore = acc.netCarryUsd ?? acc.trailing7dFundingApr ?? -Infinity;
+            return curScore > accScore ? cur : acc;
+          })
+        : null;
 
     return {
-      bestNetRow,
-      viableCount,
-      frictionCount,
-      squeezeCount,
-      noCarryCount,
-      topApr,
-      topAprSymbol: topAprRow?.symbol ?? null,
-      medianFrictionBps,
+      bestViableRow: best,
+      closestRow: closest,
+      viableCount: viable.length,
     };
   }, [rows]);
 
+  const manualRow = useMemo(
+    () => (selectedSymbol ? rows.find((r) => r.symbol === selectedSymbol) ?? null : null),
+    [rows, selectedSymbol],
+  );
+
+  // Featured row for Section 2: user-selected asset if chosen, else best viable asset.
+  const resultRow = manualRow ?? bestViableRow;
+  // Asset displayed in `Under the hood` and capital caption (falls back to closest or SOL).
+  const underHoodRow = resultRow ?? closestRow ?? rows[0] ?? null;
+  const featuredSymbol: AssetSymbol = underHoodRow?.symbol ?? 'SOL';
   const payload = state.status === 'ready' ? state.payload : null;
-  const relativeAge =
-    payload && now > 0 ? formatRelativeAge(payload.updatedAt, now) : null;
+
+  const showHeadsUp =
+    resultRow !== null &&
+    resultRow.currentFundingApr !== null &&
+    resultRow.trailing7dFundingApr !== null &&
+    resultRow.currentFundingApr < resultRow.trailing7dFundingApr;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1360px] flex-col gap-5 px-4 pb-16 pt-7 sm:px-6">
-      {/* Header & Live Sync Strip */}
-      <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div className="min-w-0">
-          <p className="bd-eyebrow text-accent">Live Carry Matrix · Solana Spot × Hyperliquid Perp</p>
-          <h1 className="mt-2 text-[24px] font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
-            Spot Solana × Short Perp Carry After Real Execution Costs
-          </h1>
-          <p className="mt-1.5 max-w-[74ch] text-[13.5px] leading-relaxed text-ink-2">
-            Trailing 7-day funding evaluated net of real Jupiter Swap V2 spot round-trip quotes,
-            Hyperliquid perp fees &amp; orderbook slippage, and live isolated margin tiers.
-          </p>
+    <main className="pb-4">
+      {/* Hero */}
+      <section className="bd-wrap pt-10 sm:pt-12">
+        <div className="text-[12px] font-semibold tracking-[0.08em] text-[#3ea6ff]">
+          SOLANA CARRY DESK
         </div>
-
-        {/* Timestamp + Manual Refresh */}
-        <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
-          {payload ? (
-            <div className="flex items-center gap-2 rounded-[8px] border border-line bg-surface/80 px-3 py-1.5 font-mono text-[11.5px] tabular-nums text-ink-2">
-              <Clock size={12.5} aria-hidden="true" className="text-ink-3" />
-              <span title={`Snapshot timestamp: ${formatTimestampUtc(payload.updatedAt)}`}>
-                {formatTimestampUtc(payload.updatedAt)}
-              </span>
-              {relativeAge ? <span className="text-ink-3">({relativeAge})</span> : null}
-              <span className="text-ink-3">·</span>
-              <span className={payload.stale ? 'tone-friction text-tone' : 'text-pos'}>
-                {payload.dataSource === 'turso_fallback' || payload.stale
-                  ? 'Turso fallback'
-                  : 'Redis'}
-              </span>
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            className="bd-btn"
-            onClick={() => void loadMatrix(true)}
-            disabled={refreshing || state.status === 'loading'}
-            aria-label="Refresh live carry matrix"
-          >
-            <RefreshCw
-              size={13}
-              aria-hidden="true"
-              className={refreshing ? 'bd-spin' : ''}
-            />
-            <span>Refresh</span>
-          </button>
+        <h1 className="mb-3 mt-2.5 max-w-[760px] text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-[#e8edf3] sm:text-[40px]">
+          Is a Solana carry trade worth it right now?
+        </h1>
+        <p className="m-0 max-w-[680px] text-[17px] leading-[1.5] text-[#9aa7b6]">
+          Hold SOL and short the same amount on Hyperliquid to earn the funding rate. Below is your
+          profit after all real trading costs.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-x-7 gap-y-3">
+          <div className="bd-step">
+            <b>1</b>Set up your trade
+          </div>
+          <div className="bd-step">
+            <b>2</b>Read the verdict
+          </div>
+          <div className="bd-step">
+            <b>3</b>Practice with a paper trade
+          </div>
         </div>
       </section>
 
-      {/* Hero KPI Summary Strip */}
-      {state.status === 'loading' ? (
-        <section
-          aria-label="Loading carry summary"
-          className="grid grid-cols-1 gap-3 md:grid-cols-3"
-          aria-busy="true"
-        >
-          {[0, 1, 2].map((idx) => (
-            <div key={idx} className="bd-card flex flex-col gap-3 p-4">
-              <div className="bd-skeleton h-3 w-32" />
-              <div className="bd-skeleton h-7 w-28" />
-              <div className="bd-skeleton h-3.5 w-44" />
-            </div>
-          ))}
-        </section>
-      ) : kpis ? (
-        <section
-          aria-label="Matrix summary statistics"
-          className="grid grid-cols-1 gap-3 md:grid-cols-3"
-        >
-          {/* KPI 1: Best Net Carry */}
-          <div className="bd-card bd-rise flex flex-col justify-between gap-2 p-4" style={{ ['--i' as string]: 0 }}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="bd-eyebrow">Best net {horizonDays}d carry</span>
-              {kpis.bestNetRow ? (
-                <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-ink-2">
-                  {kpis.bestNetRow.symbol}
-                </span>
-              ) : null}
-            </div>
-            <div className="flex items-baseline gap-2.5">
-              <span
-                className={`font-mono text-[24px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${
-                  kpis.bestNetRow
-                    ? kpis.bestNetRow.netCarryUsd > 0
-                      ? 'text-pos'
-                      : kpis.bestNetRow.netCarryUsd < 0
-                        ? 'text-neg'
-                        : 'text-ink'
-                    : 'text-ink-3'
-                }`}
-              >
-                {kpis.bestNetRow
-                  ? formatUsd(kpis.bestNetRow.netCarryUsd, { signed: true })
-                  : EM_DASH}
-              </span>
-              {kpis.bestNetRow?.returnOnCapital != null ? (
-                <span className="font-mono text-[12px] tabular-nums text-ink-2">
-                  {formatPct(kpis.bestNetRow.returnOnCapital, { signed: true })} on K
-                </span>
-              ) : null}
-            </div>
-            <p className="font-mono text-[11.5px] tabular-nums text-ink-3">
-              {kpis.bestNetRow
-                ? `Ann. ROC ${formatApr(kpis.bestNetRow.annualizedRoc)} · ${formatUsd(sizeUsd, { digits: 0 })} @ ${leverage}x`
-                : 'Awaiting complete spot & funding snapshots'}
-            </p>
-          </div>
-
-          {/* KPI 2: Viable Assets */}
-          <div className="bd-card bd-rise flex flex-col justify-between gap-2 p-4" style={{ ['--i' as string]: 1 }}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="bd-eyebrow">Viable assets</span>
-              <span className="font-mono text-[10.5px] tabular-nums text-ink-3">
-                ≤ 14d breakeven · no squeeze
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span
-                className={`font-mono text-[24px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${
-                  kpis.viableCount > 0 ? 'text-pos' : 'text-ink'
-                }`}
-              >
-                {kpis.viableCount}
-              </span>
-              <span className="font-mono text-[14px] tabular-nums text-ink-3">
-                / {ASSETS.length} tracked
-              </span>
-            </div>
-            <p className="font-mono text-[11.5px] tabular-nums text-ink-3">
-              {kpis.frictionCount} high friction · {kpis.squeezeCount} squeeze · {kpis.noCarryCount}{' '}
-              no carry
-            </p>
-          </div>
-
-          {/* KPI 3: Active Funding / Median Friction */}
-          <div className="bd-card bd-rise flex flex-col justify-between gap-2 p-4" style={{ ['--i' as string]: 2 }}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="bd-eyebrow">Top 7d funding · median friction</span>
-              {kpis.topAprSymbol ? (
-                <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-ink-2">
-                  {kpis.topAprSymbol}
-                </span>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span
-                className={`font-mono text-[24px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${
-                  kpis.topApr !== null && kpis.topApr > 0
-                    ? 'text-pos'
-                    : kpis.topApr !== null && kpis.topApr < 0
-                      ? 'text-neg'
-                      : 'text-ink-3'
-                }`}
-              >
-                {formatApr(kpis.topApr)}
-              </span>
-              <span className="text-ink-3" aria-hidden="true">
-                /
-              </span>
-              <span className="font-mono text-[18px] font-semibold leading-none tabular-nums text-ink">
-                {formatBps(kpis.medianFrictionBps)}
-              </span>
-            </div>
-            <p className="font-mono text-[11.5px] tabular-nums text-ink-3">
-              Peak 7d avg APR vs median round-trip cost at {formatUsd(sizeUsd, { digits: 0 })}
-            </p>
-          </div>
-        </section>
-      ) : null}
-
-      {/* Connected Solana Wallet Balance Strip (renders only when connected) */}
-      <WalletBalanceBar
-        currentSizeUsd={sizeUsd}
-        onPrefillSize={setSizeUsd}
-        defaultSwapAsset={kpis?.bestNetRow?.symbol ?? 'SOL'}
-      />
-
-      {/* Desk Controls */}
+      {/* 1 · Set up your trade */}
       <MatrixControls
+        featuredSymbol={featuredSymbol}
         sizeUsd={sizeUsd}
         onSizeChange={setSizeUsd}
         leverage={leverage}
@@ -593,133 +465,293 @@ export function CarryMatrixView() {
         }
       />
 
-      {/* Matrix Body: Loading / Cold / Error / Ready */}
-      {state.status === 'loading' ? (
-        <div className="bd-card p-5" aria-busy="true" aria-label="Loading carry matrix rows">
-          <div className="space-y-3">
-            {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="bd-skeleton h-[72px] w-full" />
-            ))}
-          </div>
-        </div>
-      ) : state.status === 'cold' ? (
-        <section
-          role="status"
-          className="bd-card flex flex-col items-start gap-4 px-6 py-8 sm:px-8"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong bg-raised text-accent">
-              <Database size={17} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="bd-eyebrow">MATRIX_COLD · HTTP 503</p>
-              <h2 className="mt-1 text-[16px] font-semibold text-ink">
-                Live Carry Matrix Not Populated Yet
-              </h2>
+      {/* 2 · Your result */}
+      <section aria-label="Your result" className="bd-wrap mt-6">
+        {state.status === 'loading' ? (
+          <div
+            className="bd-card grid grid-cols-1 lg:grid-cols-[1.5fr_1fr]"
+            aria-busy="true"
+            aria-label="Loading carry result"
+          >
+            <div className="space-y-4 p-6 sm:p-7">
+              <div className="bd-skeleton h-6 w-36" />
+              <div className="bd-skeleton h-6 w-48" />
+              <div className="bd-skeleton h-14 w-52" />
+              <div className="bd-skeleton h-5 w-72" />
+              <div className="flex gap-3 pt-2">
+                <div className="bd-skeleton h-11 w-52" />
+                <div className="bd-skeleton h-11 w-40" />
+              </div>
+            </div>
+            <div className="flex flex-col justify-center gap-6 border-t border-[#1f2733] p-6 sm:p-7 lg:border-l lg:border-t-0">
+              <div className="bd-skeleton h-12 w-44" />
+              <div className="bd-skeleton h-12 w-48" />
+              <div className="bd-skeleton h-12 w-40" />
             </div>
           </div>
-          <p className="max-w-[68ch] text-[13.5px] leading-relaxed text-ink-2">
-            BasisDesk never renders synthetic or placeholder market figures. The collector has not
-            written a live snapshot to Redis or Turso yet ({state.message}). Once the background
-            collector completes its first cycle, live quotes, funding rates, and verdicts will
-            populate here automatically.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              className="bd-btn bd-btn-primary"
-              onClick={() => void loadMatrix(true)}
-              disabled={refreshing}
-            >
-              <RefreshCw size={13} className={refreshing ? 'bd-spin' : ''} aria-hidden="true" />
-              Retry now
-            </button>
-            <span className="font-mono text-[11.5px] tabular-nums text-ink-3">
-              Checked {formatTimestampUtc(state.checkedAt)}
-            </span>
-          </div>
-        </section>
-      ) : state.status === 'error' ? (
-        <section
-          role="alert"
-          className="bd-card tone-squeeze flex flex-col items-start gap-4 border-[rgba(244,63,94,0.28)] px-6 py-8 sm:px-8"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[rgba(244,63,94,0.3)] bg-[rgba(244,63,94,0.08)] text-tone">
-              <AlertCircle size={17} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="bd-eyebrow text-tone">
-                {state.code ? `${state.code} · ` : ''}Feed unavailable
-              </p>
-              <h2 className="mt-1 text-[16px] font-semibold text-ink">
-                Could Not Load Live Carry Snapshot
-              </h2>
+        ) : state.status === 'cold' ? (
+          <div role="status" className="bd-card p-6 sm:p-7">
+            <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
+            <p className="mb-2 mt-4 text-[22px] font-bold text-[#e8edf3]">
+              Live data is not ready yet
+            </p>
+            <p className="m-0 max-w-[64ch] text-[15px] text-[#9aa7b6]">
+              BasisDesk never displays sample or placeholder market numbers. The collector has not
+              saved its first live snapshot yet ({state.message}).
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                className="bd-btn bd-btn-primary"
+                onClick={() => void loadMatrix(true)}
+                disabled={refreshing}
+              >
+                {refreshing ? 'Retrying…' : 'Retry now'}
+              </button>
+              <span className="bd-lbl bd-num">Checked {formatTimestampUtc(state.checkedAt)}</span>
             </div>
           </div>
-          <p className="max-w-[68ch] text-[13.5px] leading-relaxed text-ink-2">{state.message}</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              className="bd-btn"
-              onClick={() => void loadMatrix(true)}
-              disabled={refreshing}
-            >
-              <RefreshCw size={13} className={refreshing ? 'bd-spin' : ''} aria-hidden="true" />
-              Retry
-            </button>
-            <span className="font-mono text-[11.5px] tabular-nums text-ink-3">
-              Checked {formatTimestampUtc(state.checkedAt)}
-            </span>
+        ) : state.status === 'error' ? (
+          <div role="alert" className="bd-card p-6 sm:p-7">
+            <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
+            <div className="mt-4 rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]">
+              <strong className="font-bold">Could not load live carry data:</strong> {state.message}
+            </div>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                className="bd-btn bd-btn-primary"
+                onClick={() => void loadMatrix(true)}
+                disabled={refreshing}
+              >
+                {refreshing ? 'Retrying…' : 'Retry'}
+              </button>
+              <span className="bd-lbl bd-num">Checked {formatTimestampUtc(state.checkedAt)}</span>
+            </div>
           </div>
-        </section>
-      ) : (
-        <div className="bd-rise" style={{ ['--i' as string]: 3 }}>
-          <MatrixTable
-            rows={rows}
-            sizeUsd={sizeUsd}
-            leverage={leverage}
-            horizonDays={horizonDays}
-            onSwapSpot={(symbol) => openSwap({ asset: symbol, side: 'buy', amountUsd: 25 })}
-          />
-        </div>
-      )}
+        ) : resultRow ? (
+          <div className="bd-card grid grid-cols-1 lg:grid-cols-[1.5fr_1fr]">
+            {/* Left column */}
+            <div className="p-6 sm:p-7">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
+                {selectedSymbol !== null && bestViableRow && selectedSymbol !== bestViableRow.symbol ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSymbol(null)}
+                    className="cursor-pointer text-[13px] font-medium text-[#3ea6ff] hover:underline"
+                  >
+                    Back to best viable ({bestViableRow.symbol})
+                  </button>
+                ) : null}
+              </div>
 
-      {/* Methodology note & upstream source timestamps */}
-      <section
-        aria-label="Methodology and source timestamps"
-        className="flex flex-col gap-3 rounded-[10px] border border-line bg-surface/60 px-4 py-3.5 text-[12px] leading-relaxed text-ink-3 sm:px-5"
-      >
-        <p className="text-ink-2">
-          <strong className="font-medium text-ink">BasisDesk methodology:</strong> Verdicts are
-          computed by BasisDesk using trailing <span className="text-ink">7-day average funding</span>{' '}
-          (not a single elevated hour), evaluated against live{' '}
-          <span className="text-ink">Jupiter Swap V2</span> round-trip spot quotes (platform fee
-          already baked into quote outputs — never double-counted) and Hyperliquid isolated short
-          margin tiers.
-        </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-[18px] font-bold text-[#e8edf3]">
+                  {resultRow.symbol}{' '}
+                  <span className="font-normal text-[#9aa7b6]">
+                    {ASSET_REGISTRY[resultRow.symbol].name}
+                  </span>
+                </span>
+                <VerdictBadge label={resultRow.verdictLabel} ruleFired={resultRow.ruleFired} />
+              </div>
 
-        {payload?.sourceTimestamps ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-2.5 font-mono text-[11px] tabular-nums">
-            <span className="text-[10.5px] font-sans font-medium uppercase tracking-[0.07em] text-ink-3">
-              Source timestamps
-            </span>
-            <SourceStamp label="CoinGecko" ts={payload.sourceTimestamps.coingecko} />
-            <SourceStamp label="Hyperliquid" ts={payload.sourceTimestamps.hyperliquid} />
-            <SourceStamp label="Jupiter" ts={payload.sourceTimestamps.jupiter} />
-            <SourceStamp label="30d Pct" ts={payload.sourceTimestamps.percentile} />
+              <div
+                className={`bd-num mt-[18px] text-[44px] font-bold leading-[1.1] tracking-[-0.02em] sm:text-[52px] ${
+                  resultRow.netCarryUsd === null
+                    ? 'text-[#9aa7b6]'
+                    : resultRow.netCarryUsd >= 0
+                      ? 'text-[#34d399]'
+                      : 'text-[#fbbf24]'
+                }`}
+              >
+                {formatUsd(resultRow.netCarryUsd, { signed: true })}
+              </div>
+
+              <div className="bd-num mt-1.5 text-[16px] text-[#9aa7b6]">
+                {resultRow.netCarryUsd !== null ? (
+                  <>
+                    {resultRow.netCarryUsd >= 0 ? 'profit' : 'net'} over {horizonDays} days ·{' '}
+                    {formatPct(resultRow.returnOnCapital, { signed: true })} on capital ·{' '}
+                    {formatApr(resultRow.annualizedRoc, {
+                      signed: (resultRow.annualizedRoc ?? 0) < 0,
+                    })}{' '}
+                    a year
+                  </>
+                ) : (
+                  'Live spot quote required to estimate net profit'
+                )}
+              </div>
+
+              {showHeadsUp ? (
+                <div className="bd-num mt-[22px] rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]">
+                  <strong className="font-bold">Heads up:</strong> funding right now is{' '}
+                  {formatApr(resultRow.currentFundingApr)} a year, below its 7-day average of{' '}
+                  {formatApr(resultRow.trailing7dFundingApr)}. Your profit depends on it staying
+                  positive.
+                </div>
+              ) : resultRow.verdictLabel !== 'VIABLE CARRY' ? (
+                <div className="bd-num mt-[22px] rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]">
+                  <strong className="font-bold">Why not viable:</strong> {resultRow.ruleFired}.
+                </div>
+              ) : null}
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href={`/blotter?asset=${resultRow.symbol}&size=${sizeUsd}&leverage=${leverage}`}
+                  className="bd-btn bd-btn-primary"
+                >
+                  Practice with a paper trade
+                </Link>
+                <Link
+                  href={`/asset/${resultRow.symbol}?size=${sizeUsd}&leverage=${leverage}`}
+                  className="bd-btn"
+                >
+                  See full breakdown
+                </Link>
+              </div>
+            </div>
+
+            {/* Right column */}
+            <div className="flex flex-col justify-center gap-[22px] border-t border-[#1f2733] p-6 sm:p-7 lg:border-l lg:border-t-0">
+              <div>
+                <div className="bd-lbl">Breaks even in</div>
+                <div className="bd-num text-[24px] font-bold text-[#e8edf3]">
+                  {resultRow.breakevenDays !== null
+                    ? `${resultRow.breakevenDays.toFixed(1)} days`
+                    : EM_DASH}
+                </div>
+                <div className="bd-lbl bd-num">
+                  {resultRow.dailyFundingUsd !== null
+                    ? resultRow.dailyFundingUsd >= 0
+                      ? `earning about ${formatUsd(resultRow.dailyFundingUsd)} a day`
+                      : `paying about ${formatUsd(Math.abs(resultRow.dailyFundingUsd))} a day`
+                    : 'funding rate unavailable'}
+                </div>
+              </div>
+
+              <div>
+                <div className="bd-lbl">Trading costs (one-off)</div>
+                <div className="bd-num text-[24px] font-bold text-[#e8edf3]">
+                  {formatUsd(resultRow.totalFrictionUsd)}
+                </div>
+                <div className="bd-lbl bd-num">
+                  {resultRow.totalFrictionUsd !== null
+                    ? `${formatBps(resultRow.totalFrictionBps)} · spot ${formatUsd(resultRow.spotCostUsd)} + perp ${formatUsd(resultRow.perpTotalUsd)}${resultRow.fixedCostUsd > 0 ? ` + fixed ${formatUsd(resultRow.fixedCostUsd)}` : ''}`
+                    : 'spot quote unavailable'}
+                </div>
+              </div>
+
+              <div>
+                <div className="bd-lbl">Short is liquidated if {resultRow.symbol} rises</div>
+                <div className="bd-num text-[24px] font-bold text-[#e8edf3]">
+                  {formatPctPoints(resultRow.liquidationRisePct, { digits: 1, signed: true })}
+                </div>
+                <div className="bd-lbl bd-num">at {leverage}x leverage</div>
+              </div>
+            </div>
           </div>
-        ) : null}
+        ) : (
+          /* Calm empty-result state when no tracked asset qualifies as Viable carry */
+          <div className="bd-card p-6 sm:p-7">
+            <h2 className="m-0 mb-3 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
+            <p className="m-0 text-[22px] font-bold text-[#e8edf3]">
+              No carry trade qualifies right now
+            </p>
+            <p className="bd-num mb-0 mt-2 max-w-[66ch] text-[15px] text-[#9aa7b6]">
+              {closestRow
+                ? `Closest asset (${closestRow.symbol} ${ASSET_REGISTRY[closestRow.symbol].name}): ${closestRow.ruleFired}.`
+                : 'None of the tracked assets currently have positive 7-day carry that clears trading costs within 14 days.'}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="bd-btn bd-btn-primary"
+                onClick={() => setShowAllAssets(true)}
+              >
+                Show all assets
+              </button>
+              <Link href="/blotter" className="bd-btn">
+                Open Paper Trading
+              </Link>
+            </div>
+          </div>
+        )}
       </section>
-    </main>
-  );
-}
 
-function SourceStamp({ label, ts }: { label: string; ts: number | null }) {
-  return (
-    <span className="inline-flex items-baseline gap-1.5">
-      <span className="text-ink-3">{label}</span>
-      <span className="text-ink-2">{formatTimestampUtc(ts)}</span>
-    </span>
+      {/* Under the hood */}
+      {state.status === 'ready' ? (
+        <section aria-label="Under the hood" className="bd-wrap mt-6">
+          <div className="bd-card p-5 sm:p-6">
+            <h2 className="m-0 mb-4 text-[16px] font-semibold text-[#9aa7b6]">Under the hood</h2>
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <div className="bd-lbl">Spot price</div>
+                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                  {formatPrice(underHoodRow?.asset?.spotMidPrice)}
+                </div>
+              </div>
+              <div>
+                <div className="bd-lbl">Perp price</div>
+                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                  {formatPrice(underHoodRow?.asset?.perpMarkPrice)}
+                </div>
+              </div>
+              <div>
+                <div className="bd-lbl">7-day avg funding</div>
+                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                  {underHoodRow?.trailing7dFundingApr != null
+                    ? `${formatApr(underHoodRow.trailing7dFundingApr)} a year`
+                    : EM_DASH}
+                </div>
+              </div>
+              <div>
+                <div className="bd-lbl">Assets that work</div>
+                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                  {viableCount} of {rows.length} tracked
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-[18px] flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#1f2733] pt-2 text-[14px] text-[#9aa7b6]">
+              <span>{buildUnderHoodSummary(rows, viableCount)}</span>
+              <button
+                type="button"
+                onClick={() => setShowAllAssets((open) => !open)}
+                aria-expanded={showAllAssets}
+                className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#3ea6ff] hover:underline"
+              >
+                {showAllAssets ? 'Hide all assets' : 'Show all assets'}
+              </button>
+            </div>
+
+            {showAllAssets ? (
+              <div className="mt-4 border-t border-[#1f2733] pt-4">
+                <MatrixTable
+                  rows={rows}
+                  sizeUsd={sizeUsd}
+                  leverage={leverage}
+                  horizonDays={horizonDays}
+                  featuredSymbol={resultRow?.symbol ?? null}
+                  onSelectAsset={(sym) => setSelectedSymbol(sym)}
+                  onSwapSpot={(sym) => openSwap({ asset: sym, side: 'buy', amountUsd: 25 })}
+                />
+
+                {payload?.sourceTimestamps ? (
+                  <div className="bd-num mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#1f2733] pt-3 text-[12px] text-[#9aa7b6]">
+                    <span>Source timestamps:</span>
+                    <span>CoinGecko {formatTimestampUtc(payload.sourceTimestamps.coingecko)}</span>
+                    <span>Hyperliquid {formatTimestampUtc(payload.sourceTimestamps.hyperliquid)}</span>
+                    <span>Jupiter {formatTimestampUtc(payload.sourceTimestamps.jupiter)}</span>
+                    <span>30d pct {formatTimestampUtc(payload.sourceTimestamps.percentile)}</span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </main>
   );
 }

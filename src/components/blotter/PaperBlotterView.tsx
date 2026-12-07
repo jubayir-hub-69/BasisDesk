@@ -1,22 +1,13 @@
 'use client';
 
-import {
-  AlertCircle,
-  BookOpen,
-  Lock,
-  Plus,
-  RefreshCw,
-  Wallet,
-} from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   feedFromMatrix,
-  StaleBanner,
   useFeedStatus,
-  useNow,
 } from '@/components/shell';
-import { useBasisWallet } from '@/components/wallet';
+import { shortAddress, useBasisWallet, useIsClient } from '@/components/wallet';
 import type {
   EnrichedPaperPosition,
   FundingReconciliationReport,
@@ -24,10 +15,8 @@ import type {
 } from '@/lib/server/blotter-service';
 import type { AssetSymbol } from '@/lib/types';
 import {
-  fmtAgeSeconds,
   fmtSignedUsd,
   fmtUsd,
-  fmtUtcDateTime,
   signTone,
 } from '@/components/asset/format';
 import { OpenPositionModal } from './OpenPositionModal';
@@ -53,42 +42,25 @@ type LoadState =
   | { kind: 'error'; message: string }
   | { kind: 'ok'; data: ListBlotterPositionsResult };
 
-function formatOwnerBadge(ownerId: string): {
-  label: string;
-  detail: string;
-  isWallet: boolean;
-} {
-  if (ownerId.startsWith('wallet:')) {
-    const pubkey = ownerId.slice('wallet:'.length);
-    const short = pubkey.length > 10 ? `${pubkey.slice(0, 4)}…${pubkey.slice(-4)}` : pubkey;
-    return {
-      label: `Wallet ${short}`,
-      detail: `Isolated paper blotter scoped to Solana wallet ${pubkey}.`,
-      isWallet: true,
-    };
-  }
-  const short = ownerId.length > 14 ? `${ownerId.slice(0, 12)}…` : ownerId;
-  return {
-    label: `Session ${short}`,
-    detail: `Isolated multi-user paper blotter scoped to your HttpOnly session (${ownerId}). Other users cannot view or modify your positions.`,
-    isWallet: false,
-  };
+function formatFundingSummary(value: number): string {
+  const abs = Math.abs(value);
+  if (abs < 1e-9) return '$0.00';
+  return fmtSignedUsd(value, abs < 1 ? 4 : 2);
 }
 
-function formatFundingMetric(value: number): string {
-  const abs = Math.abs(value);
-  return fmtSignedUsd(value, abs > 0 && abs < 1 ? 4 : 2);
+function formatProfitSummary(value: number): string {
+  if (Math.abs(value) < 0.005) return '$0.00';
+  return fmtSignedUsd(value, 2);
 }
 
 export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProps) {
   const tabBaseId = useId();
-  const { feed, reportFeed, refreshLedgerCount } = useFeedStatus();
+  const isClient = useIsClient();
+  const { reportFeed, registerRefresh, refreshLedgerCount } = useFeedStatus();
   const { address: walletAddress, ownerHeaders } = useBasisWallet();
-  const now = useNow(1000);
 
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [requestTick, setRequestTick] = useState(0);
-  const [completedKey, setCompletedKey] = useState('');
   const [activeTab, setActiveTab] = useState<BlotterTab>('open');
 
   const prefillKey = initialPrefill
@@ -127,11 +99,14 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
   const closedTabRef = useRef<HTMLButtonElement | null>(null);
 
   const requestKey = `${walletAddress ?? 'session'}:${requestTick}`;
-  const refreshing = completedKey !== requestKey;
 
   const triggerRefresh = useCallback(() => {
     setRequestTick((n) => n + 1);
   }, []);
+
+  useEffect(() => {
+    return registerRefresh(triggerRefresh);
+  }, [registerRefresh, triggerRefresh]);
 
   useEffect(() => {
     abortRef.current?.abort();
@@ -145,7 +120,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
     })
       .then(async (res) => {
         if (!res.ok) {
-          let message = `Could not load paper blotter (HTTP ${res.status}).`;
+          let message = `Could not load paper trades (HTTP ${res.status}).`;
           try {
             const body = (await res.json()) as { error?: string };
             if (body.error) message = body.error;
@@ -157,13 +132,14 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
         }
         const data = (await res.json()) as ListBlotterPositionsResult;
         if (data.updatedAt !== null) {
-          reportFeed(
-            feedFromMatrix({
+          reportFeed({
+            ...feedFromMatrix({
               updatedAt: data.updatedAt,
               stale: data.stale,
               dataSource: data.stale ? 'turso_fallback' : 'redis',
             }),
-          );
+            onRefresh: triggerRefresh,
+          });
         }
         setState({ kind: 'ok', data });
       })
@@ -172,19 +148,14 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
         setState((prev) =>
           prev.kind === 'ok'
             ? prev
-            : { kind: 'error', message: 'Could not reach the BasisDesk Paper Blotter API.' },
+            : { kind: 'error', message: 'Could not reach the BasisDesk Paper Trading API.' },
         );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setCompletedKey(requestKey);
-        }
       });
 
     return () => {
       controller.abort();
     };
-  }, [reportFeed, requestKey, ownerHeaders]);
+  }, [reportFeed, requestKey, ownerHeaders, triggerRefresh]);
 
   useEffect(() => {
     const id = window.setInterval(() => setRequestTick((n) => n + 1), REFRESH_MS);
@@ -250,216 +221,183 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
     };
   }, [data]);
 
-  const ownerBadge = data ? formatOwnerBadge(data.ownerId) : null;
   const visiblePositions = activeTab === 'open' ? openPositions : closedPositions;
-  const shellAlreadyShowsStale = feed.stale && feed.state === 'stale';
-  const liveAgeSeconds =
-    data && data.updatedAt !== null ? Math.max(0, Math.floor((now - data.updatedAt) / 1000)) : null;
+
+  const resolvedWalletPubkey =
+    (isClient && walletAddress) ||
+    (data?.ownerId.startsWith('wallet:') ? data.ownerId.slice('wallet:'.length) : null);
+
+  const scopeLabel = resolvedWalletPubkey
+    ? `Showing trades for wallet ${shortAddress(resolvedWalletPubkey)}`
+    : 'Showing trades for this browser session';
 
   return (
     <>
-      {data?.stale && !shellAlreadyShowsStale && (
-        <StaleBanner updatedAt={data.updatedAt} dataSource="turso_fallback" />
-      )}
-
-      <main className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Page Header */}
-        <header className="flex flex-wrap items-start justify-between gap-4">
+      <main className="mx-auto max-w-[1120px] px-4 sm:px-8">
+        {/* Header row */}
+        <section className="flex flex-wrap items-end justify-between gap-6 pt-12">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-ink">
-                Paper Blotter
-              </h1>
-              <span className="bd-pill tone-accent">Perp Leg: Paper Traded</span>
-              {ownerBadge && (
-                <span
-                  className={`bd-pill font-mono ${ownerBadge.isWallet ? 'tone-viable' : 'tone-neutral'}`}
-                  title={ownerBadge.detail}
-                >
-                  {ownerBadge.isWallet ? (
-                    <Wallet size={11} aria-hidden="true" />
-                  ) : (
-                    <Lock size={11} aria-hidden="true" />
-                  )}
-                  {ownerBadge.label}
-                </span>
-              )}
-            </div>
-            <p className="mt-1.5 max-w-[66ch] text-[13px] leading-relaxed text-ink-2">
-              Track delta-neutral spot + short perp paper trades marked against live CoinGecko spot,
-              Hyperliquid perp marks, real Jupiter execution friction, and settled Hyperliquid
-              hourly funding prints.
+            <h1 className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-[#e8edf3] sm:text-[36px]">
+              Paper Trading
+            </h1>
+            <p className="mt-2.5 max-w-[640px] text-[17px] leading-[1.5] text-[#9aa7b6]">
+              Practice the carry trade with no real money. We lock today’s real prices and track
+              your funding and profit hour by hour.
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="bd-btn bd-btn-icon"
-                onClick={triggerRefresh}
-                disabled={refreshing}
-                aria-label="Refresh paper blotter"
-                title="Refresh positions"
-              >
-                <RefreshCw size={13} className={refreshing ? 'bd-spin' : ''} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="bd-btn bd-btn-primary"
-                onClick={handleOpenNewModal}
-              >
-                <Plus size={14} aria-hidden="true" />
-                New Paper Position
-              </button>
-            </div>
-            {data?.updatedAt && (
-              <div className="font-mono text-[11px] tabular-nums text-ink-3">
-                Marked {fmtUtcDateTime(data.updatedAt)} · age {fmtAgeSeconds(liveAgeSeconds)}
-              </div>
-            )}
-          </div>
-        </header>
-
-        {/* Portfolio Summary KPI Strip */}
-        <section aria-label="Portfolio summary" className="bd-card overflow-hidden">
-          {state.kind === 'loading' ? (
-            <div className="grid grid-cols-2 gap-px bg-white/[0.07] lg:grid-cols-4" aria-busy="true">
-              {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="bg-[#0E1118] p-5">
-                  <div className="bd-skeleton h-3 w-24" />
-                  <div className="bd-skeleton mt-3 h-7 w-32" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <dl className="grid grid-cols-2 gap-px bg-white/[0.07] lg:grid-cols-4">
-              <KpiCell
-                label="Open Positions"
-                value={data ? `${data.summary.openCount}` : '—'}
-                sub={data ? `${data.summary.closedCount} closed & reconciled` : undefined}
-              />
-              <KpiCell
-                label="Active Notional"
-                value={data ? fmtUsd(data.summary.totalNotionalUsd, 0) : '—'}
-                sub="Open spot + short perp size"
-              />
-              <KpiCell
-                label="Total Accrued Funding"
-                value={data ? formatFundingMetric(data.summary.totalAccruedFundingUsd) : '—'}
-                tone={data ? signTone(data.summary.totalAccruedFundingUsd) : undefined}
-                sub="Settled Hyperliquid hourly prints"
-              />
-              <KpiCell
-                label="Total Net PnL"
-                value={data ? fmtSignedUsd(data.summary.totalNetPnlUsd, 2) : '—'}
-                tone={data ? signTone(data.summary.totalNetPnlUsd) : undefined}
-                sub="Basis + funding − entry/exit friction"
-              />
-            </dl>
-          )}
+          <button
+            type="button"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+            onClick={handleOpenNewModal}
+          >
+            + New paper position
+          </button>
         </section>
 
-        {/* Tabs & Action bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
-          <div role="tablist" aria-label="Blotter views" className="bd-seg">
-            <button
-              ref={openTabRef}
-              id={`${tabBaseId}-tab-open`}
-              role="tab"
-              type="button"
-              aria-selected={activeTab === 'open'}
-              aria-controls={`${tabBaseId}-panel-open`}
-              tabIndex={activeTab === 'open' ? 0 : -1}
-              onClick={() => setActiveTab('open')}
-              onKeyDown={handleTabKeyDown}
-              className={`inline-flex items-center gap-2 ${
-                activeTab === 'open'
-                  ? '!bg-[rgba(56,189,248,0.1)] !text-[#e8f7ff] shadow-[inset_0_0_0_1px_rgba(56,189,248,0.32)]'
-                  : ''
-              }`}
-            >
-              <span>Open Positions</span>
-              <span className="rounded-full bg-white/[0.08] px-1.5 py-px font-mono text-[10.5px] tabular-nums">
-                {openPositions.length}
-              </span>
-            </button>
-            <button
-              ref={closedTabRef}
-              id={`${tabBaseId}-tab-closed`}
-              role="tab"
-              type="button"
-              aria-selected={activeTab === 'closed'}
-              aria-controls={`${tabBaseId}-panel-closed`}
-              tabIndex={activeTab === 'closed' ? 0 : -1}
-              onClick={() => setActiveTab('closed')}
-              onKeyDown={handleTabKeyDown}
-              className={`inline-flex items-center gap-2 ${
-                activeTab === 'closed'
-                  ? '!bg-[rgba(56,189,248,0.1)] !text-[#e8f7ff] shadow-[inset_0_0_0_1px_rgba(56,189,248,0.32)]'
-                  : ''
-              }`}
-            >
-              <span>Closed &amp; Reconciled</span>
-              <span className="rounded-full bg-white/[0.08] px-1.5 py-px font-mono text-[10.5px] tabular-nums">
-                {closedPositions.length}
-              </span>
-            </button>
-          </div>
-
-          <span className="text-[11.5px] text-ink-3">
-            {ownerBadge
-              ? ownerBadge.isWallet
-                ? `Wallet-bound blotter active · scoped to ${ownerBadge.label}`
-                : 'Multi-user isolation active · private to this browser session'
-              : 'Loading session…'}
-          </span>
-        </div>
-
-        {/* Tabpanel Body */}
-        <section
-          id={`${tabBaseId}-panel-${activeTab}`}
-          role="tabpanel"
-          aria-labelledby={`${tabBaseId}-tab-${activeTab}`}
-          className="space-y-4"
-        >
-          {state.kind === 'loading' ? (
-            <div className="space-y-4" aria-busy="true">
-              <div className="bd-skeleton h-56 w-full rounded-[14px]" />
-              <div className="bd-skeleton h-56 w-full rounded-[14px]" />
-            </div>
-          ) : state.kind === 'error' ? (
-            <div role="alert" className="bd-card p-8 text-center">
-              <AlertCircle size={22} className="mx-auto text-rose-400" aria-hidden="true" />
-              <h2 className="mt-3 text-[15px] font-semibold text-ink">Paper blotter unavailable</h2>
-              <p className="mx-auto mt-1.5 max-w-md text-[13px] text-ink-2">{state.message}</p>
-              <button
-                type="button"
-                className="bd-btn bd-btn-primary mt-5"
-                onClick={triggerRefresh}
+        {/* 4-Stat Summary Card */}
+        <section aria-label="Portfolio summary" className="mt-8">
+          <div className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
+            {state.kind === 'loading' ? (
+              <div
+                className="grid grid-cols-1 divide-y divide-[#1f2733] md:grid-cols-4 md:divide-x md:divide-y-0"
+                aria-busy="true"
               >
-                <RefreshCw size={13} aria-hidden="true" />
-                Retry
+                {Array.from({ length: 4 }, (_, i) => (
+                  <div key={i} className="px-6 py-[22px]">
+                    <div className="bd-skeleton h-3.5 w-24" />
+                    <div className="bd-skeleton mt-2.5 h-8 w-28" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <dl className="grid grid-cols-1 md:grid-cols-4">
+                <SummaryStat
+                  label="Open positions"
+                  value={data ? `${data.summary.openCount}` : '—'}
+                />
+                <SummaryStat
+                  label="Amount in trades"
+                  value={data ? fmtUsd(data.summary.totalNotionalUsd, 0) : '—'}
+                  bordered
+                />
+                <SummaryStat
+                  label="Funding earned"
+                  value={data ? formatFundingSummary(data.summary.totalAccruedFundingUsd) : '—'}
+                  tone={data ? signTone(data.summary.totalAccruedFundingUsd) : undefined}
+                  bordered
+                />
+                <SummaryStat
+                  label="Total profit"
+                  value={data ? formatProfitSummary(data.summary.totalNetPnlUsd) : '—'}
+                  tone={data ? signTone(data.summary.totalNetPnlUsd) : undefined}
+                  bordered
+                />
+              </dl>
+            )}
+          </div>
+        </section>
+
+        {/* Tabs & Wallet Scope Row */}
+        <section className="mt-7">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Paper trading views"
+              className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#121821] p-1"
+            >
+              <button
+                ref={openTabRef}
+                id={`${tabBaseId}-tab-open`}
+                role="tab"
+                type="button"
+                aria-selected={activeTab === 'open'}
+                aria-controls={`${tabBaseId}-panel-open`}
+                tabIndex={activeTab === 'open' ? 0 : -1}
+                onClick={() => setActiveTab('open')}
+                onKeyDown={handleTabKeyDown}
+                className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
+                  activeTab === 'open'
+                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                    : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                }`}
+              >
+                Open ({openPositions.length})
+              </button>
+              <button
+                ref={closedTabRef}
+                id={`${tabBaseId}-tab-closed`}
+                role="tab"
+                type="button"
+                aria-selected={activeTab === 'closed'}
+                aria-controls={`${tabBaseId}-panel-closed`}
+                tabIndex={activeTab === 'closed' ? 0 : -1}
+                onClick={() => setActiveTab('closed')}
+                onKeyDown={handleTabKeyDown}
+                className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
+                  activeTab === 'closed'
+                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                    : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                }`}
+              >
+                Closed ({closedPositions.length})
               </button>
             </div>
-          ) : visiblePositions.length === 0 ? (
-            <EmptyBlotterState
-              tab={activeTab}
-              hasOtherPositions={
-                activeTab === 'open' ? closedPositions.length > 0 : openPositions.length > 0
-              }
-              onNewPosition={handleOpenNewModal}
-              onSwitchTab={() => setActiveTab(activeTab === 'open' ? 'closed' : 'open')}
-            />
-          ) : (
-            visiblePositions.map((position) => (
-              <PositionCard
-                key={position.id}
-                position={position}
-                onUpdated={handlePositionUpdated}
+
+            <span className="text-[13px] font-medium tabular-nums text-[#9aa7b6]">
+              {scopeLabel}
+            </span>
+          </div>
+
+          {/* Tabpanel Body */}
+          <div
+            id={`${tabBaseId}-panel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`${tabBaseId}-tab-${activeTab}`}
+            className="space-y-4"
+          >
+            {state.kind === 'loading' ? (
+              <div className="space-y-4" aria-busy="true">
+                <div className="bd-skeleton h-64 w-full rounded-[14px]" />
+              </div>
+            ) : state.kind === 'error' ? (
+              <div
+                role="alert"
+                className="rounded-[14px] border border-[#1f2733] bg-[#121821] px-6 py-12 text-center"
+              >
+                <AlertCircle size={22} className="mx-auto text-[#fbbf24]" aria-hidden="true" />
+                <h2 className="mt-3 text-[18px] font-bold text-[#e8edf3]">
+                  Paper trading unavailable
+                </h2>
+                <p className="mx-auto mt-2 max-w-md text-[15px] text-[#9aa7b6]">{state.message}</p>
+                <button
+                  type="button"
+                  className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+                  onClick={triggerRefresh}
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  Retry
+                </button>
+              </div>
+            ) : visiblePositions.length === 0 ? (
+              <EmptyBlotterState
+                tab={activeTab}
+                hasOtherPositions={
+                  activeTab === 'open' ? closedPositions.length > 0 : openPositions.length > 0
+                }
+                onNewPosition={handleOpenNewModal}
+                onSwitchTab={() => setActiveTab(activeTab === 'open' ? 'closed' : 'open')}
               />
-            ))
-          )}
+            ) : (
+              visiblePositions.map((position) => (
+                <PositionCard
+                  key={position.id}
+                  position={position}
+                  onUpdated={handlePositionUpdated}
+                />
+              ))
+            )}
+          </div>
         </section>
       </main>
 
@@ -483,24 +421,31 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
   );
 }
 
-function KpiCell({
+function SummaryStat({
   label,
   value,
-  sub,
   tone,
+  bordered = false,
 }: {
   label: string;
   value: string;
-  sub?: string;
   tone?: string;
+  bordered?: boolean;
 }) {
   return (
-    <div className="bg-[#0E1118] px-5 py-4">
-      <dt className="bd-eyebrow">{label}</dt>
-      <dd className={`mt-2 font-mono text-[22px] font-semibold leading-none tabular-nums ${tone ?? 'text-ink'}`}>
+    <div
+      className={`px-6 py-[22px] ${
+        bordered ? 'border-t border-[#1f2733] md:border-l md:border-t-0' : ''
+      }`}
+    >
+      <dt className="text-[13px] font-medium text-[#9aa7b6]">{label}</dt>
+      <dd
+        className={`mt-1 text-[28px] font-bold leading-tight tabular-nums ${
+          tone ?? 'text-[#e8edf3]'
+        }`}
+      >
         {value}
       </dd>
-      {sub && <div className="mt-1.5 text-[11px] text-ink-3">{sub}</div>}
     </div>
   );
 }
@@ -516,54 +461,112 @@ function EmptyBlotterState({
   onNewPosition: () => void;
   onSwitchTab: () => void;
 }) {
-  return (
-    <div className="bd-card px-6 py-12 text-center">
-      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-ink-2">
-        <BookOpen size={18} aria-hidden="true" />
-      </div>
-      <h2 className="mt-4 text-[15px] font-semibold text-ink">
-        {tab === 'open'
-          ? 'No open paper positions in your session'
-          : 'No closed & reconciled positions yet'}
-      </h2>
-      <p className="mx-auto mt-2 max-w-lg text-[13px] leading-relaxed text-ink-2">
-        {tab === 'open'
-          ? 'Opening a paper position locks the live CoinGecko spot mid, Hyperliquid perp mark, and real Jupiter Swap V2 buy friction. As UTC hours pass, sync or close at any time to reconcile accrued funding print-by-print against settled Hyperliquid fundingHistory.'
-          : 'When you close an open paper position, BasisDesk locks live exit prices and Jupiter sell friction, reconciles every settled Hyperliquid hourly funding print, and archives the verified trade here.'}
-      </p>
-      <p className="mt-2 text-[11.5px] text-ink-3">
-        Zero sample or demo rows are ever injected into your blotter.
-      </p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-        {tab === 'open' ? (
-          <>
-            <button type="button" className="bd-btn bd-btn-primary" onClick={onNewPosition}>
-              <Plus size={14} aria-hidden="true" />
-              New Paper Position
+  if (tab === 'closed') {
+    return (
+      <div className="rounded-[14px] border border-[#1f2733] bg-[#121821] px-5 py-9 text-center sm:px-8 sm:py-14">
+        <h2 className="m-0 text-[22px] font-bold text-[#e8edf3]">No closed paper trades yet</h2>
+        <p className="mx-auto mt-2 max-w-[520px] text-[15px] text-[#9aa7b6]">
+          When you close an open paper trade, we lock live exit prices, reconcile every settled
+          Hyperliquid funding print, and save the completed trade here.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {hasOtherPositions ? (
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+              onClick={onSwitchTab}
+            >
+              View open positions
             </button>
-            <Link href="/" className="bd-btn">
-              Inspect Carry Matrix
-            </Link>
-            {hasOtherPositions && (
-              <button type="button" className="bd-btn" onClick={onSwitchTab}>
-                View Closed &amp; Reconciled
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            {hasOtherPositions ? (
-              <button type="button" className="bd-btn bd-btn-primary" onClick={onSwitchTab}>
-                View Open Positions
-              </button>
-            ) : (
-              <button type="button" className="bd-btn bd-btn-primary" onClick={onNewPosition}>
-                <Plus size={14} aria-hidden="true" />
-                New Paper Position
-              </button>
-            )}
-          </>
+          ) : (
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+              onClick={onNewPosition}
+            >
+              + New paper position
+            </button>
+          )}
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+          >
+            See which assets are viable
+          </Link>
+        </div>
+        <div className="mt-6 text-[13px] font-medium text-[#9aa7b6]">
+          No sample or demo trades are ever added to your account.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-[14px] border border-[#1f2733] bg-[#121821] px-5 py-9 text-center sm:px-8 sm:py-14">
+      <h2 className="m-0 text-[22px] font-bold text-[#e8edf3]">
+        You haven’t opened a paper trade yet
+      </h2>
+      <p className="mx-auto mt-2 max-w-[520px] text-[15px] text-[#9aa7b6]">
+        It takes about a minute. Here is what happens when you start one:
+      </p>
+
+      <div className="mx-auto my-8 grid max-w-[820px] grid-cols-1 gap-6 text-left md:grid-cols-3">
+        <div>
+          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1b2a3d] text-[14px] font-bold text-[#3ea6ff]">
+            1
+          </b>
+          <div className="font-semibold text-[#e8edf3]">Pick a size</div>
+          <div className="mt-0.5 text-[13px] font-medium text-[#9aa7b6]">
+            Choose how much SOL to hold and how much to short.
+          </div>
+        </div>
+        <div>
+          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1b2a3d] text-[14px] font-bold text-[#3ea6ff]">
+            2
+          </b>
+          <div className="font-semibold text-[#e8edf3]">We lock the prices</div>
+          <div className="mt-0.5 text-[13px] font-medium text-[#9aa7b6]">
+            Real spot, perp and swap costs are saved at the moment you open.
+          </div>
+        </div>
+        <div>
+          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1b2a3d] text-[14px] font-bold text-[#3ea6ff]">
+            3
+          </b>
+          <div className="font-semibold text-[#e8edf3]">Check back anytime</div>
+          <div className="mt-0.5 text-[13px] font-medium text-[#9aa7b6]">
+            Funding is added hour by hour. Close whenever you like.
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap justify-center gap-3">
+        <button
+          type="button"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+          onClick={onNewPosition}
+        >
+          + New paper position
+        </button>
+        <Link
+          href="/"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+        >
+          See which assets are viable
+        </Link>
+        {hasOtherPositions && (
+          <button
+            type="button"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+            onClick={onSwitchTab}
+          >
+            View closed trades
+          </button>
         )}
+      </div>
+
+      <div className="mt-6 text-[13px] font-medium text-[#9aa7b6]">
+        No sample or demo trades are ever added to your account.
       </div>
     </div>
   );

@@ -1,4 +1,3 @@
-import { ArrowLeftRight, ArrowRight, FileSpreadsheet } from 'lucide-react';
 import Link from 'next/link';
 import { useId } from 'react';
 import { ASSET_REGISTRY } from '@/lib/assets';
@@ -17,7 +16,6 @@ import {
   VerdictBadge,
   formatApr,
   formatBps,
-  formatDays,
   formatPct,
   formatPctPoints,
   formatPrice,
@@ -56,288 +54,202 @@ export interface MatrixTableProps {
   sizeUsd: StandardSizeUsd;
   leverage: LeverageTier;
   horizonDays: HorizonDays;
+  featuredSymbol?: AssetSymbol | null;
+  onSelectAsset?: (symbol: AssetSymbol) => void;
   onSwapSpot?: (symbol: AssetSymbol) => void;
 }
 
 function signedColor(value: number | null): string {
   if (value === null || !Number.isFinite(value) || Math.abs(value) < 1e-12) {
-    return 'text-ink-3';
+    return 'text-[#9aa7b6]';
   }
-  return value > 0 ? 'text-pos' : 'text-neg';
-}
-
-function breakevenColor(days: number | null): string {
-  if (days === null) return 'text-ink-3';
-  if (days <= 14) return 'text-pos';
-  return 'tone-friction text-tone';
+  return value > 0 ? 'text-[#34d399]' : 'text-[#fbbf24]';
 }
 
 /**
- * Institutional Carry Matrix data table.
- * Desktop: sticky-header 8-column precision table.
- * Narrow containers (<1120px via CSS `@container`): clean 2-column stacked cards with injected labels.
+ * Full table of all tracked Solana assets rendered inside the expanded `Under the hood` section.
+ * Strictly uses the 8-color reference palette, `Inter` `tabular-nums`, and 44px touch targets.
  */
 export function MatrixTable({
   rows,
   sizeUsd,
   leverage,
   horizonDays,
+  featuredSymbol,
+  onSelectAsset,
   onSwapSpot,
 }: MatrixTableProps) {
   const captionId = useId();
 
   return (
-    <div className="bd-card overflow-hidden">
-      <div
-        tabIndex={0}
-        role="region"
-        aria-labelledby={captionId}
-        className="bd-table-wrap"
-      >
-        <table className="bd-table">
-          <caption id={captionId} className="sr-only">
-            Solana spot-perp carry matrix for {formatUsd(sizeUsd, { digits: 0 })} notional at{' '}
-            {leverage}x short leverage over a {horizonDays}-day holding horizon
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Asset</th>
-              <th scope="col">Funding APR</th>
-              <th scope="col">Total Friction</th>
-              <th scope="col">Breakeven</th>
-              <th scope="col">Net ({horizonDays}d) &amp; ROC</th>
-              <th scope="col">Liquidation</th>
-              <th scope="col">Verdict</th>
-              <th scope="col" className="text-right">
-                Action
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const cfg = ASSET_REGISTRY[row.symbol];
-              const priceScale = row.asset?.hyperliquidPriceScale ?? cfg.hyperliquidPriceScale;
-              const hlCoin = row.asset?.hyperliquidCoin ?? cfg.hyperliquidCoin;
-              const isScaledContract = priceScale !== 1;
-              const detailHref = `/asset/${row.symbol}?size=${sizeUsd}&leverage=${leverage}`;
-              const blotterHref = `/blotter?asset=${row.symbol}&size=${sizeUsd}&leverage=${leverage}`;
+    <div
+      tabIndex={0}
+      role="region"
+      aria-labelledby={captionId}
+      className="bd-table-wrap -mx-2 px-2"
+    >
+      <table className="bd-table">
+        <caption id={captionId} className="sr-only">
+          All tracked Solana carry assets for {formatUsd(sizeUsd, { digits: 0 })} notional at{' '}
+          {leverage}x leverage over {horizonDays} days
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Asset</th>
+            <th scope="col">Funding (7d avg / now)</th>
+            <th scope="col">Trading costs</th>
+            <th scope="col">Breakeven</th>
+            <th scope="col">Profit ({horizonDays}d)</th>
+            <th scope="col">Liquidation</th>
+            <th scope="col">Verdict</th>
+            <th scope="col" className="text-right">
+              Actions
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const cfg = ASSET_REGISTRY[row.symbol];
+            const priceScale = row.asset?.hyperliquidPriceScale ?? cfg.hyperliquidPriceScale;
+            const hlCoin = row.asset?.hyperliquidCoin ?? cfg.hyperliquidCoin;
+            const isScaledContract = priceScale !== 1;
+            const isFeatured = featuredSymbol === row.symbol;
+            const detailHref = `/asset/${row.symbol}?size=${sizeUsd}&leverage=${leverage}`;
+            const blotterHref = `/blotter?asset=${row.symbol}&size=${sizeUsd}&leverage=${leverage}`;
 
-              return (
-                <tr key={row.symbol}>
-                  {/* 1. Asset */}
-                  <th scope="row">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          href={detailHref}
-                          className="text-[14.5px] font-semibold tracking-[-0.01em] text-ink transition-colors hover:text-accent"
-                        >
-                          {row.symbol}
-                        </Link>
-                        <span className="text-[12px] text-ink-3">{cfg.name}</span>
-                        {isScaledContract ? (
-                          <span
-                            title={`Hyperliquid perp trades as ${hlCoin} (${priceScale}× contract). BasisDesk normalizes all prices to 1 ${row.symbol} spot token.`}
-                            className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-ink-2"
-                          >
-                            {hlCoin} {priceScale}×
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <dl className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11.5px] tabular-nums">
-                        <div className="inline-flex items-baseline gap-1">
-                          <dt className="text-ink-3">Spot</dt>
-                          <dd className="text-ink-2">{formatPrice(row.asset?.spotMidPrice)}</dd>
-                        </div>
-                        <div className="inline-flex items-baseline gap-1">
-                          <dt className="text-ink-3">Perp</dt>
-                          <dd className="text-ink-2">{formatPrice(row.asset?.perpMarkPrice)}</dd>
-                        </div>
-                      </dl>
-
-                      <div className="font-mono text-[11px] tabular-nums text-ink-3">
-                        Basis{' '}
-                        <span className={signedColor(row.asset?.basisBps ?? null)}>
-                          {formatBps(row.asset?.basisBps, { signed: true })}
-                        </span>
-                      </div>
-                    </div>
-                  </th>
-
-                  {/* 2. Funding APR */}
-                  <td data-label="Funding APR" data-span="full">
-                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                      <div
-                        className="flex flex-col"
-                        title={
-                          row.trailing7dSampleCount > 0
-                            ? `Hyperliquid trailing 7-day average across ${row.trailing7dSampleCount} hourly observations — drives BasisDesk verdict`
-                            : 'Hyperliquid trailing 7-day average funding'
-                        }
-                      >
-                        <span className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">
-                          7d Avg
-                        </span>
-                        <span
-                          className={`font-mono text-[14.5px] font-semibold tabular-nums ${signedColor(row.trailing7dFundingApr)}`}
-                        >
-                          {formatApr(row.trailing7dFundingApr)}
-                        </span>
-                      </div>
-
-                      <div
-                        className="flex flex-col border-l border-line pl-3"
-                        title="Current Hyperliquid predicted/live annualized funding rate"
-                      >
-                        <span className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">
-                          Current
-                        </span>
-                        <span
-                          className={`font-mono text-[12.5px] font-medium tabular-nums ${signedColor(row.currentFundingApr)}`}
-                        >
-                          {formatApr(row.currentFundingApr)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <VenueFundingStrip venues={row.venues} />
-                  </td>
-
-                  {/* 3. Total Friction */}
-                  <td data-label="Total Friction">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-mono text-[14px] font-semibold tabular-nums text-ink">
-                          {formatUsd(row.totalFrictionUsd)}
-                        </span>
-                        {row.totalFrictionBps !== null ? (
-                          <span className="font-mono text-[11px] tabular-nums text-ink-3">
-                            {formatBps(row.totalFrictionBps)}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      {row.totalFrictionUsd !== null ? (
-                        <div className="flex flex-col gap-0.5 font-mono text-[11px] leading-snug tabular-nums text-ink-3">
-                          <span>
-                            Spot {formatUsd(row.spotCostUsd)} · Perp {formatUsd(row.perpTotalUsd)}
-                            {row.fixedCostUsd > 0 ? ` · Fixed ${formatUsd(row.fixedCostUsd)}` : ''}
-                          </span>
-                          <span className="text-[10.5px] text-ink-3/80">
-                            {row.perpSlippageSource === 'orderbook'
-                              ? 'Jupiter RT + HL L2 book'
-                              : 'Jupiter RT + HL 2 bps est.'}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-ink-3">Spot quote unavailable</span>
-                      )}
-                    </div>
-                  </td>
-
-                  {/* 4. Breakeven */}
-                  <td data-label="Breakeven">
-                    <div className="flex flex-col gap-1">
-                      <span
-                        className={`font-mono text-[14px] font-semibold tabular-nums ${breakevenColor(row.breakevenDays)}`}
-                      >
-                        {formatDays(row.breakevenDays)}
-                      </span>
-                      <span className="font-mono text-[11px] tabular-nums text-ink-3">
-                        {row.dailyFundingUsd !== null
-                          ? `${formatUsd(row.dailyFundingUsd, { signed: true })}/d`
-                          : EM_DASH}
-                      </span>
-                    </div>
-                  </td>
-
-                  {/* 5. Net Yield & ROC */}
-                  <td data-label={`Net (${horizonDays}d) & ROC`}>
-                    <div className="flex flex-col gap-1">
-                      <span
-                        className={`font-mono text-[14px] font-semibold tabular-nums ${signedColor(row.netCarryUsd)}`}
-                      >
-                        {formatUsd(row.netCarryUsd, { signed: true })}
-                      </span>
-                      <div className="flex flex-col gap-0.5 font-mono text-[11px] leading-snug tabular-nums text-ink-3">
-                        <span>
-                          Ret({horizonDays}d){' '}
-                          <span className={signedColor(row.returnOnCapital)}>
-                            {formatPct(row.returnOnCapital, { signed: true })}
-                          </span>
-                        </span>
-                        <span>
-                          Ann. ROC{' '}
-                          <span className={signedColor(row.annualizedRoc)}>
-                            {formatApr(row.annualizedRoc)}
-                          </span>
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* 6. Liquidation */}
-                  <td data-label="Liquidation">
-                    <div className="flex flex-col gap-1">
-                      <span className="font-mono text-[14px] font-semibold tabular-nums text-ink">
-                        {formatPctPoints(row.liquidationRisePct, { digits: 1, signed: true })}
-                      </span>
-                      <span className="font-mono text-[11px] tabular-nums text-ink-3">
-                        @{leverage}x
-                        {row.maintenanceMarginRate !== null
-                          ? ` · MMR ${formatPct(row.maintenanceMarginRate, { digits: 1 })}`
-                          : ''}
-                      </span>
-                    </div>
-                  </td>
-
-                  {/* 7. Verdict */}
-                  <td data-label="Verdict" data-span="full">
-                    <VerdictBadge
-                      label={row.verdictLabel}
-                      ruleFired={row.ruleFired}
-                      showRule
-                    />
-                  </td>
-
-                  {/* 8. Action */}
-                  <td data-label="Action" data-span="full" className="text-right">
-                    <div className="flex flex-row flex-wrap items-center justify-start gap-1.5 sm:flex-col sm:flex-nowrap sm:items-end">
-                      <Link
-                        href={detailHref}
-                        className="bd-btn h-8 whitespace-nowrap px-2.5 text-[12px] text-ink hover:border-accent/40 hover:text-accent"
-                      >
-                        <span>Inspect</span>
-                        <ArrowRight size={13} className="shrink-0" aria-hidden="true" />
-                      </Link>
-                      <Link
-                        href={blotterHref}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-0.5 text-[11.5px] font-medium text-ink-3 transition-colors hover:bg-white/[0.04] hover:text-ink-2"
-                        title={`Open ${row.symbol} paper trade prefilled at ${formatUsd(sizeUsd, { digits: 0 })} / ${leverage}x`}
-                      >
-                        <FileSpreadsheet size={12} className="shrink-0" aria-hidden="true" />
-                        <span>Paper blotter</span>
-                      </Link>
-                      {onSwapSpot ? (
+            return (
+              <tr key={row.symbol} className={isFeatured ? 'bg-[#1b2a3d]/40' : undefined}>
+                {/* Asset */}
+                <th scope="row" className="whitespace-nowrap">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      {onSelectAsset ? (
                         <button
                           type="button"
-                          onClick={() => onSwapSpot(row.symbol)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded px-2 py-0.5 text-[11.5px] font-medium text-ink-3 transition-colors hover:bg-[rgba(56,189,248,0.08)] hover:text-accent"
-                          title={`Review live Jupiter V2 mainnet spot quote for ${row.symbol}`}
+                          onClick={() => onSelectAsset(row.symbol)}
+                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-left text-[15px] font-bold text-[#e8edf3] hover:text-[#3ea6ff]"
+                          title={`Show ${row.symbol} in Your result above`}
                         >
-                          <ArrowLeftRight size={12} className="shrink-0" aria-hidden="true" />
-                          <span>Swap Spot</span>
+                          <span>{row.symbol}</span>
+                          <span className="font-normal text-[#9aa7b6]">{cfg.name}</span>
                         </button>
+                      ) : (
+                        <span className="text-[15px] font-bold text-[#e8edf3]">
+                          {row.symbol}{' '}
+                          <span className="font-normal text-[#9aa7b6]">{cfg.name}</span>
+                        </span>
+                      )}
+                      {isScaledContract ? (
+                        <span
+                          title={`Hyperliquid trades as ${hlCoin} (${priceScale}× contract). Normalized per 1 ${row.symbol} spot token.`}
+                          className="bd-num rounded-[7px] border border-[#1f2733] bg-[#0b0f14] px-2 py-0.5 text-[11px] font-medium text-[#9aa7b6]"
+                        >
+                          {hlCoin} {priceScale}×
+                        </span>
                       ) : null}
                     </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                    <div className="bd-num text-[12px] text-[#9aa7b6]">
+                      Spot {formatPrice(row.asset?.spotMidPrice)} · Perp{' '}
+                      {formatPrice(row.asset?.perpMarkPrice)}
+                    </div>
+                  </div>
+                </th>
+
+                {/* Funding */}
+                <td className="whitespace-nowrap">
+                  <div className="bd-num flex items-baseline gap-2.5">
+                    <span className={`text-[15px] font-semibold ${signedColor(row.trailing7dFundingApr)}`}>
+                      {formatApr(row.trailing7dFundingApr)}
+                    </span>
+                    <span className="text-[13px] text-[#9aa7b6]">
+                      now{' '}
+                      <span className={signedColor(row.currentFundingApr)}>
+                        {formatApr(row.currentFundingApr)}
+                      </span>
+                    </span>
+                  </div>
+                  <VenueFundingStrip venues={row.venues} />
+                </td>
+
+                {/* Costs */}
+                <td className="whitespace-nowrap">
+                  <div className="bd-num text-[15px] font-semibold text-[#e8edf3]">
+                    {formatUsd(row.totalFrictionUsd)}
+                  </div>
+                  <div className="bd-num text-[12px] text-[#9aa7b6]">
+                    {row.totalFrictionUsd !== null
+                      ? `${formatBps(row.totalFrictionBps)} · spot ${formatUsd(row.spotCostUsd)} + perp ${formatUsd(row.perpTotalUsd)}${row.fixedCostUsd > 0 ? ` + fixed ${formatUsd(row.fixedCostUsd)}` : ''}`
+                      : 'Spot quote unavailable'}
+                  </div>
+                </td>
+
+                {/* Breakeven */}
+                <td className="whitespace-nowrap">
+                  <div className="bd-num text-[15px] font-semibold text-[#e8edf3]">
+                    {row.breakevenDays !== null ? `${row.breakevenDays.toFixed(1)} days` : EM_DASH}
+                  </div>
+                  <div className="bd-num text-[12px] text-[#9aa7b6]">
+                    {row.dailyFundingUsd !== null
+                      ? `${formatUsd(row.dailyFundingUsd, { signed: true })}/day`
+                      : EM_DASH}
+                  </div>
+                </td>
+
+                {/* Net profit */}
+                <td className="whitespace-nowrap">
+                  <div className={`bd-num text-[15px] font-semibold ${signedColor(row.netCarryUsd)}`}>
+                    {formatUsd(row.netCarryUsd, { signed: true })}
+                  </div>
+                  <div className="bd-num text-[12px] text-[#9aa7b6]">
+                    {formatPct(row.returnOnCapital, { signed: true })} ·{' '}
+                    {formatApr(row.annualizedRoc)}/yr
+                  </div>
+                </td>
+
+                {/* Liquidation */}
+                <td className="whitespace-nowrap">
+                  <div className="bd-num text-[15px] font-semibold text-[#e8edf3]">
+                    {formatPctPoints(row.liquidationRisePct, { digits: 1, signed: true })}
+                  </div>
+                  <div className="bd-num text-[12px] text-[#9aa7b6]">at {leverage}x</div>
+                </td>
+
+                {/* Verdict */}
+                <td>
+                  <VerdictBadge label={row.verdictLabel} ruleFired={row.ruleFired} showRule />
+                </td>
+
+                {/* Actions */}
+                <td className="whitespace-nowrap text-right">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Link
+                      href={detailHref}
+                      className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#2a3647] px-3 text-[13px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]"
+                    >
+                      See breakdown
+                    </Link>
+                    <Link
+                      href={blotterHref}
+                      className="inline-flex min-h-[44px] items-center px-2 text-[13px] font-medium text-[#3ea6ff] hover:underline"
+                    >
+                      Paper trade
+                    </Link>
+                    {onSwapSpot ? (
+                      <button
+                        type="button"
+                        onClick={() => onSwapSpot(row.symbol)}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+                      >
+                        Swap spot
+                      </button>
+                    ) : null}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

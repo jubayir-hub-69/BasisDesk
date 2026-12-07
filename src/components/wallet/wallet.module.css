@@ -1,26 +1,64 @@
-/* BasisDesk wallet account panel — native `<dialog popover="auto">` (non-modal, light-dismiss).
-   Pinned under the TopNav's right edge (header is h-14, max-w 1360px, px-4 / sm:px-6).
-   Top-layer enter/exit uses @starting-style + `overlay` / `display` with allow-discrete;
-   translate motion only under prefers-reduced-motion: no-preference. */
+/* BasisDesk wallet header trigger & native `<dialog popover="auto">` account panel.
+   Tokens: bg #0b0f14 | surface #121821 | border #1f2733 / #2a3647 | active #1b2a3d
+   text #e8edf3 | muted #9aa7b6 | accent #3ea6ff | good #34d399 | warn #fbbf24
+   Flat institutional surfaces, 44px minimum touch target. */
 
+.headerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid #2a3647;
+  background: transparent;
+  color: #e8edf3;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.headerBtn:hover:not(:disabled) {
+  background: #121821;
+  border-color: #3ea6ff;
+}
+
+.headerBtn:focus-visible {
+  outline: 2px solid #3ea6ff;
+  outline-offset: 2px;
+}
+
+.headerBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Native `<dialog popover="auto">` pinned beneath the 72px header's right edge
+   (container max-width 1120px, side padding 16px mobile / 32px sm+). */
 .panel {
   position: fixed;
   inset: auto;
-  top: 62px;
+  top: 80px;
   right: 16px;
   margin: 0;
   padding: 0;
-  width: min(352px, calc(100vw - 24px));
-  max-height: calc(100dvh - 76px);
+  width: min(368px, calc(100vw - 24px));
+  max-height: calc(100dvh - 96px);
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: #0e1118;
-  color: var(--ink, #e7ebf3);
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  border: 1px solid #1f2733;
+  background: #121821;
+  color: #e8edf3;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
 
   opacity: 0;
   transition-property: opacity, translate, display, overlay;
@@ -31,7 +69,7 @@
 
 @media (min-width: 640px) {
   .panel {
-    right: max(24px, calc((100vw - 1360px) / 2 + 24px));
+    right: max(32px, calc((100vw - 1120px) / 2 + 32px));
   }
 }
 
@@ -63,17 +101,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .headerBtn,
   .panel {
     transition-duration: 80ms;
   }
 }
 
-/* Connected pill status dot: steady emerald, soft halo. */
+/* Flat status dot. */
 .liveDot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+  background: #34d399;
   flex: none;
 }

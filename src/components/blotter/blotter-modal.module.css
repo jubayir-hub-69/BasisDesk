@@ -1,5 +1,6 @@
-/* Native modal <dialog> styling for Paper Blotter dialogs.
-   Follows BasisDesk obsidian surfaces (#0E1118) + modern-web-guidance top-layer rules:
+/* Native modal <dialog> styling for Paper Trading overlays.
+   Strict flat palette: surface #121821 | border #1f2733 | text #e8edf3 | bg #0b0f14.
+   Top-layer accessibility & scroll containment per modern-web-guidance:
    - overscroll-behavior: contain on dialog:modal & dialog::backdrop (with overflow: hidden)
    - display scoped strictly to dialog[open]
    - @starting-style + transition-property with overlay + separate transition-behavior: allow-discrete
@@ -13,12 +14,9 @@
   max-width: calc(100vw - 24px);
   max-height: min(88dvh, 840px);
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: #0e1118;
-  color: var(--ink, #e7ebf3);
-  box-shadow:
-    0 24px 72px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  border: 1px solid #1f2733;
+  background: #121821;
+  color: #e8edf3;
 
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
@@ -29,7 +27,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .modal {
-    transform: translateY(6px) scale(0.97);
+    transform: translateY(6px) scale(0.98);
   }
 }
 
@@ -53,7 +51,7 @@
     transform: translateY(0) scale(1);
 
     @starting-style {
-      transform: translateY(6px) scale(0.97);
+      transform: translateY(6px) scale(0.98);
     }
   }
 }
@@ -61,21 +59,18 @@
 .modal::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(4, 6, 10, 0);
-  backdrop-filter: blur(0px);
-  transition-property: background-color, backdrop-filter, display, overlay;
+  background-color: rgba(11, 15, 20, 0);
+  transition-property: background-color, display, overlay;
   transition-duration: 200ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   transition-behavior: allow-discrete;
 }
 
 .modal[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgba(4, 6, 10, 0.68);
-  backdrop-filter: blur(6px);
+  background-color: rgba(11, 15, 20, 0.78);
 
   @starting-style {
-    background-color: rgba(4, 6, 10, 0);
-    backdrop-filter: blur(0px);
+    background-color: rgba(11, 15, 20, 0);
   }
 }
 

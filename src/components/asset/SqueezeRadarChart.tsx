@@ -123,7 +123,6 @@ export function SqueezeRadarChart({
       .join(' ');
     const areaPath = `${linePath} L${x(t1).toFixed(2)},${zeroY.toFixed(2)} L${x(t0).toFixed(2)},${zeroY.toFixed(2)} Z`;
 
-    // X axis ticks at UTC midnights, thinned to ~6 labels.
     const dayMs = 86_400_000;
     const firstMidnight = Math.ceil(t0 / dayMs) * dayMs;
     const midnights: number[] = [];
@@ -160,7 +159,6 @@ export function SqueezeRadarChart({
       const vbX = ((clientX - rect.left) / rect.width) * VB_W;
       const frac = Math.min(1, Math.max(0, (vbX - M.left) / PLOT_W));
       const targetTs = model.t0 + frac * (model.t1 - model.t0);
-      // Binary search for the nearest real hourly print.
       let lo = 0;
       let hi = points.length - 1;
       while (lo < hi) {
@@ -213,50 +211,60 @@ export function SqueezeRadarChart({
   const oi24Danger = isNum(oiChange24hPct) && oiChange24hPct > DEFAULT_OI_CHANGE_24H_THRESHOLD_PCT;
 
   const oiTone = (v: number | null, danger: boolean) =>
-    !isNum(v) ? 'text-slate-500' : danger ? 'text-rose-400' : v > 0 ? 'text-amber-300' : v < 0 ? 'text-emerald-400' : 'text-slate-200';
+    !isNum(v)
+      ? 'text-[#9aa7b6]'
+      : danger || v > 0
+        ? 'text-[#fbbf24]'
+        : v < 0
+          ? 'text-[#34d399]'
+          : 'text-[#e8edf3]';
 
   return (
     <section
       aria-labelledby={`${uid}-title`}
-      className="rounded-xl border border-white/[0.07] bg-[#0E1118]"
+      className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/[0.07] px-5 py-4">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#1f2733] px-6 py-5">
         <div>
-          <h2 id={`${uid}-title`} className="text-sm font-semibold tracking-wide text-slate-100">
-            Squeeze Radar
+          <h2 id={`${uid}-title`} className="text-[18px] font-bold text-[#e8edf3]">
+            Squeeze radar &amp; 30-day funding history
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Hyperliquid {symbol} funding, last 30 days — every hourly print from Turso.
+          <p className="mt-1 text-[13px] text-[#9aa7b6]">
+            Hyperliquid {symbol} funding over the last 30 days — every hourly print stored in Turso.
           </p>
         </div>
-        <span className="font-mono text-[11px] tabular-nums text-slate-500">
+        <span className="text-[13px] font-medium tabular-nums text-[#9aa7b6]">
           {points.length.toLocaleString('en-US')} hourly prints
         </span>
       </header>
 
       {/* KPI strip */}
-      <dl className="grid grid-cols-1 gap-px bg-white/[0.07] sm:grid-cols-2 lg:grid-cols-4">
-        <div className="bg-[#0E1118] p-4 lg:col-span-1">
-          <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            30-Day Funding Percentile
+      <dl className="grid grid-cols-1 gap-px bg-[#1f2733] sm:grid-cols-2 lg:grid-cols-4">
+        <div className="bg-[#121821] p-5 lg:col-span-1">
+          <dt className="text-[13px] font-medium text-[#9aa7b6]">
+            30-day funding percentile
           </dt>
           <dd className="mt-2">
             <div className="flex items-baseline gap-2">
               <span
-                className={`font-mono text-xl font-semibold tabular-nums ${
-                  pctValue === null ? 'text-slate-500' : pctDanger ? 'text-rose-400' : 'text-slate-100'
+                className={`text-[22px] font-bold tabular-nums ${
+                  pctValue === null
+                    ? 'text-[#9aa7b6]'
+                    : pctDanger
+                      ? 'text-[#fbbf24]'
+                      : 'text-[#e8edf3]'
                 }`}
               >
                 {pctValue === null ? DASH : `${pctValue.toFixed(1)}th`}
               </span>
               {pctDanger && (
-                <span className="rounded border border-rose-400/30 bg-rose-400/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-rose-300">
+                <span className="rounded-full bg-[#241d0c] px-2 py-0.5 text-[11px] font-semibold text-[#fcd679]">
                   &gt; 95th
                 </span>
               )}
             </div>
             <div
-              className="relative mt-3 h-1.5 rounded-full bg-white/[0.06]"
+              className="relative mt-3 h-2 rounded-full bg-[#0b0f14]"
               role="meter"
               aria-label="30-day funding percentile"
               aria-valuemin={0}
@@ -265,87 +273,87 @@ export function SqueezeRadarChart({
             >
               {pctValue !== null && (
                 <div
-                  className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-out ${
-                    pctDanger ? 'bg-rose-400' : pctValue > 80 ? 'bg-amber-400' : 'bg-emerald-400/80'
+                  className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ${
+                    pctDanger || pctValue > 80 ? 'bg-[#fbbf24]' : 'bg-[#34d399]'
                   }`}
                   style={{ width: `${pctValue}%` }}
                 />
               )}
               <div
-                className="absolute -top-1 bottom-[-4px] w-px bg-rose-400/70"
+                className="absolute -top-1 bottom-[-4px] w-0.5 bg-[#fbbf24]"
                 style={{ left: `${DEFAULT_FUNDING_PERCENTILE_THRESHOLD}%` }}
-                aria-hidden
+                aria-hidden="true"
               />
             </div>
-            <div className="mt-1.5 flex justify-between font-mono text-[10px] tabular-nums text-slate-600">
+            <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-[#9aa7b6]">
               <span>0</span>
-              <span className="text-rose-400/70">p95 danger</span>
+              <span className="text-[#fbbf24]">p95 limit</span>
               <span>100</span>
             </div>
           </dd>
         </div>
 
-        <div className="bg-[#0E1118] p-4">
-          <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            24h Open Interest Change
+        <div className="bg-[#121821] p-5">
+          <dt className="text-[13px] font-medium text-[#9aa7b6]">
+            24h open interest change
           </dt>
-          <dd className={`mt-2 font-mono text-xl font-semibold tabular-nums ${oiTone(oiChange24hPct, oi24Danger)}`}>
+          <dd className={`mt-2 text-[22px] font-bold tabular-nums ${oiTone(oiChange24hPct, oi24Danger)}`}>
             {fmtSignedPct(oiChange24hPct, 2)}
           </dd>
-          <p className="mt-1 text-[11px] text-slate-600">
-            CoinGecko /derivatives/underlyings · squeeze flag &gt; +{DEFAULT_OI_CHANGE_24H_THRESHOLD_PCT}%
+          <p className="mt-1 text-[12px] text-[#9aa7b6]">
+            Squeeze flag &gt; +{DEFAULT_OI_CHANGE_24H_THRESHOLD_PCT}%
           </p>
         </div>
 
-        <div className="bg-[#0E1118] p-4">
-          <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            1h Open Interest Change
+        <div className="bg-[#121821] p-5">
+          <dt className="text-[13px] font-medium text-[#9aa7b6]">
+            1h open interest change
           </dt>
-          <dd className={`mt-2 font-mono text-xl font-semibold tabular-nums ${oiTone(oiChange1hPct, false)}`}>
+          <dd className={`mt-2 text-[22px] font-bold tabular-nums ${oiTone(oiChange1hPct, false)}`}>
             {fmtSignedPct(oiChange1hPct, 2)}
           </dd>
-          <p className="mt-1 text-[11px] text-slate-600">CoinGecko /derivatives/underlyings</p>
+          <p className="mt-1 text-[12px] text-[#9aa7b6]">CoinGecko derivatives</p>
         </div>
 
-        <div className="bg-[#0E1118] p-4">
-          <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            Total Open Interest
+        <div className="bg-[#121821] p-5">
+          <dt className="text-[13px] font-medium text-[#9aa7b6]">
+            Total open interest
           </dt>
-          <dd className="mt-2 font-mono text-xl font-semibold tabular-nums text-slate-100">
+          <dd className="mt-2 text-[22px] font-bold tabular-nums text-[#e8edf3]">
             {fmtUsdCompact(openInterestUsd)}
           </dd>
-          <p className="mt-1 text-[11px] text-slate-600">Hyperliquid perp OI (USD)</p>
+          <p className="mt-1 text-[12px] text-[#9aa7b6]">Hyperliquid perp OI</p>
         </div>
       </dl>
 
       {/* Chart */}
-      <div className="p-5">
-        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded bg-emerald-400" aria-hidden /> Annualized APR
+      <div className="p-6">
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-[#9aa7b6]">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-0.5 w-4 rounded bg-[#34d399]" aria-hidden="true" /> Annualized APR
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-0 w-4 border-t border-dashed border-amber-300" aria-hidden /> 7d trailing avg
+          <span className="inline-flex items-center gap-2">
+            <span className="h-0 w-4 border-t-2 border-dashed border-[#3ea6ff]" aria-hidden="true" /> 7d average
             {model?.trailingAprPct != null && (
-              <span className="font-mono tabular-nums text-amber-300">{fmtPct(model.trailingAprPct, 2)}</span>
+              <span className="font-semibold tabular-nums text-[#3ea6ff]">{fmtPct(model.trailingAprPct, 2)}</span>
             )}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-sm bg-rose-400/25" aria-hidden /> Above empirical p95
+          <span className="inline-flex items-center gap-2">
+            <span className="h-2.5 w-4 rounded-sm bg-[#241d0c] ring-1 ring-[#fbbf24]" aria-hidden="true" /> Above empirical p95
             {model?.p95 != null && (
-              <span className="font-mono tabular-nums text-rose-300">{fmtPct(model.p95, 2)}</span>
+              <span className="font-semibold tabular-nums text-[#fbbf24]">{fmtPct(model.p95, 2)}</span>
             )}
           </span>
         </div>
 
         <div className="relative w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
           {!model ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.09] text-center">
-              <p className="text-sm text-slate-300">No funding history stored for {symbol} yet</p>
-              <p className="mt-1 max-w-sm text-xs text-slate-500">
+            <div className="absolute inset-0 flex flex-col items-center justify-center rounded-[10px] border border-dashed border-[#1f2733] bg-[#0b0f14] text-center">
+              <p className="text-[15px] font-semibold text-[#e8edf3]">No funding history stored for {symbol} yet</p>
+              <p className="mt-1 max-w-sm text-[13px] text-[#9aa7b6]">
                 {points.length === 1
-                  ? 'Only one hourly print is available — at least two are needed to draw a line.'
-                  : 'The collector has not written Hyperliquid hourly prints to Turso. Nothing is estimated or back-filled here.'}
+                  ? 'Only one hourly print is available — at least two are needed to draw a chart.'
+                  : 'The collector has not written Hyperliquid hourly prints to Turso yet. Nothing is estimated or back-filled.'}
               </p>
             </div>
           ) : (
@@ -353,7 +361,7 @@ export function SqueezeRadarChart({
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${VB_W} ${VB_H}`}
-                className="absolute inset-0 h-full w-full touch-pan-y select-none outline-none focus-visible:ring-1 focus-visible:ring-white/20"
+                className="absolute inset-0 h-full w-full touch-pan-y select-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#3ea6ff]"
                 role="img"
                 aria-label={`${symbol} Hyperliquid annualized funding APR, ${points.length} hourly prints over 30 days. Use arrow keys to inspect prints.`}
                 tabIndex={0}
@@ -380,25 +388,17 @@ export function SqueezeRadarChart({
                       />
                     </clipPath>
                   )}
-                  <linearGradient id={`${uid}-gpos`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#34d399" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#34d399" stopOpacity="0.02" />
-                  </linearGradient>
-                  <linearGradient id={`${uid}-gneg`} x1="0" y1="1" x2="0" y2="0">
-                    <stop offset="0%" stopColor="#fb7185" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#fb7185" stopOpacity="0.02" />
-                  </linearGradient>
                 </defs>
 
-                {/* Rose p95 band */}
+                {/* Flat warn p95 band */}
                 {model.p95Y !== null && (
                   <rect
                     x={M.left}
                     y={M.top}
                     width={PLOT_W}
                     height={Math.max(0, model.p95Y - M.top)}
-                    fill="#fb7185"
-                    fillOpacity="0.06"
+                    fill="#fbbf24"
+                    fillOpacity="0.08"
                   />
                 )}
 
@@ -413,14 +413,15 @@ export function SqueezeRadarChart({
                         x2={M.left + PLOT_W}
                         y1={ty}
                         y2={ty}
-                        stroke="white"
-                        strokeOpacity={isZero ? 0 : 0.05}
+                        stroke="#1f2733"
+                        strokeOpacity={isZero ? 0 : 1}
                       />
                       <text
                         x={M.left - 10}
                         y={ty + 3.5}
                         textAnchor="end"
-                        className="fill-slate-500 font-mono text-[10px]"
+                        fill="#9aa7b6"
+                        fontSize="11"
                       >
                         {fmtTick(tick)}
                       </text>
@@ -435,24 +436,24 @@ export function SqueezeRadarChart({
                       x1={model.x(t)}
                       x2={model.x(t)}
                       y1={M.top + PLOT_H}
-                      y2={M.top + PLOT_H + 4}
-                      stroke="white"
-                      strokeOpacity="0.2"
+                      y2={M.top + PLOT_H + 5}
+                      stroke="#2a3647"
                     />
                     <text
                       x={model.x(t)}
-                      y={M.top + PLOT_H + 18}
+                      y={M.top + PLOT_H + 20}
                       textAnchor="middle"
-                      className="fill-slate-500 font-mono text-[10px]"
+                      fill="#9aa7b6"
+                      fontSize="11"
                     >
                       {fmtUtcDay(t)}
                     </text>
                   </g>
                 ))}
 
-                {/* Area fills (split at zero baseline) */}
-                <path d={model.areaPath} fill={`url(#${uid}-gpos)`} clipPath={`url(#${uid}-pos)`} />
-                <path d={model.areaPath} fill={`url(#${uid}-gneg)`} clipPath={`url(#${uid}-neg)`} />
+                {/* Flat area fills (split cleanly at zero baseline, no gradients) */}
+                <path d={model.areaPath} fill="#34d399" fillOpacity="0.12" clipPath={`url(#${uid}-pos)`} />
+                <path d={model.areaPath} fill="#fbbf24" fillOpacity="0.12" clipPath={`url(#${uid}-neg)`} />
 
                 {/* p95 threshold */}
                 {model.p95Y !== null && (
@@ -462,16 +463,17 @@ export function SqueezeRadarChart({
                       x2={M.left + PLOT_W}
                       y1={model.p95Y}
                       y2={model.p95Y}
-                      stroke="#fb7185"
-                      strokeOpacity="0.45"
+                      stroke="#fbbf24"
+                      strokeOpacity="0.7"
                       strokeWidth="1"
-                      strokeDasharray="1 4"
+                      strokeDasharray="2 4"
                     />
                     <text
                       x={M.left + PLOT_W - 4}
                       y={model.p95Y - 5}
                       textAnchor="end"
-                      className="fill-rose-300/80 font-mono text-[10px]"
+                      fill="#fcd679"
+                      fontSize="11"
                     >
                       p95
                     </text>
@@ -484,9 +486,8 @@ export function SqueezeRadarChart({
                   x2={M.left + PLOT_W}
                   y1={model.zeroY}
                   y2={model.zeroY}
-                  stroke="white"
-                  strokeOpacity="0.35"
-                  strokeWidth="1"
+                  stroke="#2a3647"
+                  strokeWidth="1.2"
                 />
 
                 {/* 7d trailing average */}
@@ -496,9 +497,9 @@ export function SqueezeRadarChart({
                     x2={M.left + PLOT_W}
                     y1={model.trailingY}
                     y2={model.trailingY}
-                    stroke="#fcd34d"
-                    strokeOpacity="0.85"
-                    strokeWidth="1"
+                    stroke="#3ea6ff"
+                    strokeOpacity="0.9"
+                    strokeWidth="1.25"
                     strokeDasharray="5 4"
                   />
                 )}
@@ -508,7 +509,7 @@ export function SqueezeRadarChart({
                   d={model.linePath}
                   fill="none"
                   stroke="#34d399"
-                  strokeWidth="1.4"
+                  strokeWidth="1.5"
                   strokeLinejoin="round"
                   strokeLinecap="round"
                   vectorEffect="non-scaling-stroke"
@@ -517,8 +518,8 @@ export function SqueezeRadarChart({
                   <path
                     d={model.linePath}
                     fill="none"
-                    stroke="#fb7185"
-                    strokeWidth="1.6"
+                    stroke="#fbbf24"
+                    strokeWidth="1.75"
                     strokeLinejoin="round"
                     strokeLinecap="round"
                     clipPath={`url(#${uid}-hot)`}
@@ -534,42 +535,47 @@ export function SqueezeRadarChart({
                       x2={activeX}
                       y1={M.top}
                       y2={M.top + PLOT_H}
-                      stroke="white"
-                      strokeOpacity="0.25"
+                      stroke="#3ea6ff"
+                      strokeOpacity="0.55"
                       strokeWidth="1"
                     />
-                    <circle cx={activeX} cy={activeY} r="6" fill="#34d399" fillOpacity="0.18" />
-                    <circle cx={activeX} cy={activeY} r="3" fill="#080A0F" stroke="#34d399" strokeWidth="1.5" />
+                    <circle cx={activeX} cy={activeY} r="4" fill="#0b0f14" stroke="#3ea6ff" strokeWidth="2" />
                   </g>
                 )}
               </svg>
 
               {active && (
                 <div
-                  className="pointer-events-none absolute top-2 z-10 w-56 rounded-lg border border-white/[0.1] bg-[#0E1118]/80 p-3 text-xs shadow-xl shadow-black/40 backdrop-blur-md"
+                  className="pointer-events-none absolute top-2 z-10 w-60 rounded-[10px] border border-[#2a3647] bg-[#0b0f14] p-3.5 text-[13px]"
                   style={{
                     left: `${tooltipLeftPct}%`,
                     transform: `translateX(${tooltipFlip ? 'calc(-100% - 12px)' : '12px'})`,
                   }}
                   role="status"
                 >
-                  <div className="font-mono tabular-nums text-slate-200">{fmtUtcMinute(active.ts)}</div>
+                  <div className="font-semibold tabular-nums text-[#e8edf3]">{fmtUtcMinute(active.ts)}</div>
                   <div className="mt-2 flex items-baseline justify-between gap-3">
-                    <span className="text-slate-500">Hourly rate</span>
-                    <span className="font-mono tabular-nums text-slate-200">{fmtHourlyRate(active.hourlyRate)}</span>
+                    <span className="text-[#9aa7b6]">Hourly rate</span>
+                    <span className="font-medium tabular-nums text-[#e8edf3]">{fmtHourlyRate(active.hourlyRate)}</span>
                   </div>
                   <div className="mt-1 flex items-baseline justify-between gap-3">
-                    <span className="text-slate-500">Annualized APR</span>
+                    <span className="text-[#9aa7b6]">Annualized APR</span>
                     <span
-                      className={`font-mono tabular-nums ${
-                        active.aprPct > 0 ? 'text-emerald-400' : active.aprPct < 0 ? 'text-rose-400' : 'text-slate-200'
+                      className={`font-semibold tabular-nums ${
+                        active.aprPct > 0
+                          ? 'text-[#34d399]'
+                          : active.aprPct < 0
+                            ? 'text-[#fbbf24]'
+                            : 'text-[#e8edf3]'
                       }`}
                     >
                       {fmtSignedPct(active.aprPct, 2)}
                     </span>
                   </div>
                   {model.p95 !== null && active.aprPct > model.p95 && (
-                    <div className="mt-2 text-[10px] uppercase tracking-wider text-rose-300">Above empirical p95</div>
+                    <div className="mt-2 rounded bg-[#241d0c] px-2 py-0.5 text-[11px] font-semibold text-[#fcd679]">
+                      Above empirical p95
+                    </div>
                   )}
                 </div>
               )}
@@ -577,9 +583,9 @@ export function SqueezeRadarChart({
           )}
         </div>
 
-        <p className="mt-3 text-[11px] leading-relaxed text-slate-600">
-          APR = hourly rate × 24 × 365. Positive funding is received by the short. Dashed amber is the mean of the
-          last {model ? model.trailingCount : 0} hourly prints (7d window). The rose band marks prints above the
+        <p className="mt-3 text-[12px] leading-relaxed text-[#9aa7b6]">
+          APR = hourly rate × 24 × 365. Positive funding is received by the short. Dashed blue is the mean of the
+          last {model ? model.trailingCount : 0} hourly prints (7d window). The amber band marks prints above the
           empirical 95th percentile of this 30-day window.
         </p>
       </div>

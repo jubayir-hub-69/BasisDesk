@@ -98,123 +98,125 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
       ? Math.min(1, Math.max(0, distToLiqPct / liqRisePct))
       : null;
 
-  const liqDanger = isNum(distToLiqPct) && distToLiqPct <= 7;
-  const liqWarn = isNum(distToLiqPct) && !liqDanger && distToLiqPct <= 15;
-  const liqBarTone = liqDanger
-    ? 'bg-rose-400'
-    : liqWarn
-      ? 'bg-amber-400'
-      : 'bg-emerald-400/80';
-  const liqTextTone = liqDanger
-    ? 'text-neg'
-    : liqWarn
-      ? 'text-amber-300'
-      : 'text-pos';
+  const liqWarn = isNum(distToLiqPct) && distToLiqPct <= 15;
+  const liqBarTone = liqWarn ? 'bg-[#fbbf24]' : 'bg-[#34d399]';
+  const liqTextTone = liqWarn ? 'text-[#fbbf24]' : 'text-[#34d399]';
 
   return (
-    <article className="bd-card overflow-hidden">
-      {/* Top identity & primary Net PnL strip */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.07] px-5 py-4">
+    <article className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
+      {/* Top identity & primary profit strip */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1f2733] px-6 py-5">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href={`/asset/${position.asset}`}
-              className="group inline-flex items-center gap-1 font-mono text-[17px] font-semibold tracking-tight text-ink transition-colors duration-150 hover:text-accent"
+              className="group inline-flex items-center gap-1 text-[18px] font-bold tracking-[-0.01em] text-[#e8edf3] transition-colors hover:text-[#3ea6ff]"
             >
               {position.asset}
               <ArrowUpRight
-                size={14}
-                className="text-ink-3 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent"
+                size={15}
+                className="text-[#9aa7b6] transition-colors group-hover:text-[#3ea6ff]"
                 aria-hidden="true"
               />
             </Link>
-            <span className="font-mono text-[14px] font-medium tabular-nums text-ink-2">
+            <span className="text-[16px] font-semibold tabular-nums text-[#e8edf3]">
               {fmtUsd(position.sizeUsd, 0)}
             </span>
-            <span className="rounded border border-white/[0.09] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink-2">
+            <span className="rounded-[7px] border border-[#1f2733] bg-[#0b0f14] px-2 py-0.5 text-[13px] font-semibold tabular-nums text-[#9aa7b6]">
               {position.leverage}x
             </span>
-            <span className={`bd-pill ${isOpen ? 'tone-viable' : 'tone-neutral'}`}>
-              <span className={`bd-dot ${isOpen ? 'bd-dot-live' : ''}`} aria-hidden="true" />
-              {isOpen ? 'Open' : 'Closed & Reconciled'}
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[12px] font-semibold ${
+                isOpen
+                  ? 'bg-[#0f2a22] text-[#34d399]'
+                  : 'bg-[#1b2a3d] text-[#9aa7b6]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${isOpen ? 'bg-[#34d399]' : 'bg-[#9aa7b6]'}`}
+                aria-hidden="true"
+              />
+              {isOpen ? 'Open' : 'Closed & reconciled'}
             </span>
-            <span className="bd-pill tone-accent hidden sm:inline-flex">
-              Perp Leg: Paper Traded
+            <span className="hidden rounded-full bg-[#1b2a3d] px-3 py-0.5 text-[12px] font-medium text-[#e8edf3] sm:inline-flex">
+              Perp leg: paper traded
             </span>
             {walletOwnerPubkey ? (
               <span
-                className="bd-pill tone-viable font-mono"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2a22] px-3 py-0.5 text-[12px] font-medium tabular-nums text-[#34d399]"
                 title={`Bound to Solana wallet ${walletOwnerPubkey}`}
               >
-                <Wallet size={10.5} aria-hidden="true" />
+                <Wallet size={12} aria-hidden="true" />
                 {shortAddress(walletOwnerPubkey)}
               </span>
             ) : null}
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-ink-3">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] tabular-nums text-[#9aa7b6]">
             <span>Opened {fmtUtcMinute(position.openedAt)}</span>
             {position.closedAt !== null && (
               <span>· Closed {fmtUtcMinute(position.closedAt)}</span>
             )}
-            <span className="text-ink-3/70">· ID {position.id.slice(0, 8)}</span>
+            <span>· ID {position.id.slice(0, 8)}</span>
           </div>
         </div>
 
         <div className="shrink-0 text-right">
-          <div className="bd-eyebrow">{isOpen ? 'Est. Net PnL' : 'Realized Net PnL'}</div>
+          <div className="text-[13px] font-medium text-[#9aa7b6]">
+            {isOpen ? 'Est. total profit' : 'Realized profit'}
+          </div>
           <div
-            className={`mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums ${signTone(
+            className={`mt-0.5 text-[26px] font-bold leading-tight tabular-nums ${signTone(
               position.netPnlUsd,
             )}`}
           >
             {fmtSignedUsd(position.netPnlUsd, 2)}
           </div>
-          <div className={`mt-1 font-mono text-[12px] tabular-nums ${signTone(position.returnPct)}`}>
+          <div className={`mt-0.5 text-[13px] font-medium tabular-nums ${signTone(position.returnPct)}`}>
             {fmtSignedPct(position.returnPct, 2)}{' '}
-            <span className="text-ink-3">on {fmtUsd(position.capitalRequiredUsd, 0)} K</span>
+            <span className="text-[#9aa7b6]">on {fmtUsd(position.capitalRequiredUsd, 0)} capital</span>
           </div>
         </div>
       </div>
 
       {/* Structured metrics grid */}
-      <dl className="grid grid-cols-2 gap-px bg-white/[0.06] sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-px bg-[#1f2733] sm:grid-cols-3 lg:grid-cols-6">
         <Cell
-          label="Spot Leg"
+          label="Spot leg"
           primary={fmtPrice(position.markSpot)}
           sub={`Entry ${fmtPrice(position.entrySpot)}`}
           delta={fmtSignedUsd(position.spotPnlUsd, 2)}
           deltaTone={signTone(position.spotPnlUsd)}
         />
         <Cell
-          label="Perp Short Leg"
+          label="Short perp leg"
           primary={fmtPrice(position.markPerp)}
           sub={`Entry ${fmtPrice(position.entryPerp)}`}
           delta={fmtSignedUsd(position.perpPnlUsd, 2)}
           deltaTone={signTone(position.perpPnlUsd)}
         />
         <Cell
-          label="Basis PnL"
+          label="Basis profit"
           primary={fmtSignedUsd(position.basisPnlUsd, 2)}
           primaryTone={signTone(position.basisPnlUsd)}
           sub="Spot + short perp"
         />
         <Cell
-          label="Accrued Funding"
+          label="Funding earned"
           primary={fmtSignedUsd(position.accruedFundingUsd, 4)}
           primaryTone={signTone(position.accruedFundingUsd)}
           sub={`${position.fundingPrintCount} ${position.fundingPrintCount === 1 ? 'print' : 'prints'} settled`}
         />
         <Cell
-          label="Entry / Exit Friction"
+          label="Trading costs"
           primary={fmtUsd(totalFriction, 2)}
           sub={`In ${fmtUsd(position.entryCostUsd, 2)} · ${isOpen ? 'Est out' : 'Out'} ${fmtUsd(exitCost, 2)}`}
         />
         <Cell
-          label="Capital & Margin"
+          label="Capital & margin"
           primary={fmtUsd(position.capitalRequiredUsd, 0)}
           sub={
             position.maintenanceMarginRate !== null
-              ? `m = ${fmtPctFromFraction(position.maintenanceMarginRate, 1)} live tier`
+              ? `${fmtPctFromFraction(position.maintenanceMarginRate, 1)} MM tier`
               : `Margin ${fmtUsd(position.sizeUsd / position.leverage, 0)}`
           }
         />
@@ -222,27 +224,27 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
 
       {/* Distance to liquidation bar (open positions) */}
       {isOpen && (
-        <div className="border-t border-white/[0.07] bg-white/[0.012] px-5 py-3.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-[11.5px]">
-            <span className="inline-flex items-center gap-1.5 text-ink-2">
-              {liqDanger && <ShieldAlert size={13} className="text-rose-400" aria-hidden="true" />}
-              Distance to Short Liquidation
-              <span className="font-mono text-ink-3">
-                (Liq {fmtPrice(position.liquidationPrice)} · max rise{' '}
-                {isNum(liqRisePct) ? `+${fmtPct(liqRisePct, 2)}` : DASH})
+        <div className="border-t border-[#1f2733] bg-[#0b0f14] px-6 py-3.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#e8edf3]">
+              {liqWarn && <ShieldAlert size={14} className="text-[#fbbf24]" aria-hidden="true" />}
+              Distance to short liquidation
+              <span className="tabular-nums text-[#9aa7b6]">
+                (liq {fmtPrice(position.liquidationPrice)} · max rise{' '}
+                {isNum(liqRisePct) ? `+${fmtPct(liqRisePct, 1)}` : DASH})
               </span>
             </span>
-            <span className={`font-mono font-semibold tabular-nums ${liqTextTone}`}>
+            <span className={`font-semibold tabular-nums ${liqTextTone}`}>
               {isNum(distToLiqPct)
                 ? distToLiqPct <= 0
-                  ? 'AT / PAST LIQUIDATION'
+                  ? 'At or past liquidation'
                   : `+${fmtPct(distToLiqPct, 2)} headroom`
                 : DASH}
             </span>
           </div>
 
           <div
-            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]"
+            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#1f2733]"
             role="meter"
             aria-label="Distance to liquidation headroom"
             aria-valuemin={0}
@@ -251,7 +253,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
           >
             {headroomRatio !== null && (
               <div
-                className={`h-full rounded-full transition-[width] duration-200 ease-out ${liqBarTone}`}
+                className={`h-full rounded-full transition-[width] duration-200 ${liqBarTone}`}
                 style={{ width: `${Math.round(headroomRatio * 100)}%` }}
               />
             )}
@@ -263,73 +265,73 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
       {actionError && (
         <div
           role="alert"
-          className="flex items-start gap-2 border-t border-[rgba(244,63,94,0.25)] bg-[rgba(244,63,94,0.07)] px-5 py-2.5 text-[12px] text-rose-200"
+          className="flex items-start gap-2.5 border-t border-[#1f2733] bg-[#241d0c] px-6 py-3 text-[13px] text-[#fcd679]"
         >
-          <AlertCircle size={14} className="mt-0.5 shrink-0 text-rose-400" aria-hidden="true" />
+          <AlertCircle size={15} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
           <span>{actionError}</span>
         </div>
       )}
 
       {/* Footer actions */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-5 py-3">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2733] px-6 py-4">
         {isOpen ? (
           <>
-            <span className="text-[11.5px] text-ink-3">
+            <span className="text-[13px] text-[#9aa7b6]">
               {confirmingClose
-                ? 'Closing locks live spot/perp exit prices, Jupiter sell friction, and reconciles settled HL funding.'
-                : 'Reconcile checks live Hyperliquid hourly prints against your Turso ledger.'}
+                ? 'Closing locks live exit prices, swap costs, and reconciles settled Hyperliquid funding.'
+                : 'Sync checks settled Hyperliquid hourly prints against your saved ledger.'}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {confirmingClose ? (
                 <>
                   <button
                     type="button"
-                    className="bd-btn border-[rgba(244,63,94,0.38)] bg-[rgba(244,63,94,0.14)] text-rose-200 hover:border-[rgba(244,63,94,0.55)] hover:bg-[rgba(244,63,94,0.22)]"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#fbbf24] bg-[#241d0c] px-5 text-[14px] font-semibold text-[#fcd679] transition-opacity hover:opacity-90 disabled:opacity-50"
                     onClick={() => void handleAction('close')}
                     disabled={busyAction !== null}
                   >
                     {busyAction === 'close' ? (
                       <>
-                        <Loader2 size={13} className="bd-spin" aria-hidden="true" />
-                        Closing &amp; Reconciling…
+                        <Loader2 size={14} className="bd-spin" aria-hidden="true" />
+                        Closing &amp; reconciling…
                       </>
                     ) : (
                       <>
-                        <XCircle size={13} aria-hidden="true" />
-                        Confirm Close &amp; Reconcile
+                        <XCircle size={14} aria-hidden="true" />
+                        Confirm close &amp; reconcile
                       </>
                     )}
                   </button>
                   <button
                     type="button"
-                    className="bd-btn"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
                     onClick={() => {
                       setConfirmingClose(false);
                       setActionError(null);
                     }}
                     disabled={busyAction !== null}
                   >
-                    Keep Open
+                    Keep open
                   </button>
                 </>
               ) : (
                 <>
                   <button
                     type="button"
-                    className="bd-btn"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
                     onClick={() => void handleAction('reconcile')}
                     disabled={busyAction !== null}
                   >
                     <RefreshCw
-                      size={13}
+                      size={14}
                       className={busyAction === 'reconcile' ? 'bd-spin' : ''}
                       aria-hidden="true"
                     />
-                    {busyAction === 'reconcile' ? 'Syncing HL Funding…' : 'Sync HL Funding'}
+                    {busyAction === 'reconcile' ? 'Syncing HL funding…' : 'Sync HL Funding'}
                   </button>
                   <button
                     type="button"
-                    className="bd-btn border-white/[0.12] hover:border-[rgba(244,63,94,0.4)] hover:text-rose-200"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#fbbf24] hover:text-[#fcd679] disabled:opacity-50"
                     onClick={() => {
                       setConfirmingClose(true);
                       setActionError(null);
@@ -343,12 +345,12 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
             </div>
           </>
         ) : (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 text-[11.5px] text-ink-3">
-            <span className="inline-flex items-center gap-1.5 text-ink-2">
-              <CheckCircle2 size={13} className="text-emerald-400" aria-hidden="true" />
-              Finalized &amp; reconciled against Hyperliquid settled funding prints
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 text-[13px] text-[#9aa7b6]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#e8edf3]">
+              <CheckCircle2 size={14} className="text-[#34d399]" aria-hidden="true" />
+              Finalized &amp; reconciled against Hyperliquid funding prints
             </span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               Entry {fmtPrice(position.entrySpot)} / {fmtPrice(position.entryPerp)} → Exit{' '}
               {fmtPrice(position.exitSpot)} / {fmtPrice(position.exitPerp)}
             </span>
@@ -375,17 +377,17 @@ function Cell({
   deltaTone?: string;
 }) {
   return (
-    <div className="bg-[#0E1118] px-4 py-3">
-      <dt className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">{label}</dt>
-      <dd className={`mt-1.5 font-mono text-[14px] font-semibold tabular-nums ${primaryTone ?? 'text-ink'}`}>
+    <div className="bg-[#121821] px-4 py-3.5">
+      <dt className="text-[12px] font-medium text-[#9aa7b6]">{label}</dt>
+      <dd className={`mt-1 text-[15px] font-semibold tabular-nums ${primaryTone ?? 'text-[#e8edf3]'}`}>
         {primary}
       </dd>
       {delta && (
-        <div className={`mt-0.5 font-mono text-[11px] font-medium tabular-nums ${deltaTone ?? 'text-ink-2'}`}>
+        <div className={`mt-0.5 text-[12px] font-medium tabular-nums ${deltaTone ?? 'text-[#9aa7b6]'}`}>
           {delta}
         </div>
       )}
-      {sub && <div className="mt-0.5 truncate font-mono text-[10.5px] tabular-nums text-ink-3">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-[12px] tabular-nums text-[#9aa7b6]">{sub}</div>}
     </div>
   );
 }

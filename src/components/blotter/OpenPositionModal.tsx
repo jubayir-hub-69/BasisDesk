@@ -2,7 +2,6 @@
 
 import { AlertCircle, Loader2, ShieldAlert, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { VerdictBadge } from '@/components/shell';
 import { formatTokenAmount, shortAddress, useBasisWallet } from '@/components/wallet';
 import { ASSET_REGISTRY } from '@/lib/assets';
 import {
@@ -23,6 +22,7 @@ import {
   type MatrixSnapshotPayload,
   type QuoteSnapshotRow,
   type StandardSizeUsd,
+  type VerdictLabel,
 } from '@/lib/types';
 import {
   DASH,
@@ -81,6 +81,19 @@ function closestLeveragePreset(leverage: number): LeverageTier {
   return best;
 }
 
+function verdictPillStyle(label: VerdictLabel): { className: string; text: string } {
+  switch (label) {
+    case 'VIABLE CARRY':
+      return { className: 'bg-[#0f2a22] text-[#34d399]', text: 'Viable carry' };
+    case 'HIGH FRICTION':
+      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'High friction' };
+    case 'SQUEEZE DANGER':
+      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'Squeeze danger' };
+    default:
+      return { className: 'bg-[#1b2a3d] text-[#9aa7b6]', text: 'No carry' };
+  }
+}
+
 export function OpenPositionModal({
   open,
   onClose,
@@ -109,7 +122,6 @@ export function OpenPositionModal({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Sync defaults cleanly whenever the modal opens.
   useEffect(() => {
     if (!open) return;
     setAsset(initialAsset);
@@ -307,38 +319,42 @@ export function OpenPositionModal({
   };
 
   return (
-    <ModalDialog open={open} onClose={onClose} labelledBy={titleId} maxWidth="600px" busy={submitting}>
-      <header className="flex items-start justify-between gap-4 border-b border-white/[0.07] px-5 pb-4 pt-5">
+    <ModalDialog open={open} onClose={onClose} labelledBy={titleId} maxWidth="620px" busy={submitting}>
+      <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] px-6 pb-4 pt-5">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="bd-eyebrow">New paper trade</span>
-            <span className="bd-pill tone-accent">Perp Leg: Paper Traded</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#3ea6ff]">
+              New paper trade
+            </span>
+            <span className="inline-flex items-center rounded-full bg-[#1b2a3d] px-2.5 py-0.5 text-[12px] font-medium text-[#e8edf3]">
+              Perp leg: paper traded
+            </span>
           </div>
-          <h1 id={titleId} className="mt-2 text-[17px] font-semibold tracking-tight text-ink">
-            Open Paper Carry Position
+          <h1 id={titleId} className="mt-2 text-[20px] font-bold tracking-[-0.01em] text-[#e8edf3]">
+            Open paper carry position
           </h1>
-          <p className="mt-1 text-[12px] leading-relaxed text-ink-3">
-            Locks live CoinGecko spot mid, Hyperliquid perp mark, and real Jupiter buy friction.
-            Funding accrues from settled Hyperliquid hourly prints.
+          <p className="mt-1 text-[13px] leading-relaxed text-[#9aa7b6]">
+            Locks today’s real spot, perp and swap costs. Funding accrues hour by hour from
+            settled Hyperliquid prints.
           </p>
         </div>
         <button
           type="button"
-          className="bd-btn bd-btn-icon shrink-0"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
           onClick={onClose}
           disabled={submitting}
           aria-label="Close open position modal"
         >
-          <X size={15} aria-hidden="true" />
+          <X size={16} aria-hidden="true" />
         </button>
       </header>
 
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {/* Asset selector */}
           <div>
-            <div className="bd-eyebrow mb-2">Asset</div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Select asset">
+            <div className="mb-2 text-[13px] font-medium text-[#9aa7b6]">Asset</div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" role="group" aria-label="Select asset">
               {ASSETS.map((sym) => {
                 const selected = sym === asset;
                 const spot = matrix?.assets[sym]?.spotMidPrice ?? null;
@@ -353,21 +369,21 @@ export function OpenPositionModal({
                       setAsset(sym);
                       setSubmitError(null);
                     }}
-                    className={`rounded-[10px] border px-3 py-2.5 text-left transition-colors duration-150 ${
+                    className={`min-h-[44px] rounded-[10px] border px-3.5 py-2.5 text-left transition-colors ${
                       selected
-                        ? 'border-[rgba(56,189,248,0.42)] bg-[rgba(56,189,248,0.09)] text-ink'
-                        : 'border-white/[0.07] bg-white/[0.02] text-ink-2 hover:border-white/[0.14] hover:bg-white/[0.04]'
+                        ? 'border-[#3ea6ff] bg-[#1b2a3d] text-white'
+                        : 'border-[#1f2733] bg-[#0b0f14] text-[#9aa7b6] hover:border-[#2a3647] hover:text-[#e8edf3]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono text-[13.5px] font-semibold text-ink">{sym}</span>
+                      <span className="text-[15px] font-semibold text-[#e8edf3]">{sym}</span>
                       {symCfg.hyperliquidPriceScale > 1 && (
-                        <span className="rounded bg-amber-400/15 px-1 py-px font-mono text-[9.5px] text-amber-300">
+                        <span className="rounded bg-[#241d0c] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[#fcd679]">
                           1000x
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 truncate font-mono text-[11px] tabular-nums text-ink-3">
+                    <div className="mt-0.5 truncate text-[13px] tabular-nums text-[#9aa7b6]">
                       {fmtPrice(spot)}
                     </div>
                   </button>
@@ -379,10 +395,10 @@ export function OpenPositionModal({
           {/* Size presets + custom USD input */}
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor={customSizeId} className="bd-eyebrow">
-                Position Size (USD Notional)
+              <label htmlFor={customSizeId} className="text-[13px] font-medium text-[#9aa7b6]">
+                How much to invest (USD)
               </label>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {walletConnected ? (
                   <button
                     type="button"
@@ -395,43 +411,54 @@ export function OpenPositionModal({
                           ? `Wallet holds ${formatTokenAmount(walletUsdc, 'USDC')} USDC (minimum paper position is $${MIN_SIZE_USD})`
                           : 'Loading connected wallet USDC balance'
                     }
-                    className="inline-flex items-center gap-1 rounded border border-[rgba(56,189,248,0.3)] bg-[rgba(56,189,248,0.08)] px-2 py-0.5 font-mono text-[10.5px] font-medium text-accent transition-colors hover:border-[rgba(56,189,248,0.5)] hover:text-[#e8f7ff] disabled:cursor-not-allowed disabled:border-white/[0.08] disabled:bg-white/[0.02] disabled:text-ink-3"
+                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[7px] border border-[#2a3647] bg-[#0b0f14] px-2.5 text-[12px] font-medium tabular-nums text-[#3ea6ff] transition-colors hover:border-[#3ea6ff] disabled:cursor-not-allowed disabled:border-[#1f2733] disabled:text-[#9aa7b6]"
                   >
-                    <Wallet size={10.5} aria-hidden="true" />
+                    <Wallet size={12} aria-hidden="true" />
                     <span>
                       {canPrefillWalletUsdc && walletUsdc !== null
-                        ? `Prefill from Wallet USDC ($${formatTokenAmount(walletUsdc, 'USDC')})`
+                        ? `Use wallet USDC ($${formatTokenAmount(walletUsdc, 'USDC')})`
                         : walletUsdc !== null
                           ? `Wallet USDC: $${formatTokenAmount(walletUsdc, 'USDC')} (< $${MIN_SIZE_USD})`
-                          : 'Loading Wallet USDC…'}
+                          : 'Loading wallet USDC…'}
                     </span>
                   </button>
                 ) : null}
-                <span className="font-mono text-[11px] tabular-nums text-ink-3">
+                <span className="text-[13px] tabular-nums text-[#9aa7b6]">
                   $100 – $1,000,000
                 </span>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="bd-seg" role="group" aria-label="Size presets">
-                {STANDARD_SIZES_USD.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    aria-pressed={sizeValid && parsedSize === preset}
-                    onClick={() => {
-                      setSizeInput(String(preset));
-                      setSubmitError(null);
-                    }}
-                    className="font-mono tabular-nums"
-                  >
-                    ${preset.toLocaleString('en-US')}
-                  </button>
-                ))}
+              <div
+                className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+                role="group"
+                aria-label="Size presets"
+              >
+                {STANDARD_SIZES_USD.map((preset) => {
+                  const active = sizeValid && parsedSize === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSizeInput(String(preset));
+                        setSubmitError(null);
+                      }}
+                      className={`min-h-[44px] rounded-[7px] px-3.5 text-[14px] font-semibold tabular-nums transition-colors ${
+                        active
+                          ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                          : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                      }`}
+                    >
+                      ${preset.toLocaleString('en-US')}
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="relative flex-1 min-w-[150px]">
-                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-3">
+              <div className="relative min-w-[150px] flex-1">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#9aa7b6]">
                   $
                 </span>
                 <input
@@ -447,14 +474,14 @@ export function OpenPositionModal({
                     setSubmitError(null);
                   }}
                   aria-invalid={!sizeValid || undefined}
-                  className="bd-input w-full pl-6 font-mono tabular-nums"
+                  className="min-h-[54px] w-full rounded-[10px] border border-[#1f2733] bg-[#0b0f14] pl-7 pr-3.5 text-[15px] font-medium tabular-nums text-[#e8edf3] focus-visible:border-[#3ea6ff] focus-visible:outline-none"
                   placeholder="Custom USD"
                 />
               </div>
             </div>
             {!sizeValid && (
-              <p className="mt-1.5 text-[11.5px] text-neg">
-                Enter a notional size between $100 and $1,000,000.
+              <p className="mt-1.5 text-[13px] text-[#fbbf24]">
+                Enter an investment size between $100 and $1,000,000.
               </p>
             )}
           </div>
@@ -462,60 +489,81 @@ export function OpenPositionModal({
           {/* Leverage selector */}
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-2">
-              <span className="bd-eyebrow">Isolated Perp Leverage</span>
-              <span className="text-[11px] text-ink-3">
-                Perp short margin = N / L
+              <span className="text-[13px] font-medium text-[#9aa7b6]">Leverage on the short</span>
+              <span className="text-[13px] text-[#9aa7b6]">
+                Short margin = size ÷ leverage
               </span>
             </div>
-            <div className="bd-seg" role="group" aria-label="Leverage">
-              {STANDARD_LEVERAGES.map((tier) => (
-                <button
-                  key={tier}
-                  type="button"
-                  aria-pressed={leverage === tier}
-                  onClick={() => {
-                    setLeverage(tier);
-                    setSubmitError(null);
-                  }}
-                  className="font-mono tabular-nums"
-                >
-                  {tier}x
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                className="inline-flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+                role="group"
+                aria-label="Leverage"
+              >
+                {STANDARD_LEVERAGES.map((tier) => {
+                  const active = leverage === tier;
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setLeverage(tier);
+                        setSubmitError(null);
+                      }}
+                      className={`min-h-[44px] min-w-[64px] rounded-[7px] px-4 text-[14px] font-semibold tabular-nums transition-colors ${
+                        active
+                          ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                          : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                      }`}
+                    >
+                      {tier}x
+                    </button>
+                  );
+                })}
+              </div>
+              {!STANDARD_LEVERAGES.includes(leverage as LeverageTier) && leverageValid && (
+                <span className="text-[13px] font-medium tabular-nums text-[#9aa7b6]">
+                  Custom: {leverage}x
+                </span>
+              )}
             </div>
-            {!STANDARD_LEVERAGES.includes(leverage as LeverageTier) && leverageValid && (
-              <span className="ml-2.5 font-mono text-[11.5px] tabular-nums text-ink-2">
-                Custom: {leverage}x
-              </span>
-            )}
           </div>
 
           {/* Live execution preview box */}
-          <div className="overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#090c12]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-2.5">
-              <span className="bd-eyebrow">
-                Live execution preview · {asset} / {cfg.hyperliquidCoin}-PERP
+          <div className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#0b0f14]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f2733] px-4 py-3">
+              <span className="text-[13px] font-semibold text-[#e8edf3]">
+                Live preview · {asset} / {cfg.hyperliquidCoin}-PERP
               </span>
-              {preview?.verdict && (
-                <VerdictBadge label={preview.verdict.label} ruleFired={preview.verdict.ruleFired} />
-              )}
+              {preview?.verdict && (() => {
+                const pill = verdictPillStyle(preview.verdict.label);
+                return (
+                  <span
+                    className={`inline-flex items-center rounded-full px-3 py-0.5 text-[12px] font-semibold ${pill.className}`}
+                    title={preview.verdict.ruleFired}
+                  >
+                    {pill.text}
+                  </span>
+                );
+              })()}
             </div>
 
             {matrixLoading ? (
               <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3" aria-busy="true">
                 {Array.from({ length: 6 }, (_, i) => (
-                  <div key={i} className="bd-skeleton h-11" />
+                  <div key={i} className="bd-skeleton h-12" />
                 ))}
               </div>
             ) : matrixError ? (
-              <div className="flex items-start gap-2.5 p-4 text-[12.5px] text-amber-300">
-                <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="flex items-start gap-2.5 p-4 text-[13px] text-[#fcd679]">
+                <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
                 <div>
-                  <p className="font-medium">Live market snapshot unavailable</p>
-                  <p className="mt-0.5 text-[12px] text-ink-2">{matrixError}</p>
+                  <p className="font-semibold">Live market snapshot unavailable</p>
+                  <p className="mt-0.5 text-[#9aa7b6]">{matrixError}</p>
                   <button
                     type="button"
-                    className="bd-btn mt-2.5"
+                    className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] px-4 text-[14px] font-semibold text-[#e8edf3] hover:border-[#3ea6ff]"
                     onClick={() => void fetchMatrix()}
                   >
                     Retry live preview
@@ -523,24 +571,24 @@ export function OpenPositionModal({
                 </div>
               </div>
             ) : !preview ? (
-              <div className="p-4 text-[12.5px] text-ink-3">
+              <div className="p-4 text-[13px] text-[#9aa7b6]">
                 No snapshot found for {asset} in the latest carry matrix.
               </div>
             ) : (
               <>
-                <dl className="grid grid-cols-2 gap-px bg-white/[0.06] sm:grid-cols-3">
+                <dl className="grid grid-cols-2 gap-px bg-[#1f2733] sm:grid-cols-3">
                   <PreviewCell
-                    label="Entry Spot"
+                    label="Entry spot"
                     value={fmtPrice(preview.spotMidPrice)}
                     sub="CoinGecko on-chain"
                   />
                   <PreviewCell
-                    label="Entry Perp"
+                    label="Entry perp"
                     value={fmtPrice(preview.perpMarkPrice)}
                     sub={`HL ${cfg.hyperliquidCoin} mark`}
                   />
                   <PreviewCell
-                    label="Est. Entry Friction"
+                    label="Est. entry cost"
                     value={fmtUsd(preview.entryFrictionUsd)}
                     sub={
                       preview.spotBuyCostBps !== null
@@ -549,41 +597,41 @@ export function OpenPositionModal({
                     }
                   />
                   <PreviewCell
-                    label="Capital Required K"
-                    value={fmtUsd(preview.capitalRequiredUsd)}
+                    label="Capital needed"
+                    value={fmtUsd(preview.capitalRequiredUsd, 0)}
                     sub={`Spot + ${leverage}x margin`}
                   />
                   <PreviewCell
-                    label="Liquidation Rise"
+                    label="Liquidated if rises"
                     value={
                       preview.liquidationRisePct !== null
-                        ? `+${fmtPct(preview.liquidationRisePct, 2)}`
+                        ? `+${fmtPct(preview.liquidationRisePct, 1)}`
                         : DASH
                     }
-                    tone="text-amber-300"
+                    tone="text-[#fbbf24]"
                     sub={
                       preview.maintenanceMarginRate !== null
-                        ? `m = ${fmtPctFromFraction(preview.maintenanceMarginRate, 1)} live tier`
+                        ? `${fmtPctFromFraction(preview.maintenanceMarginRate, 1)} MM tier`
                         : 'Margin tier unavailable'
                     }
                   />
                   <PreviewCell
-                    label="Liquidation Price"
+                    label="Liquidation price"
                     value={fmtPrice(preview.liquidationPrice)}
                     sub="Isolated perp short"
                   />
                 </dl>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-2 text-[11px] text-ink-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1f2733] px-4 py-2.5 text-[12px] text-[#9aa7b6]">
                   <span>
                     {preview.matchedQuoteSize !== null
-                      ? `Buy quote matched to $${preview.matchedQuoteSize.toLocaleString('en-US')} (${preview.spotBuyRouter ?? 'Jupiter'} · feeBps inside quote) · HL ${
-                          preview.perpSlipSource === 'orderbook' ? 'L2 depth' : '2 bps assumption'
+                      ? `Buy quote matched to $${preview.matchedQuoteSize.toLocaleString('en-US')} (${preview.spotBuyRouter ?? 'Jupiter'} · fee inside quote) · HL ${
+                          preview.perpSlipSource === 'orderbook' ? 'L2 book' : '2 bps est.'
                         }`
-                      : 'Missing Jupiter buy quote — cannot open until collector refreshes.'}
+                      : 'Missing Jupiter buy quote — wait for next refresh.'}
                   </span>
-                  <span className="font-mono tabular-nums">
-                    {preview.stale ? 'Stale · ' : ''}
+                  <span className="tabular-nums">
+                    {preview.stale ? 'Saved · ' : ''}
                     {fmtUtcMinute(preview.updatedAt)}
                   </span>
                 </div>
@@ -594,33 +642,32 @@ export function OpenPositionModal({
           {submitError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[10px] border border-[rgba(244,63,94,0.3)] bg-[rgba(244,63,94,0.08)] px-3.5 py-3 text-[12.5px] text-rose-200"
+              className="flex items-start gap-2.5 rounded-[10px] bg-[#241d0c] px-4 py-3 text-[14px] text-[#fcd679]"
             >
-              <AlertCircle size={15} className="mt-0.5 shrink-0 text-rose-400" aria-hidden="true" />
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
               <span>{submitError}</span>
             </div>
           )}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-5 py-3.5">
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-3">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2733] px-6 py-4">
+          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#9aa7b6]">
             {walletConnected && walletAddress ? (
               <>
-                <Wallet size={12} className="text-emerald-400" aria-hidden="true" />
+                <Wallet size={14} className="text-[#34d399]" aria-hidden="true" />
                 <span>
-                  Bound to wallet{' '}
-                  <span className="font-mono text-ink-2">{shortAddress(walletAddress)}</span> in
-                  Turso.
+                  Saved for wallet{' '}
+                  <span className="tabular-nums text-[#e8edf3]">{shortAddress(walletAddress)}</span>
                 </span>
               </>
             ) : (
-              'Saved privately to your session blotter in Turso.'
+              'Saved privately to this browser session.'
             )}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
-              className="bd-btn"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
               onClick={onClose}
               disabled={submitting}
             >
@@ -628,16 +675,16 @@ export function OpenPositionModal({
             </button>
             <button
               type="submit"
-              className="bd-btn bd-btn-primary"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={submitting || !sizeValid || !leverageValid || !preview?.readyToOpen}
             >
               {submitting ? (
                 <>
-                  <Loader2 size={14} className="bd-spin" aria-hidden="true" />
+                  <Loader2 size={15} className="bd-spin" aria-hidden="true" />
                   Opening…
                 </>
               ) : (
-                `Open ${asset} Paper Position`
+                `Open ${asset} paper trade`
               )}
             </button>
           </div>
@@ -659,12 +706,12 @@ function PreviewCell({
   tone?: string;
 }) {
   return (
-    <div className="bg-[#090c12] px-3.5 py-2.5">
-      <dt className="text-[10px] font-medium uppercase tracking-[0.07em] text-ink-3">{label}</dt>
-      <dd className={`mt-1 font-mono text-[14px] font-semibold tabular-nums ${tone ?? 'text-ink'}`}>
+    <div className="bg-[#0b0f14] px-4 py-3">
+      <dt className="text-[12px] font-medium text-[#9aa7b6]">{label}</dt>
+      <dd className={`mt-1 text-[15px] font-bold tabular-nums ${tone ?? 'text-[#e8edf3]'}`}>
         {value}
       </dd>
-      {sub && <div className="mt-0.5 truncate text-[10px] text-ink-3">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-[12px] text-[#9aa7b6]">{sub}</div>}
     </div>
   );
 }

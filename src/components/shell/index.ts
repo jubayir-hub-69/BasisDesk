@@ -6,6 +6,7 @@ export {
   BASISDESK_COMPUTED_DISCLAIMER,
   COINGECKO_ATTRIBUTION_URL,
   GECKOTERMINAL_URL,
+  type ComplianceFooterProps,
 } from './ComplianceFooter';
 export { ApiLedgerDrawer, type ApiLedgerDrawerProps } from './ApiLedgerDrawer';
 export {
@@ -22,6 +23,8 @@ export {
   type FeedStatus,
   type FeedState,
   type FeedDataSource,
+  type RefreshHandler,
+  type ReportFeedInput,
 } from './FeedStatus';
 export { useNow } from './useNow';
 export * from './formatters';

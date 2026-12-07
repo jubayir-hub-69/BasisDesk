@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeftRight, Check, RefreshCw, SlidersHorizontal, Wallet } from 'lucide-react';
+import { ArrowLeftRight, Check, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { formatSizeLabel, formatTimestampUtc, formatUsd } from '@/components/shell/formatters';
 import type { AssetSymbol, StandardSizeUsd } from '@/lib/types';
 import { useBasisWallet, useIsClient } from './SolanaWalletProvider';
@@ -14,8 +14,8 @@ export interface WalletBalanceBarProps {
 }
 
 /**
- * Compact read-only Solana balance strip rendered on the Carry Matrix ONLY when a
- * wallet is connected. Offers 1-click carry tier prefill and Spot Swap entry.
+ * Compact read-only Solana balance strip rendered ONLY when a wallet is connected.
+ * Offers 1-click carry tier prefill and Spot Swap entry using exact reference tokens.
  */
 export function WalletBalanceBar({
   currentSizeUsd,
@@ -43,104 +43,102 @@ export function WalletBalanceBar({
   return (
     <section
       aria-label="Connected Solana wallet balances"
-      className="bd-card flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-[rgba(16,185,129,0.22)] bg-[#0c1117] px-4 py-2.5 sm:px-5"
+      className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-[14px] border border-[#1f2733] bg-[#121821] px-5 py-3.5"
     >
-      {/* Left: Wallet badge + live token readouts */}
+      {/* Left: Wallet identity + live token readouts */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2">
           <span className={styles.liveDot} aria-hidden="true" />
-          <Wallet size={13} aria-hidden="true" className="text-emerald-400" />
-          <span className="font-mono text-[12px] font-medium text-ink" title={address}>
-            {shortAddress(address)}
+          <span className="text-[14px] font-semibold tabular-nums text-[#e8edf3]" title={address}>
+            Wallet {shortAddress(address)}
           </span>
-          <span className="hidden rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-px text-[10px] font-medium uppercase tracking-[0.06em] text-ink-3 sm:inline">
-            Read-only RPC
+          <span className="hidden rounded-full bg-[#0f2a22] px-2.5 py-0.5 text-[12px] font-semibold text-[#34d399] sm:inline-flex">
+            Read-only
           </span>
         </div>
 
-        <span className="hidden h-4 w-px bg-white/[0.08] md:inline-block" aria-hidden="true" />
+        <span className="hidden h-4 w-px bg-[#1f2733] md:inline-block" aria-hidden="true" />
 
         {balanceStatus === 'loading' && !balances ? (
-          <div className="flex items-center gap-2" aria-busy="true">
-            <div className="bd-skeleton h-4 w-20" />
-            <div className="bd-skeleton h-4 w-16" />
-            <div className="bd-skeleton h-4 w-24" />
+          <div className="flex items-center gap-2.5" aria-busy="true">
+            <div className="h-4 w-20 rounded-[6px] bg-[#1b2a3d]" />
+            <div className="h-4 w-16 rounded-[6px] bg-[#1b2a3d]" />
+            <div className="h-4 w-24 rounded-[6px] bg-[#1b2a3d]" />
             <span className="sr-only">Loading Solana wallet balances…</span>
           </div>
         ) : balances ? (
-          <dl className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 font-mono text-[12px] tabular-nums">
+          <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[14px] tabular-nums">
             {DISPLAY_TOKENS.map((sym) => {
               const token = balances.tokens[sym];
               const isPrimary = sym === 'USDC' || sym === 'SOL';
-              // Show USDC and SOL always; show JUP/BONK/WIF when non-zero (or keep compact)
               if (!isPrimary && (!token.amount || token.amount <= 0)) return null;
               return (
-                <div key={sym} className="inline-flex items-baseline gap-1">
-                  <dt className="text-[10.5px] font-medium text-ink-3">{sym}</dt>
-                  <dd className={sym === 'USDC' ? 'font-semibold text-ink' : 'text-ink-2'}>
+                <div key={sym} className="inline-flex items-baseline gap-1.5">
+                  <dt className="text-[13px] font-medium text-[#9aa7b6]">{sym}</dt>
+                  <dd className={sym === 'USDC' ? 'font-semibold text-[#e8edf3]' : 'font-medium text-[#e8edf3]'}>
                     {formatTokenAmount(token.amount, sym)}
                   </dd>
                 </div>
               );
             })}
             {wsolAmount > 0 ? (
-              <div className="inline-flex items-baseline gap-1">
-                <dt className="text-[10.5px] font-medium text-ink-3">WSOL</dt>
-                <dd className="text-ink-2">{formatTokenAmount(wsolAmount, 'SOL')}</dd>
+              <div className="inline-flex items-baseline gap-1.5">
+                <dt className="text-[13px] font-medium text-[#9aa7b6]">WSOL</dt>
+                <dd className="font-medium text-[#e8edf3]">{formatTokenAmount(wsolAmount, 'SOL')}</dd>
               </div>
             ) : null}
             {balances.totalTrackedUsd !== null ? (
-              <div className="inline-flex items-baseline gap-1 border-l border-white/[0.08] pl-3">
-                <dt className="text-[10.5px] font-medium text-ink-3">Tracked</dt>
-                <dd className="font-semibold text-pos">{formatUsd(balances.totalTrackedUsd)}</dd>
+              <div className="inline-flex items-baseline gap-1.5 border-l border-[#1f2733] pl-3.5">
+                <dt className="text-[13px] font-medium text-[#9aa7b6]">Tracked</dt>
+                <dd className="font-semibold text-[#34d399]">{formatUsd(balances.totalTrackedUsd)}</dd>
               </div>
             ) : null}
           </dl>
         ) : (
-          <span className="text-[12px] text-amber-300">
+          <span className="text-[13px] text-[#fcd679]">
             {balanceError ?? 'Wallet balances temporarily unavailable.'}
           </span>
         )}
       </div>
 
-      {/* Right: Prefill tier + Swap Spot + Refresh */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Right: Prefill tier + Swap spot + Refresh */}
+      <div className="flex flex-wrap items-center gap-2.5">
         {suggestedTier !== null ? (
           <button
             type="button"
             onClick={() => onPrefillSize(suggestedTier)}
-            className={`bd-btn h-7 px-2.5 text-[11.5px] ${
+            className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-[14px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] ${
               tierMatched
-                ? 'border-[rgba(16,185,129,0.35)] bg-[rgba(16,185,129,0.1)] text-emerald-200'
-                : 'border-[rgba(56,189,248,0.32)] bg-[rgba(56,189,248,0.08)] text-[#e8f7ff] hover:border-[rgba(56,189,248,0.5)] hover:bg-[rgba(56,189,248,0.14)]'
+                ? 'border-[#34d399] bg-[#0f2a22] text-[#34d399]'
+                : 'border-[#3ea6ff] bg-[#1b2a3d] text-[#e8edf3] hover:bg-[#3ea6ff] hover:text-[#06121f]'
             }`}
-            title={`Set matrix size tier to ${formatSizeLabel(suggestedTier)} based on your tracked wallet balance`}
+            title={`Set investment tier to ${formatSizeLabel(suggestedTier)} based on your tracked wallet balance`}
           >
             {tierMatched ? (
-              <Check size={12} aria-hidden="true" className="text-emerald-400" />
+              <Check size={14} aria-hidden="true" className="shrink-0" />
             ) : (
-              <SlidersHorizontal size={12} aria-hidden="true" className="text-accent" />
+              <SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
             )}
             <span>
               {tierMatched
                 ? `Prefilled ${formatSizeLabel(suggestedTier)}`
-                : `Prefill from Wallet (${formatSizeLabel(suggestedTier)})`}
+                : `Prefill ${formatSizeLabel(suggestedTier)}`}
             </span>
           </button>
         ) : null}
 
         <button
           type="button"
-          className="bd-btn h-7 px-2.5 text-[11.5px]"
+          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-4 text-[14px] font-semibold text-[#e8edf3] transition-colors duration-150 hover:border-[#3ea6ff] hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
           onClick={() => openSwap({ asset: defaultSwapAsset, side: 'buy', amountUsd: 25 })}
         >
-          <ArrowLeftRight size={12} aria-hidden="true" className="text-accent" />
-          <span>Swap Spot</span>
+          <ArrowLeftRight size={14} aria-hidden="true" className="shrink-0 text-[#3ea6ff]" />
+          <span>Swap spot</span>
         </button>
 
         <button
           type="button"
-          className="bd-btn bd-btn-icon h-7 w-7"
+          className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent text-[#9aa7b6] transition-colors duration-150 hover:border-[#3ea6ff] hover:text-[#e8edf3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => refreshBalances(true)}
           disabled={refreshingBalances}
           aria-label="Refresh wallet balances"
@@ -150,7 +148,7 @@ export function WalletBalanceBar({
               : 'Refresh balances'
           }
         >
-          <RefreshCw size={12} aria-hidden="true" className={refreshingBalances ? 'bd-spin' : ''} />
+          <RefreshCw size={15} aria-hidden="true" className={refreshingBalances ? 'bd-spin text-[#3ea6ff]' : ''} />
         </button>
       </div>
     </section>

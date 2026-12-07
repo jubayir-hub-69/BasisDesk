@@ -14,15 +14,15 @@ const VENUE_ORDER: readonly { id: VenueId; label: string }[] = [
 
 function IntervalBadge({ hours }: { hours: number | null }) {
   if (hours === null) {
-    return <span className="font-mono text-slate-600">{DASH}</span>;
+    return <span className="text-[#9aa7b6]">{DASH}</span>;
   }
   const isHourly = hours === 1;
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums ${
         isHourly
-          ? 'border-white/[0.09] bg-white/[0.03] text-slate-300'
-          : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+          ? 'bg-[#1b2a3d] text-[#e8edf3]'
+          : 'bg-[#241d0c] text-[#fcd679]'
       }`}
       title={isHourly ? 'Settles every hour' : `Settles every ${hours}h — rate must be divided by ${hours} to compare hourly`}
     >
@@ -43,64 +43,64 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
   return (
     <section
       aria-labelledby="cross-venue-title"
-      className="rounded-xl border border-white/[0.07] bg-[#0E1118]"
+      className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]"
     >
-      <header className="border-b border-white/[0.07] px-5 py-4">
-        <h2 id="cross-venue-title" className="text-sm font-semibold tracking-wide text-slate-100">
-          Cross-Venue Normalized Funding
+      <header className="border-b border-[#1f2733] px-6 py-5">
+        <h2 id="cross-venue-title" className="text-[18px] font-bold text-[#e8edf3]">
+          Cross-venue normalized funding
         </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
+        <p className="mt-1 text-[13px] text-[#9aa7b6]">
           {symbol} funding on each venue, converted to a common hourly basis: hourly = raw period rate ÷ interval hours.
         </p>
       </header>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[680px] text-left text-[14px]">
           <thead>
-            <tr className="border-b border-white/[0.07] text-[11px] uppercase tracking-wider text-slate-500">
-              <th scope="col" className="px-5 py-3 font-medium">Venue</th>
-              <th scope="col" className="px-3 py-3 text-right font-medium">Raw Period Rate</th>
+            <tr className="border-b border-[#1f2733] text-[12px] font-medium text-[#9aa7b6]">
+              <th scope="col" className="px-6 py-3 font-medium">Venue</th>
+              <th scope="col" className="px-3 py-3 text-right font-medium">Raw period rate</th>
               <th scope="col" className="px-3 py-3 text-center font-medium">Interval</th>
-              <th scope="col" className="px-3 py-3 text-right font-medium">Normalized Hourly</th>
+              <th scope="col" className="px-3 py-3 text-right font-medium">Normalized hourly</th>
               <th scope="col" className="px-3 py-3 text-right font-medium">Current APR</th>
-              <th scope="col" className="px-5 py-3 text-right font-medium">7d Trailing Avg APR</th>
+              <th scope="col" className="px-6 py-3 text-right font-medium">7d average APR</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.05]">
+          <tbody className="divide-y divide-[#1f2733] tabular-nums">
             {rows.map(({ id, label, snap, cur }) => {
               const sampleCount = snap?.trailing7dSampleCount ?? 0;
               const trailingApr = isNum(snap?.trailing7dApr) ? snap.trailing7dApr * 100 : null;
               const curAprPct = cur ? cur.apr * 100 : null;
               return (
-                <tr key={id} className="transition-colors duration-150 hover:bg-white/[0.02]">
-                  <th scope="row" className="px-5 py-3.5 font-medium text-slate-200">
+                <tr key={id} className="transition-colors hover:bg-[#0b0f14]/60">
+                  <th scope="row" className="px-6 py-4 font-semibold text-[#e8edf3]">
                     <div>{label}</div>
                     {cur && (
-                      <div className="mt-0.5 font-mono text-[10px] font-normal tabular-nums text-slate-600">
+                      <div className="mt-0.5 text-[12px] font-normal tabular-nums text-[#9aa7b6]">
                         {fmtUtcMinute(cur.ts)}
                       </div>
                     )}
                   </th>
-                  <td className="px-3 py-3.5 text-right font-mono tabular-nums text-slate-300">
+                  <td className="px-3 py-4 text-right text-[#e8edf3]">
                     {cur ? fmtRawRate(cur.rawRatePerPeriod) : DASH}
                   </td>
-                  <td className="px-3 py-3.5 text-center">
+                  <td className="px-3 py-4 text-center">
                     <IntervalBadge hours={cur ? cur.intervalHours : null} />
                   </td>
-                  <td className="px-3 py-3.5 text-right font-mono tabular-nums text-slate-200">
+                  <td className="px-3 py-4 text-right font-medium text-[#e8edf3]">
                     {cur ? fmtHourlyRate(cur.hourlyRate) : DASH}
                   </td>
-                  <td className={`px-3 py-3.5 text-right font-mono tabular-nums ${signTone(curAprPct)}`}>
+                  <td className={`px-3 py-4 text-right font-semibold ${signTone(curAprPct)}`}>
                     {curAprPct === null ? DASH : fmtPct(curAprPct, 2)}
                   </td>
-                  <td className="px-5 py-3.5 text-right">
+                  <td className="px-6 py-4 text-right">
                     {trailingApr !== null && sampleCount > 0 ? (
                       <div>
-                        <span className={`font-mono tabular-nums ${signTone(trailingApr)}`}>{fmtPct(trailingApr, 2)}</span>
-                        <div className="font-mono text-[10px] tabular-nums text-slate-600">{sampleCount} prints</div>
+                        <span className={`font-semibold ${signTone(trailingApr)}`}>{fmtPct(trailingApr, 2)}</span>
+                        <div className="text-[12px] text-[#9aa7b6]">{sampleCount} prints</div>
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-600">{cur ? 'not tracked' : DASH}</span>
+                      <span className="text-[13px] text-[#9aa7b6]">{cur ? 'Not tracked' : DASH}</span>
                     )}
                   </td>
                 </tr>
@@ -110,11 +110,11 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
         </table>
       </div>
 
-      <footer className="border-t border-white/[0.07] px-5 py-3 text-[11px] leading-relaxed text-slate-600">
+      <footer className="border-t border-[#1f2733] px-6 py-3.5 text-[12px] leading-relaxed text-[#9aa7b6]">
         {anyNonHourly
           ? 'Amber intervals settle less often than hourly: a raw 8h rate is one-eighth as large per hour, so comparing raw period rates across venues overstates them. '
           : 'All reporting venues currently settle hourly. '}
-        Venues without stored history show “not tracked” — no average is extrapolated.
+        Venues without stored history show “Not tracked” — no average is extrapolated.
       </footer>
     </section>
   );

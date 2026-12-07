@@ -1,10 +1,10 @@
 'use client';
 
-import { RotateCcw, Wallet } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import {
   STANDARD_LEVERAGES,
   STANDARD_SIZES_USD,
+  type AssetSymbol,
   type LeverageTier,
   type StandardSizeUsd,
 } from '@/lib/types';
@@ -16,6 +16,7 @@ export type HorizonDays = 7 | 14 | 30 | 90;
 export const HORIZON_OPTIONS: readonly HorizonDays[] = [7, 14, 30, 90] as const;
 
 export interface MatrixControlsProps {
+  featuredSymbol: AssetSymbol;
   sizeUsd: StandardSizeUsd;
   onSizeChange: (next: StandardSizeUsd) => void;
   leverage: LeverageTier;
@@ -33,11 +34,11 @@ export interface MatrixControlsProps {
 }
 
 /**
- * Institutional desk parameter bar: Size, Leverage, Horizon, and Fixed/Bridging Cost.
- * Changing horizon or fixed cost recalculates Friction, Breakeven, Net Yield, ROC, and Verdicts
- * immediately on the client via `@/lib/math` with zero extra API requests.
+ * Step `1 · Set up your trade` card matching `basisdesk-carry-matrix-reference.html`.
+ * Changing horizon or fixed cost recalculates all figures live via `@/lib/math`.
  */
 export function MatrixControls({
+  featuredSymbol,
   sizeUsd,
   onSizeChange,
   leverage,
@@ -54,135 +55,158 @@ export function MatrixControls({
   onPrefillFromWallet,
 }: MatrixControlsProps) {
   const fixedInputId = useId();
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const capitalRequiredUsd = computeCapitalRequiredUsd(sizeUsd, leverage);
+  const marginRequiredUsd = sizeUsd / leverage;
 
   return (
-    <section
-      aria-label="Carry desk parameters"
-      className="bd-card px-4 py-3.5 sm:px-5"
-    >
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-3.5">
-        {/* Size */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="bd-eyebrow">Position size (N)</span>
-            {walletConnected && suggestedWalletTier !== null && onPrefillFromWallet ? (
-              <button
-                type="button"
-                onClick={onPrefillFromWallet}
-                className="inline-flex items-center gap-1 rounded border border-[rgba(56,189,248,0.28)] bg-[rgba(56,189,248,0.08)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-accent transition-colors hover:border-[rgba(56,189,248,0.5)] hover:text-[#e8f7ff]"
-                title={
-                  walletUsdcBalance !== null
-                    ? `Prefill matrix size from connected wallet (${formatUsd(walletUsdcBalance)} USDC → ${formatSizeLabel(suggestedWalletTier)} tier)`
-                    : `Prefill ${formatSizeLabel(suggestedWalletTier)} tier from connected wallet`
-                }
-              >
-                <Wallet size={10} aria-hidden="true" />
-                <span>Prefill {formatSizeLabel(suggestedWalletTier)}</span>
-              </button>
-            ) : null}
-          </div>
-          <div className="bd-seg" role="group" aria-label="Position notional size">
-            {STANDARD_SIZES_USD.map((size) => (
-              <button
-                key={size}
-                type="button"
-                aria-pressed={sizeUsd === size}
-                onClick={() => onSizeChange(size)}
-                className="font-mono tabular-nums"
-              >
-                {formatSizeLabel(size)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Leverage */}
-        <div className="flex flex-col gap-1.5">
-          <span className="bd-eyebrow">Short perp leverage (L)</span>
-          <div className="bd-seg" role="group" aria-label="Isolated short leverage">
-            {STANDARD_LEVERAGES.map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                aria-pressed={leverage === tier}
-                onClick={() => onLeverageChange(tier)}
-                className="font-mono tabular-nums"
-              >
-                {formatLeverage(tier)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Horizon */}
-        <div className="flex flex-col gap-1.5">
-          <span className="bd-eyebrow">Holding horizon (H)</span>
-          <div className="bd-seg" role="group" aria-label="Holding horizon in days">
-            {HORIZON_OPTIONS.map((days) => (
-              <button
-                key={days}
-                type="button"
-                aria-pressed={horizonDays === days}
-                onClick={() => onHorizonChange(days)}
-                className="font-mono tabular-nums"
-              >
-                {days}d
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Fixed / bridging cost */}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={fixedInputId} className="bd-eyebrow">
-            Fixed / bridge cost ($)
-          </label>
-          <div className="relative flex items-center">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 font-mono text-[12px] text-ink-3"
-            >
-              $
-            </span>
-            <input
-              id={fixedInputId}
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="1"
-              placeholder="0"
-              value={fixedCostInput}
-              onChange={(event) => onFixedCostChange(event.target.value)}
-              aria-invalid={!fixedCostValid}
-              aria-label="Optional fixed or bridging cost in USD"
-              className="bd-input w-[112px] pl-6 pr-7 font-mono tabular-nums"
-            />
-            {fixedCostUsd > 0 || fixedCostInput !== '0' ? (
-              <button
-                type="button"
-                onClick={() => onFixedCostChange('0')}
-                aria-label="Reset fixed cost to zero"
-                title="Reset fixed cost to $0"
-                className="absolute right-1.5 inline-flex h-5 w-5 items-center justify-center rounded text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink"
-              >
-                <RotateCcw size={11} aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Total capital readout */}
-        <div className="ml-auto flex flex-col items-start gap-1 border-l border-line pl-4 sm:items-end">
-          <span className="bd-eyebrow">Total capital K = N + N/L</span>
-          <div className="flex items-baseline gap-2">
-            <span className="font-mono text-[15px] font-semibold tabular-nums text-ink">
+    <section aria-label="Set up your trade" className="bd-wrap mt-8">
+      <div className="bd-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">1 · Set up your trade</h2>
+          <span className="bd-lbl bd-num">
+            Capital needed:{' '}
+            <strong className="font-bold text-[#e8edf3]">
               {formatUsd(capitalRequiredUsd, { digits: 0 })}
-            </span>
-            <span className="font-mono text-[11px] tabular-nums text-ink-3">
-              {formatSizeLabel(sizeUsd)} spot + {formatUsd(sizeUsd / leverage, { digits: 0 })} margin
-            </span>
+            </strong>{' '}
+            ({formatSizeLabel(sizeUsd)} in {featuredSymbol} +{' '}
+            {formatUsd(marginRequiredUsd, { digits: 0 })} margin)
+          </span>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1fr_1.3fr]">
+          {/* How much to invest */}
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="bd-lbl">How much to invest</div>
+              {walletConnected && suggestedWalletTier !== null && onPrefillFromWallet ? (
+                <button
+                  type="button"
+                  onClick={onPrefillFromWallet}
+                  className="cursor-pointer text-[13px] font-medium text-[#3ea6ff] hover:underline"
+                  title={
+                    walletUsdcBalance !== null
+                      ? `Prefill from connected wallet (${formatUsd(walletUsdcBalance)} USDC)`
+                      : `Prefill ${formatSizeLabel(suggestedWalletTier)} from wallet`
+                  }
+                >
+                  Use wallet ({formatSizeLabel(suggestedWalletTier)})
+                </button>
+              ) : null}
+            </div>
+            <div className="bd-seg" role="group" aria-label="How much to invest">
+              {STANDARD_SIZES_USD.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  aria-pressed={sizeUsd === size}
+                  onClick={() => onSizeChange(size)}
+                >
+                  {formatSizeLabel(size)}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Leverage on the short */}
+          <div>
+            <div className="bd-lbl mb-2">Leverage on the short</div>
+            <div className="bd-seg" role="group" aria-label="Leverage on the short">
+              {STANDARD_LEVERAGES.map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  aria-pressed={leverage === tier}
+                  onClick={() => onLeverageChange(tier)}
+                >
+                  {formatLeverage(tier)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* How long to hold */}
+          <div>
+            <div className="bd-lbl mb-2">How long to hold</div>
+            <div className="bd-seg" role="group" aria-label="How long to hold">
+              {HORIZON_OPTIONS.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  aria-pressed={horizonDays === days}
+                  onClick={() => onHorizonChange(days)}
+                >
+                  {days} days
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((open) => !open)}
+            aria-expanded={showAdvanced}
+            className="inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-medium text-[#3ea6ff] hover:underline"
+          >
+            {showAdvanced
+              ? 'Hide fixed or bridge cost'
+              : fixedCostUsd > 0
+                ? `Advanced: fixed or bridge cost (${formatUsd(fixedCostUsd)})`
+                : 'Advanced: add a fixed or bridge cost'}
+          </button>
+
+          {showAdvanced ? (
+            <div className="mt-2 flex flex-wrap items-end gap-3 border-t border-[#1f2733] pt-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={fixedInputId} className="bd-lbl">
+                  Fixed or bridge cost (USD, one-off)
+                </label>
+                <div className="relative flex items-center">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 text-[15px] text-[#9aa7b6]"
+                  >
+                    $
+                  </span>
+                  <input
+                    id={fixedInputId}
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="1"
+                    placeholder="0"
+                    value={fixedCostInput}
+                    onChange={(event) => onFixedCostChange(event.target.value)}
+                    aria-invalid={!fixedCostValid}
+                    className="bd-input w-[160px] pl-7 pr-3"
+                  />
+                </div>
+              </div>
+
+              {fixedCostUsd > 0 || fixedCostInput !== '0' ? (
+                <button
+                  type="button"
+                  className="bd-btn px-4 text-[14px]"
+                  onClick={() => onFixedCostChange('0')}
+                >
+                  Reset to $0
+                </button>
+              ) : null}
+
+              {!fixedCostValid ? (
+                <p className="m-0 text-[13px] text-[#fbbf24]">
+                  Enter zero or a positive dollar amount.
+                </p>
+              ) : (
+                <p className="bd-lbl m-0 max-w-[46ch]">
+                  Added to one-off trading costs immediately to recompute breakeven, profit, and verdict.
+                </p>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

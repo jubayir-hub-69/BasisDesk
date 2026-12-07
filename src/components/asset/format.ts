@@ -15,7 +15,7 @@ import {
 } from '@/components/shell/formatters';
 
 /**
- * Shared formatting bridge for Asset Detail & Paper Blotter surfaces.
+ * Shared formatting bridge for Asset Detail & Paper Trading surfaces.
  * Delegates canonical USD, price, bps, APR, and timestamp formatting to
  * `@/components/shell/formatters` so figures read identically across every view.
  */
@@ -133,10 +133,11 @@ export function fmtAgeSeconds(seconds: number | null | undefined): string {
   return formatAgeSeconds(seconds);
 }
 
-/** Semantic text color for a signed value (emerald > 0, rose < 0, slate otherwise). */
+/** Strict palette semantic text color (`#34d399` good, `#fbbf24` warn, `#e8edf3` zero, `#9aa7b6` missing). */
 export function signTone(value: number | null | undefined): string {
-  if (!isNum(value) || value === 0) return 'text-ink-2';
-  return value > 0 ? 'text-pos' : 'text-neg';
+  if (!isNum(value)) return 'text-[#9aa7b6]';
+  if (value === 0) return 'text-[#e8edf3]';
+  return value > 0 ? 'text-[#34d399]' : 'text-[#fbbf24]';
 }
 
 /** Convert a raw integer-string token amount to a decimal quantity. */

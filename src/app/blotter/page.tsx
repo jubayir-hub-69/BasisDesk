@@ -5,9 +5,9 @@ import { PaperBlotterView, type BlotterPrefill } from '@/components/blotter/Pape
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Paper Blotter — BasisDesk',
+  title: 'BasisDesk — Paper Trading',
   description:
-    'Multi-user paper carry blotter locking live spot, perp, and Jupiter execution friction with Hyperliquid hourly funding print reconciliation.',
+    'Practice the Solana spot-perp carry trade with live prices, real Jupiter swap costs, and hourly Hyperliquid funding reconciliation.',
 };
 
 interface BlotterPageProps {

@@ -1,15 +1,12 @@
 'use client';
 
-import { ArrowLeft, ArrowLeftRight, ArrowUpRight, RefreshCw, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, RefreshCw, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   feedFromMatrix,
-  StaleBanner,
   useFeedStatus,
   useNow,
-  VerdictBadge,
-  verdictToneClass,
 } from '@/components/shell';
 import {
   formatTokenAmount,
@@ -21,7 +18,7 @@ import { ASSET_REGISTRY, normalizeAssetSymbol } from '@/lib/assets';
 import { resolveMaintenanceMarginRate } from '@/lib/math';
 import type { AssetDetailPayload } from '@/lib/server/matrix-service';
 import { ASSETS, STANDARD_LEVERAGES, STANDARD_SIZES_USD } from '@/lib/types';
-import type { LeverageTier, StandardSizeUsd } from '@/lib/types';
+import type { LeverageTier, StandardSizeUsd, VerdictLabel } from '@/lib/types';
 import { CostWaterfall } from './CostWaterfall';
 import { CrossVenueTable } from './CrossVenueTable';
 import { SqueezeRadarChart } from './SqueezeRadarChart';
@@ -52,17 +49,27 @@ interface ErrorBody {
   supportedAssets?: string[];
 }
 
+function verdictPill(label: VerdictLabel): { className: string; text: string } {
+  switch (label) {
+    case 'VIABLE CARRY':
+      return { className: 'bg-[#0f2a22] text-[#34d399]', text: 'Viable carry' };
+    case 'HIGH FRICTION':
+      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'High friction' };
+    case 'SQUEEZE DANGER':
+      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'Squeeze danger' };
+    default:
+      return { className: 'bg-[#1b2a3d] text-[#9aa7b6]', text: 'No carry' };
+  }
+}
+
 function Skeleton() {
   return (
-    <main className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 sm:py-8">
-      <div className="space-y-5" aria-busy="true" aria-live="polite">
-        <div className="bd-skeleton h-52 w-full rounded-[14px]" />
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <div className="bd-skeleton h-[440px] rounded-[14px]" />
-          <div className="bd-skeleton h-[440px] rounded-[14px]" />
-        </div>
+    <main className="mx-auto max-w-[1120px] px-4 pt-10 sm:px-8">
+      <div className="space-y-6" aria-busy="true" aria-live="polite">
+        <div className="bd-skeleton h-56 w-full rounded-[14px]" />
         <div className="bd-skeleton h-96 w-full rounded-[14px]" />
-        <span className="sr-only">Loading live asset detail…</span>
+        <div className="bd-skeleton h-80 w-full rounded-[14px]" />
+        <span className="sr-only">Loading live asset breakdown…</span>
       </div>
     </main>
   );
@@ -80,20 +87,30 @@ function ErrorPanel({
   onRetry?: () => void;
 }) {
   return (
-    <main className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-12">
-      <div role="alert" className="bd-card mx-auto max-w-xl p-8 text-center">
-        <h1 className="text-base font-semibold text-ink">{title}</h1>
-        <p className="mx-auto mt-2 max-w-md text-sm text-ink-2">{message}</p>
-        {hint && <p className="mx-auto mt-1.5 max-w-md text-xs text-ink-3">{hint}</p>}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+    <main className="mx-auto max-w-[1120px] px-4 py-12 sm:px-8">
+      <div
+        role="alert"
+        className="mx-auto max-w-xl rounded-[14px] border border-[#1f2733] bg-[#121821] p-8 text-center"
+      >
+        <h1 className="text-[20px] font-bold text-[#e8edf3]">{title}</h1>
+        <p className="mx-auto mt-2 max-w-md text-[15px] text-[#9aa7b6]">{message}</p>
+        {hint && <p className="mx-auto mt-1.5 max-w-md text-[13px] text-[#9aa7b6]">{hint}</p>}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {onRetry && (
-            <button type="button" className="bd-btn bd-btn-primary" onClick={onRetry}>
-              <RefreshCw size={13} aria-hidden="true" />
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+              onClick={onRetry}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
               Retry
             </button>
           )}
-          <Link href="/" className="bd-btn">
-            <ArrowLeft size={13} aria-hidden="true" />
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
             Back to Carry Matrix
           </Link>
         </div>
@@ -115,11 +132,11 @@ function Stat({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="bd-eyebrow">{label}</dt>
-      <dd className={`mt-2 truncate font-mono text-[18px] font-semibold tabular-nums ${tone ?? 'text-ink'}`}>
+      <dt className="text-[13px] font-medium text-[#9aa7b6]">{label}</dt>
+      <dd className={`mt-1 truncate text-[18px] font-semibold tabular-nums ${tone ?? 'text-[#e8edf3]'}`}>
         {value}
       </dd>
-      {sub && <div className="mt-1 truncate font-mono text-[10.5px] tabular-nums text-ink-3">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-[12px] tabular-nums text-[#9aa7b6]">{sub}</div>}
     </div>
   );
 }
@@ -138,20 +155,31 @@ function Segmented<T extends number>({
   format: (v: T) => string;
 }) {
   return (
-    <div>
-      <div className="bd-eyebrow mb-2">{label}</div>
-      <div className="bd-seg" role="group" aria-label={label}>
-        {options.map((opt) => (
-          <button
-            key={opt}
-            type="button"
-            aria-pressed={opt === value}
-            onClick={() => onChange(opt)}
-            className="font-mono tabular-nums"
-          >
-            {format(opt)}
-          </button>
-        ))}
+    <div className="min-w-0">
+      <div className="mb-2 text-[13px] font-medium text-[#9aa7b6]">{label}</div>
+      <div
+        className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+        role="group"
+        aria-label={label}
+      >
+        {options.map((opt) => {
+          const active = opt === value;
+          return (
+            <button
+              key={opt}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(opt)}
+              className={`min-h-[44px] flex-1 rounded-[7px] px-3 text-[14px] font-semibold tabular-nums transition-colors ${
+                active
+                  ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                  : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+              }`}
+            >
+              {format(opt)}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -170,7 +198,7 @@ export function AssetDetailView({
 }: AssetDetailViewProps) {
   const symbol = normalizeAssetSymbol(rawSymbol);
   const isClient = useIsClient();
-  const { feed, reportFeed } = useFeedStatus();
+  const { reportFeed, registerRefresh } = useFeedStatus();
   const {
     connected: walletConnected,
     address: walletAddress,
@@ -184,16 +212,19 @@ export function AssetDetailView({
   const [leverage, setLeverage] = useState<LeverageTier>(initialLeverage);
   const [horizon, setHorizon] = useState<HorizonDays>(30);
   const [fixedCostInput, setFixedCostInput] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [requestTick, setRequestTick] = useState(0);
-  const [completedKey, setCompletedKey] = useState<string>('');
   const abortRef = useRef<AbortController | null>(null);
 
   const requestKey = `${symbol ?? 'invalid'}:${requestTick}`;
-  const refreshing = Boolean(symbol) && completedKey !== requestKey;
 
   const triggerRefresh = useCallback(() => {
     setRequestTick((n) => n + 1);
   }, []);
+
+  useEffect(() => {
+    return registerRefresh(triggerRefresh);
+  }, [registerRefresh, triggerRefresh]);
 
   useEffect(() => {
     if (!symbol) return;
@@ -215,7 +246,13 @@ export function AssetDetailView({
             // non-JSON error body
           }
           if (res.status === 503 && body.code === 'MATRIX_COLD') {
-            reportFeed({ state: 'cold', updatedAt: null, stale: false, dataSource: 'none' });
+            reportFeed({
+              state: 'cold',
+              updatedAt: null,
+              stale: false,
+              dataSource: 'none',
+              onRefresh: triggerRefresh,
+            });
           }
           setState((prev) =>
             prev.kind === 'ok'
@@ -230,13 +267,14 @@ export function AssetDetailView({
           return;
         }
         const data = (await res.json()) as AssetDetailPayload;
-        reportFeed(
-          feedFromMatrix({
+        reportFeed({
+          ...feedFromMatrix({
             updatedAt: data.updatedAt,
             stale: data.stale,
             dataSource: data.dataSource,
           }),
-        );
+          onRefresh: triggerRefresh,
+        });
         setState({ kind: 'ok', data });
       })
       .catch((err: unknown) => {
@@ -251,17 +289,12 @@ export function AssetDetailView({
                 message: 'Could not reach the BasisDesk API.',
               },
         );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setCompletedKey(requestKey);
-        }
       });
 
     return () => {
       controller.abort();
     };
-  }, [reportFeed, requestKey, symbol]);
+  }, [reportFeed, requestKey, symbol, triggerRefresh]);
 
   useEffect(() => {
     if (!symbol) return;
@@ -351,266 +384,266 @@ export function AssetDetailView({
   const trailingApr = typeof hl?.trailing7dApr === 'number' ? hl.trailing7dApr * 100 : null;
   const liveAgeSeconds = Math.max(detail.ageSeconds, Math.floor((now - detail.updatedAt) / 1000));
   const blotterHref = `/blotter?asset=${symbol}&size=${sizeUsd}&leverage=${leverage}`;
-  const shellAlreadyShowsStale = feed.stale && feed.state === 'stale';
   const assetWalletToken = walletBalances?.tokens[symbol] ?? null;
   const wsolWalletAmount = symbol === 'SOL' ? (walletBalances?.tokens.WSOL.amount ?? 0) : 0;
   const walletUsdcAmount = walletBalances?.usdcBalance ?? null;
+  const pill = verdictPill(scenario.verdict.label);
 
   return (
-    <>
-      {detail.stale && !shellAlreadyShowsStale && (
-        <StaleBanner updatedAt={detail.updatedAt} dataSource={detail.dataSource} />
-      )}
+    <main className="mx-auto max-w-[1120px] space-y-6 px-4 pt-8 sm:px-8">
+      {/* Top breadcrumb & asset quick-switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/"
+          className="inline-flex min-h-[44px] items-center gap-2 text-[14px] font-medium text-[#3ea6ff] transition-opacity hover:opacity-85"
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to Carry Matrix
+        </Link>
 
-      <main className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Top breadcrumb & asset quick-switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ink-2 transition-colors duration-150 hover:text-ink"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            Back to Carry Matrix
-          </Link>
-
-          <nav aria-label="Switch asset" className="flex items-center gap-1">
-            {ASSETS.map((sym) => {
-              const isCurrent = sym === symbol;
-              return (
-                <Link
-                  key={sym}
-                  href={`/asset/${sym}`}
-                  aria-current={isCurrent ? 'page' : undefined}
-                  className={`rounded-md px-2.5 py-1 font-mono text-[12px] font-medium transition-colors duration-150 ${
-                    isCurrent
-                      ? 'bg-[rgba(56,189,248,0.12)] text-[#e8f7ff] ring-1 ring-inset ring-[rgba(56,189,248,0.32)]'
-                      : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink'
-                  }`}
-                >
-                  {sym}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Header + desk controls */}
-        <section aria-labelledby="asset-title" className="bd-card overflow-hidden">
-          <div className="flex flex-wrap items-start justify-between gap-4 px-5 pb-5 pt-5">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h1 id="asset-title" className="text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink">
-                  {symbol}
-                </h1>
-                <span className="text-[13.5px] text-ink-3">
-                  {cfg.name} · Spot / {hlCoin}-PERP
-                </span>
-                {priceScale > 1 && (
-                  <span className="bd-pill tone-friction">
-                    <span className="bd-dot" aria-hidden="true" />
-                    {hlCoin} {priceScale.toLocaleString('en-US')}x scaled
-                  </span>
-                )}
-                {flatMm !== null && (
-                  <span className="bd-pill tone-neutral">
-                    flat {(flatMm * 100).toFixed(0)}% MM tier
-                  </span>
-                )}
-              </div>
-
-              {/* Verdict badge + explicit ruleFired callout */}
-              <div
-                className={`mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5 ${verdictToneClass(
-                  scenario.verdict.label,
-                )}`}
+        <nav
+          aria-label="Switch asset"
+          className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#121821] p-1"
+        >
+          {ASSETS.map((sym) => {
+            const isCurrent = sym === symbol;
+            return (
+              <Link
+                key={sym}
+                href={`/asset/${sym}?size=${sizeUsd}&leverage=${leverage}`}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={`inline-flex min-h-[44px] items-center rounded-[7px] px-4 text-[14px] font-semibold transition-colors ${
+                  isCurrent
+                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                    : 'text-[#9aa7b6] hover:text-[#e8edf3]'
+                }`}
               >
-                <VerdictBadge label={scenario.verdict.label} ruleFired={scenario.ruleFired} />
-                <p className="min-w-0 flex-1 font-mono text-[12px] leading-snug tabular-nums text-ink-2">
-                  {scenario.ruleFired}
-                </p>
-              </div>
+                {sym}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Header + live metrics + interactive controls */}
+      <section aria-labelledby="asset-title" className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
+        <div className="flex flex-wrap items-start justify-between gap-5 p-6">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 id="asset-title" className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-[#e8edf3] sm:text-[34px]">
+                {symbol}
+              </h1>
+              <span className="text-[16px] text-[#9aa7b6]">
+                {cfg.name} · Spot / {hlCoin}-PERP
+              </span>
+              <span className={`inline-flex items-center rounded-full px-3 py-0.5 text-[13px] font-semibold ${pill.className}`}>
+                {pill.text}
+              </span>
+              {priceScale > 1 && (
+                <span className="inline-flex items-center rounded-full bg-[#241d0c] px-3 py-0.5 text-[12px] font-semibold tabular-nums text-[#fcd679]">
+                  {hlCoin} {priceScale.toLocaleString('en-US')}x scaled
+                </span>
+              )}
+              {flatMm !== null && (
+                <span className="inline-flex items-center rounded-full bg-[#1b2a3d] px-3 py-0.5 text-[12px] font-semibold tabular-nums text-[#e8edf3]">
+                  Flat {(flatMm * 100).toFixed(0)}% MM tier
+                </span>
+              )}
             </div>
 
-            <div className="flex shrink-0 flex-col items-end gap-2.5">
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  className="bd-btn bd-btn-icon"
-                  onClick={triggerRefresh}
-                  disabled={refreshing}
-                  aria-label="Refresh asset snapshot"
-                  title="Refresh snapshot"
-                >
-                  <RefreshCw size={13} className={refreshing ? 'bd-spin' : ''} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="bd-btn border-[rgba(56,189,248,0.32)] bg-[rgba(56,189,248,0.08)] text-[#e8f7ff] hover:border-[rgba(56,189,248,0.52)] hover:bg-[rgba(56,189,248,0.14)]"
-                  onClick={() => openSwap({ asset: symbol, side: 'buy', amountUsd: 25 })}
-                >
-                  <ArrowLeftRight size={13.5} className="text-accent" aria-hidden="true" />
-                  Swap Spot (Jupiter V2)
-                </button>
-                <Link href={blotterHref} className="bd-btn bd-btn-primary">
-                  Open Paper Position
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </Link>
-              </div>
-              {isClient && walletConnected && walletAddress ? (
-                <div className="flex flex-wrap items-center justify-end gap-2 rounded-md border border-[rgba(16,185,129,0.22)] bg-[rgba(16,185,129,0.05)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-ink-2">
-                  <Wallet size={11.5} className="text-emerald-400" aria-hidden="true" />
-                  <span className="text-ink-3" title={walletAddress}>
-                    {shortAddress(walletAddress)}
-                  </span>
-                  <span className="text-ink-3" aria-hidden="true">
-                    ·
-                  </span>
-                  {walletBalanceStatus === 'loading' && !walletBalances ? (
-                    <span className="text-ink-3">Loading balance…</span>
-                  ) : (
-                    <>
-                      <span>
-                        <strong className="font-semibold text-ink">
-                          {formatTokenAmount(assetWalletToken?.amount, symbol)}
-                        </strong>{' '}
-                        {symbol}
-                        {assetWalletToken?.usdValue !== null &&
-                        assetWalletToken?.usdValue !== undefined
-                          ? ` (${fmtUsd(assetWalletToken.usdValue)})`
-                          : ''}
-                      </span>
-                      {wsolWalletAmount > 0 ? (
-                        <span className="text-ink-3">
-                          +{formatTokenAmount(wsolWalletAmount, 'SOL')} WSOL
-                        </span>
-                      ) : null}
-                      <span className="text-ink-3" aria-hidden="true">
-                        ·
-                      </span>
-                      <span>
-                        <strong className="font-medium text-ink">
-                          {formatTokenAmount(walletUsdcAmount, 'USDC')}
-                        </strong>{' '}
-                        USDC
-                      </span>
-                    </>
-                  )}
-                </div>
-              ) : null}
-              <div className="text-right font-mono text-[11px] tabular-nums text-ink-3">
-                <div>Snapshot {fmtUtcDateTime(detail.updatedAt)}</div>
-                <div className="mt-0.5 text-ink-3/80">
-                  age {fmtAgeSeconds(liveAgeSeconds)} · {detail.dataSource === 'redis' ? 'Redis live' : 'Turso fallback'}
-                </div>
-              </div>
-            </div>
+            <p className="mt-3 text-[14px] tabular-nums text-[#9aa7b6]">
+              {scenario.ruleFired}
+            </p>
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/[0.07] px-5 py-4 sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Spot mid" value={fmtPrice(asset.spotMidPrice)} sub="CoinGecko on-chain" />
-            <Stat label="Perp mark" value={fmtPrice(asset.perpMarkPrice)} sub={`Hyperliquid ${hlCoin}`} />
-            <Stat
-              label="Basis"
-              value={fmtSignedBps(asset.basisBps)}
-              tone={signTone(asset.basisBps)}
-              sub="(mark − spot) / spot"
-            />
-            <Stat
-              label="Funding APR now"
-              value={currentApr === null ? DASH : fmtPct(currentApr, 2)}
-              tone={signTone(currentApr)}
-              sub={hl?.current ? `${hl.current.intervalHours}h interval` : undefined}
-            />
-            <Stat
-              label="7d avg APR"
-              value={trailingApr === null ? DASH : fmtPct(trailingApr, 2)}
-              tone={signTone(trailingApr)}
-              sub={hl ? `${hl.trailing7dSampleCount} prints` : undefined}
-            />
-            <Stat label="Maint. margin m" value={fmtMm(asset, sizeUsd)} sub="live HL tier" />
-          </dl>
+          <div className="flex shrink-0 flex-col items-end gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-4 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+                onClick={() => openSwap({ asset: symbol, side: 'buy', amountUsd: 25 })}
+              >
+                <ArrowLeftRight size={14} className="text-[#3ea6ff]" aria-hidden="true" />
+                Swap spot
+              </button>
+              <Link
+                href={blotterHref}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+              >
+                Practice with a paper trade
+              </Link>
+            </div>
 
-          {/* Interactive desk controls */}
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-4 border-t border-white/[0.07] bg-white/[0.012] px-5 py-4">
+            {isClient && walletConnected && walletAddress ? (
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] px-3 py-1.5 text-[12px] tabular-nums text-[#9aa7b6]">
+                <Wallet size={13} className="text-[#34d399]" aria-hidden="true" />
+                <span title={walletAddress}>{shortAddress(walletAddress)}</span>
+                <span aria-hidden="true">·</span>
+                {walletBalanceStatus === 'loading' && !walletBalances ? (
+                  <span>Loading balance…</span>
+                ) : (
+                  <>
+                    <span>
+                      <strong className="font-semibold text-[#e8edf3]">
+                        {formatTokenAmount(assetWalletToken?.amount, symbol)}
+                      </strong>{' '}
+                      {symbol}
+                      {assetWalletToken?.usdValue !== null &&
+                      assetWalletToken?.usdValue !== undefined
+                        ? ` (${fmtUsd(assetWalletToken.usdValue)})`
+                        : ''}
+                    </span>
+                    {wsolWalletAmount > 0 ? (
+                      <span>+{formatTokenAmount(wsolWalletAmount, 'SOL')} WSOL</span>
+                    ) : null}
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      <strong className="font-semibold text-[#e8edf3]">
+                        {formatTokenAmount(walletUsdcAmount, 'USDC')}
+                      </strong>{' '}
+                      USDC
+                    </span>
+                  </>
+                )}
+              </div>
+            ) : null}
+
+            <div className="text-right text-[12px] tabular-nums text-[#9aa7b6]">
+              Snapshot {fmtUtcDateTime(detail.updatedAt)} · age {fmtAgeSeconds(liveAgeSeconds)}
+            </div>
+          </div>
+        </div>
+
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#1f2733] px-6 py-5 sm:grid-cols-3 lg:grid-cols-6">
+          <Stat label="Spot price" value={fmtPrice(asset.spotMidPrice)} sub="CoinGecko on-chain" />
+          <Stat label="Perp price" value={fmtPrice(asset.perpMarkPrice)} sub={`Hyperliquid ${hlCoin}`} />
+          <Stat
+            label="Basis"
+            value={fmtSignedBps(asset.basisBps)}
+            tone={signTone(asset.basisBps)}
+            sub="(perp − spot) ÷ spot"
+          />
+          <Stat
+            label="Funding now"
+            value={currentApr === null ? DASH : fmtPct(currentApr, 2)}
+            tone={signTone(currentApr)}
+            sub={hl?.current ? `${hl.current.intervalHours}h interval` : undefined}
+          />
+          <Stat
+            label="7-day avg funding"
+            value={trailingApr === null ? DASH : fmtPct(trailingApr, 2)}
+            tone={signTone(trailingApr)}
+            sub={hl ? `${hl.trailing7dSampleCount} prints` : undefined}
+          />
+          <Stat label="Maint. margin" value={fmtMm(asset, sizeUsd)} sub="live HL tier" />
+        </dl>
+
+        {/* Interactive trade setup controls */}
+        <div className="border-t border-[#1f2733] px-6 py-5">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-[15px] font-semibold text-[#e8edf3]">Adjust trade parameters</span>
+            <span className="text-[13px] font-medium tabular-nums text-[#9aa7b6]">
+              Capital needed:{' '}
+              <strong className="font-semibold text-[#e8edf3]">
+                {fmtUsd(sizeUsd + sizeUsd / leverage, 0)}
+              </strong>{' '}
+              ({fmtUsd(sizeUsd, 0)} in {symbol} + {fmtUsd(sizeUsd / leverage, 0)} margin)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_1fr_1.3fr]">
             <Segmented
-              label="Size"
+              label="How much to invest"
               options={STANDARD_SIZES_USD}
               value={sizeUsd}
               onChange={setSizeUsd}
               format={(v) => `$${v.toLocaleString('en-US')}`}
             />
             <Segmented
-              label="Leverage"
+              label="Leverage on the short"
               options={STANDARD_LEVERAGES}
               value={leverage}
               onChange={setLeverage}
               format={(v) => `${v}x`}
             />
             <Segmented
-              label="Horizon"
+              label="How long to hold"
               options={HORIZONS}
               value={horizon}
               onChange={setHorizon}
-              format={(v) => `${v}d`}
+              format={(v) => `${v} days`}
             />
-            <div>
-              <label htmlFor="fixed-cost" className="bd-eyebrow mb-2 block">
-                Fixed / bridging cost
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-3">
-                  $
-                </span>
-                <input
-                  id="fixed-cost"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  placeholder="0.00"
-                  value={fixedCostInput}
-                  onChange={(e) => setFixedCostInput(e.target.value)}
-                  aria-invalid={fixedCostInvalid || undefined}
-                  aria-describedby={fixedCostInvalid ? 'fixed-cost-err' : undefined}
-                  className="bd-input w-32 pl-6 font-mono tabular-nums"
-                />
-              </div>
-              {fixedCostInvalid && (
-                <p id="fixed-cost-err" className="mt-1 text-[11px] text-neg">
-                  Enter a non-negative amount
-                </p>
-              )}
-            </div>
-            <div className="ml-auto max-w-sm text-[11.5px] leading-relaxed text-ink-3">
-              Recalculates waterfall, carry, and verdict live via BasisDesk math. Capital{' '}
-              <span className="font-mono tabular-nums text-ink-2">{fmtUsd(sizeUsd + sizeUsd / leverage)}</span>.
-            </div>
           </div>
-        </section>
 
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-          <CostWaterfall scenario={scenario} />
-          <StressPanel
-            symbol={symbol}
-            sizeUsd={sizeUsd}
-            marginTiers={asset.marginTiers}
-            entryPerp={asset.perpMarkPrice}
-            selectedLeverage={leverage}
-          />
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              aria-expanded={showAdvanced}
+              className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-[#3ea6ff] transition-opacity hover:opacity-85"
+            >
+              {showAdvanced
+                ? 'Hide fixed or bridge cost'
+                : fixedCostUsd > 0
+                  ? `Advanced: fixed / bridge cost (${fmtUsd(fixedCostUsd)})`
+                  : 'Advanced: add a fixed or bridge cost'}
+            </button>
+
+            {showAdvanced && (
+              <div className="mt-2 max-w-xs">
+                <label htmlFor="fixed-cost" className="mb-1.5 block text-[13px] font-medium text-[#9aa7b6]">
+                  Fixed / bridge cost (USD)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#9aa7b6]">
+                    $
+                  </span>
+                  <input
+                    id="fixed-cost"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    placeholder="0.00"
+                    value={fixedCostInput}
+                    onChange={(e) => setFixedCostInput(e.target.value)}
+                    aria-invalid={fixedCostInvalid || undefined}
+                    aria-describedby={fixedCostInvalid ? 'fixed-cost-err' : undefined}
+                    className="min-h-[44px] w-full rounded-[10px] border border-[#1f2733] bg-[#0b0f14] pl-7 pr-3.5 text-[15px] tabular-nums text-[#e8edf3] focus-visible:border-[#3ea6ff] focus-visible:outline-none"
+                  />
+                </div>
+                {fixedCostInvalid && (
+                  <p id="fixed-cost-err" className="mt-1 text-[12px] text-[#fbbf24]">
+                    Enter a non-negative amount
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
+      </section>
 
-        <SqueezeRadarChart
-          symbol={symbol}
-          history={detail.fundingHistory30d}
-          fundingPercentile30d={asset.fundingPercentile30d ?? hl?.fundingPercentile30d ?? null}
-          oiChange24hPct={asset.oiChange24hPct}
-          oiChange1hPct={asset.oiChange1hPct ?? null}
-          openInterestUsd={asset.openInterestUsd}
-        />
+      <CostWaterfall scenario={scenario} />
 
-        <CrossVenueTable symbol={symbol} venues={detail.venues} />
-      </main>
-    </>
+      <StressPanel
+        symbol={symbol}
+        sizeUsd={sizeUsd}
+        marginTiers={asset.marginTiers}
+        entryPerp={asset.perpMarkPrice}
+        selectedLeverage={leverage}
+      />
+
+      <SqueezeRadarChart
+        symbol={symbol}
+        history={detail.fundingHistory30d}
+        fundingPercentile30d={asset.fundingPercentile30d ?? hl?.fundingPercentile30d ?? null}
+        oiChange24hPct={asset.oiChange24hPct}
+        oiChange1hPct={asset.oiChange1hPct ?? null}
+        openInterestUsd={asset.openInterestUsd}
+      />
+
+      <CrossVenueTable symbol={symbol} venues={detail.venues} />
+    </main>
   );
 }
 

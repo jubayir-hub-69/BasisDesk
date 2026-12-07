@@ -78,9 +78,9 @@ async function fetchLedger(source: SourceTab, signal: AbortSignal): Promise<Ledg
 }
 
 function statusTone(entry: ApiLedgerEntry): string {
-  if (entry.error || entry.status === 0 || entry.status >= 400) return 'text-neg';
-  if (entry.status >= 300) return 'text-ink-2';
-  return 'text-pos';
+  if (entry.error || entry.status === 0 || entry.status >= 400) return 'text-[#fbbf24]';
+  if (entry.status >= 300) return 'text-[#9aa7b6]';
+  return 'text-[#34d399]';
 }
 
 function cacheTone(status: CacheStatus): string {
@@ -101,8 +101,7 @@ export interface ApiLedgerDrawerProps {
 
 /**
  * Global slide-over audit drawer for every upstream API call BasisDesk makes
- * (live `GET /api/ledger`). Built on a native modal <dialog>, which supplies
- * dialog semantics, `aria-modal`, focus containment, Esc dismissal and focus return.
+ * (live `GET /api/ledger`). Styled strictly with the reference 8-color palette.
  */
 export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -235,26 +234,25 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
       }}
     >
       {/* Header */}
-      <header className="flex items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-5">
+      <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] bg-[#121821] px-6 py-5">
         <div className="min-w-0">
-          <p className="bd-eyebrow">Audit trail</p>
-          <h1 id={titleId} className="mt-2 text-[17px] font-semibold tracking-tight text-ink">
+          <p className="text-[12px] font-semibold tracking-[0.08em] text-[#3ea6ff]">AUDIT TRAIL</p>
+          <h1 id={titleId} className="mt-1.5 text-[20px] font-bold tracking-[-0.01em] text-[#e8edf3]">
             API Ledger
           </h1>
-          <p className="mt-1.5 max-w-[56ch] text-[12.5px] leading-relaxed text-ink-2">
-            Every upstream call made by the BasisDesk collector and API — source, endpoint, status, latency,
-            and cache state, read live from Redis.
+          <p className="mt-1 max-w-[56ch] text-[14px] leading-relaxed text-[#9aa7b6]">
+            Live upstream calls made by BasisDesk — source, endpoint, HTTP status, latency, and cache state.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            className="bd-btn"
+            className="bd-btn px-4 text-[14px]"
             onClick={handleRefresh}
             disabled={refreshing}
             aria-label="Refresh API ledger"
           >
-            <RefreshCw size={13} className={refreshing ? 'bd-spin' : ''} aria-hidden="true" />
+            <RefreshCw size={14} className={refreshing ? 'bd-spin' : ''} aria-hidden="true" />
             Refresh
           </button>
           <button
@@ -264,7 +262,7 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
             aria-label="Close API ledger"
             autoFocus
           >
-            <X size={15} aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -272,42 +270,41 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
       {/* Summary strip */}
       <section
         aria-label="Ledger summary"
-        className="grid grid-cols-2 gap-px border-b border-line bg-line sm:grid-cols-4"
+        className="grid grid-cols-2 gap-px border-b border-[#1f2733] bg-[#1f2733] sm:grid-cols-4"
       >
         <SummaryCell label="Total calls">
-          <span className="font-mono tabular-nums text-[18px] font-semibold text-ink">
+          <span className="bd-num text-[20px] font-bold text-[#e8edf3]">
             {formatInt(stats?.total)}
           </span>
         </SummaryCell>
         <SummaryCell label="Errors">
           {stats ? (
             <span
-              className={`bd-pill font-mono tabular-nums ${stats.errorCount === 0 ? 'tone-viable' : 'tone-squeeze'}`}
+              className={`bd-pill bd-num ${stats.errorCount === 0 ? 'tone-viable' : 'tone-friction'}`}
             >
-              <span className="bd-dot" aria-hidden="true" />
               {stats.errorCount === 0 ? '0 errors' : `${formatInt(stats.errorCount)} errors`}
             </span>
           ) : (
-            <span className="font-mono tabular-nums text-[18px] text-ink-3">—</span>
+            <span className="bd-num text-[20px] text-[#9aa7b6]">—</span>
           )}
         </SummaryCell>
         <SummaryCell label="Avg latency">
-          <span className="font-mono tabular-nums text-[18px] font-semibold text-ink">
+          <span className="bd-num text-[20px] font-bold text-[#e8edf3]">
             {stats?.avgLatencyMs != null ? Math.round(stats.avgLatencyMs).toLocaleString('en-US') : '—'}
             {stats?.avgLatencyMs != null ? (
-              <span className="ml-1 text-[12px] font-medium text-ink-3">ms</span>
+              <span className="ml-1 text-[13px] font-medium text-[#9aa7b6]">ms</span>
             ) : null}
           </span>
         </SummaryCell>
         <SummaryCell label="Cache hit rate">
-          <span className="font-mono tabular-nums text-[18px] font-semibold text-ink">
+          <span className="bd-num text-[20px] font-bold text-[#e8edf3]">
             {formatPct(hitRate, { digits: 0 })}
           </span>
         </SummaryCell>
       </section>
 
       {/* Source filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f2733] bg-[#121821] px-6 py-3.5">
         <div className="bd-seg" role="group" aria-label="Filter by source">
           {SOURCE_TABS.map((tab) => (
             <button
@@ -315,16 +312,17 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
               type="button"
               aria-pressed={source === tab.id}
               onClick={() => setSource(tab.id)}
+              className="!text-[14px]"
             >
               {tab.label}
             </button>
           ))}
         </div>
-        <p className="font-mono tabular-nums text-[11.5px] text-ink-3">
+        <p className="bd-num text-[13px] text-[#9aa7b6]">
           {payload ? (
             <>
-              Read {formatTimestampUtc(payload.checkedAt)}
-              <span className="text-ink-3"> · showing {formatInt(entries.length)} of {formatInt(payload.totalMatching)}</span>
+              Read {formatTimestampUtc(payload.checkedAt)} · showing {formatInt(entries.length)} of{' '}
+              {formatInt(payload.totalMatching)}
             </>
           ) : (
             'Awaiting ledger read'
@@ -333,25 +331,25 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
       </div>
 
       {/* Body */}
-      <div className="min-h-0 flex-1 overflow-auto" tabIndex={0} role="region" aria-label="API call log">
+      <div className="min-h-0 flex-1 overflow-auto bg-[#0b0f14]" tabIndex={0} role="region" aria-label="API call log">
         {error ? (
-          <div className="m-5 rounded-[10px] border border-[rgba(244,63,94,0.28)] bg-[rgba(244,63,94,0.07)] p-4 tone-squeeze">
-            <p className="text-[13px] font-semibold text-tone">Ledger unavailable</p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-2">{error}</p>
-            <button type="button" className="bd-btn mt-3" onClick={handleRefresh}>
+          <div className="m-6 rounded-[10px] bg-[#241d0c] p-5 text-[#fcd679]">
+            <p className="text-[15px] font-semibold">Ledger unavailable</p>
+            <p className="mt-1 text-[14px] leading-relaxed">{error}</p>
+            <button type="button" className="bd-btn mt-4" onClick={handleRefresh}>
               Retry
             </button>
           </div>
         ) : initialLoading ? (
-          <div className="space-y-2 p-5" aria-busy="true" aria-label="Loading ledger">
+          <div className="space-y-2.5 p-6" aria-busy="true" aria-label="Loading ledger">
             {Array.from({ length: 10 }, (_, i) => (
-              <div key={i} className="bd-skeleton h-7" />
+              <div key={i} className="bd-skeleton h-8" />
             ))}
           </div>
         ) : entries.length === 0 ? (
-          <div className="m-5 rounded-[10px] border border-line p-6 text-center">
-            <p className="text-[13px] font-medium text-ink">No API calls recorded</p>
-            <p className="mt-1 text-[12.5px] text-ink-3">
+          <div className="m-6 rounded-[14px] border border-[#1f2733] bg-[#121821] p-6 text-center">
+            <p className="text-[15px] font-semibold text-[#e8edf3]">No API calls recorded</p>
+            <p className="mt-1 text-[14px] text-[#9aa7b6]">
               {source === 'all'
                 ? 'The Redis ledger is empty. It fills as the collector polls upstream sources.'
                 : `No ${SOURCE_LABEL[source]} calls in the ledger buffer.`}
@@ -377,31 +375,32 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
               {entries.map((entry, index) => (
                 <tr key={`${entry.ts}-${entry.source}-${index}`}>
                   <td
-                    className="font-mono tabular-nums text-ink-2"
+                    className="bd-num text-[#9aa7b6]"
                     title={formatTimestampUtc(entry.ts)}
                   >
                     {formatTimestampUtc(entry.ts, { date: false }).replace(' UTC', '')}
                   </td>
                   <td>
-                    <span className="bd-pill tone-neutral">{SOURCE_LABEL[entry.source] ?? entry.source}</span>
+                    <span className="bd-pill tone-neutral !px-2.5 !py-0.5 !text-[12px]">
+                      {SOURCE_LABEL[entry.source] ?? entry.source}
+                    </span>
                   </td>
                   <td className="max-w-[260px]">
                     <span
-                      className="block truncate font-mono tabular-nums text-ink"
+                      className="bd-num block truncate text-[#e8edf3]"
                       title={entry.error ? `${entry.endpoint} — ${entry.error}` : entry.endpoint}
                     >
                       {entry.endpoint}
                     </span>
                   </td>
-                  <td className={`text-right font-mono tabular-nums font-medium ${statusTone(entry)}`}>
+                  <td className={`bd-num text-right font-semibold ${statusTone(entry)}`}>
                     {entry.status === 0 ? 'ERR' : entry.status}
                   </td>
-                  <td className="text-right font-mono tabular-nums text-ink-2">
-                    {Math.round(entry.latencyMs).toLocaleString('en-US')}
-                    <span className="text-ink-3"> ms</span>
+                  <td className="bd-num text-right text-[#9aa7b6]">
+                    {Math.round(entry.latencyMs).toLocaleString('en-US')} ms
                   </td>
                   <td>
-                    <span className={`bd-pill font-mono tabular-nums ${cacheTone(entry.cacheStatus)}`}>
+                    <span className={`bd-pill bd-num !px-2.5 !py-0.5 !text-[12px] ${cacheTone(entry.cacheStatus)}`}>
                       {entry.cacheStatus}
                     </span>
                   </td>
@@ -417,9 +416,9 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
 
 function SummaryCell({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 bg-[#0b0e14] px-5 py-3.5">
-      <span className="bd-eyebrow">{label}</span>
-      <div className="flex h-[26px] items-center">{children}</div>
+    <div className="flex flex-col gap-1.5 bg-[#121821] px-5 py-4">
+      <span className="bd-lbl">{label}</span>
+      <div className="flex h-[28px] items-center">{children}</div>
     </div>
   );
 }

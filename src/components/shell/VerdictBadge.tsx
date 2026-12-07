@@ -10,6 +10,13 @@ const TONE_BY_LABEL: Record<VerdictLabel, VerdictTone> = {
   'NO CARRY': 'neutral',
 };
 
+const DISPLAY_LABEL: Record<VerdictLabel, string> = {
+  'VIABLE CARRY': 'Viable carry',
+  'HIGH FRICTION': 'High friction',
+  'SQUEEZE DANGER': 'Squeeze danger',
+  'NO CARRY': 'No carry',
+};
+
 export function verdictTone(label: VerdictLabel): VerdictTone {
   return TONE_BY_LABEL[label];
 }
@@ -31,7 +38,9 @@ export interface VerdictBadgeProps {
 }
 
 /**
- * Institutional verdict pill. Verdicts are always computed by BasisDesk — never by CoinGecko.
+ * Calm pill badge for BasisDesk carry verdicts.
+ * Palette: Viable carry (#0f2a22 / #34d399), High friction & Squeeze danger (#241d0c / #fbbf24),
+ * No carry (#0b0f14 / #9aa7b6 with #1f2733 border).
  */
 export function VerdictBadge({
   label,
@@ -52,25 +61,24 @@ export function VerdictBadge({
         aria-describedby={hasTip ? tipId : undefined}
         data-verdict={label}
       >
-        <span className="bd-dot" aria-hidden="true" />
-        {label}
+        {DISPLAY_LABEL[label]}
         {hasTip ? (
           <span id={tipId} role="tooltip" className="bd-tip-body">
             {ruleFired ? (
-              <span className="block font-mono tabular-nums text-[11.5px] leading-snug text-ink">
+              <span className="bd-num block text-[13px] leading-snug text-[#e8edf3]">
                 {ruleFired}
               </span>
             ) : null}
             {showComputedTag ? (
-              <span className="mt-1.5 block text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-3">
-                BasisDesk computed · not CoinGecko
+              <span className="mt-1.5 block text-[12px] font-medium text-[#9aa7b6]">
+                Computed by BasisDesk · not CoinGecko
               </span>
             ) : null}
           </span>
         ) : null}
       </span>
       {showRule && ruleFired ? (
-        <span className="max-w-[26ch] font-mono tabular-nums text-[11.5px] leading-snug text-ink-3">
+        <span className="bd-num max-w-[30ch] text-[13px] leading-snug text-[#9aa7b6]">
           {ruleFired}
         </span>
       ) : null}
