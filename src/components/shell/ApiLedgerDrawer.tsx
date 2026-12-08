@@ -195,7 +195,9 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
         ? stats.hitCount / (stats.hitCount + stats.missCount)
         : null;
   const cacheHitTooltip = cacheTelemetry
-    ? `${(cacheTelemetry.entryHits + cacheTelemetry.redisReadHits).toLocaleString('en-US')} Redis cache hits (${cacheTelemetry.redisReadHits.toLocaleString('en-US')} read-cache + ${cacheTelemetry.entryHits.toLocaleString('en-US')} balance-cache) vs ${cacheTelemetry.upstreamMisses.toLocaleString('en-US')} upstream calls${cacheTelemetry.tursoFallbacks > 0 ? ` + ${cacheTelemetry.tursoFallbacks.toLocaleString('en-US')} Turso fallbacks` : ''}`
+    ? source === 'all'
+      ? `Lifetime: ${(cacheTelemetry.entryHits + cacheTelemetry.redisReadHits).toLocaleString('en-US')} Redis cache hits (${cacheTelemetry.redisReadHits.toLocaleString('en-US')} read-cache + ${cacheTelemetry.entryHits.toLocaleString('en-US')} balance-cache) vs ${cacheTelemetry.upstreamMisses.toLocaleString('en-US')} upstream calls${cacheTelemetry.tursoFallbacks > 0 ? ` + ${cacheTelemetry.tursoFallbacks.toLocaleString('en-US')} Turso fallbacks` : ''}`
+      : `Window: ${cacheTelemetry.entryHits.toLocaleString('en-US')} cache hits vs ${cacheTelemetry.upstreamMisses.toLocaleString('en-US')} upstream calls`
     : undefined;
 
   const isOutsideDialog = useCallback(

@@ -3,6 +3,7 @@ import {
   computeCapitalRequiredUsd,
   computeCarryAnalysis,
   computeDailyFundingUsd,
+  computeFundingApr,
   computeShortLiquidationPriceRiseFraction,
   computeSpotRoundTripFromBps,
   computeTotalFriction,
@@ -92,6 +93,12 @@ export interface CachedPercentileSnapshot {
   updatedAt?: number | null;
 }
 
+export interface CachedTrailing7dVenueSummary {
+  averageHourlyRate: number | null;
+  averageApr?: number | null;
+  sampleCount: number;
+}
+
 export interface QuotePairInput {
   buy: QuoteSnapshotRow | null;
   sell: QuoteSnapshotRow | null;
@@ -139,6 +146,14 @@ export interface BuildCarryMatrixInput {
   /** Optional per-venue Turso 7-day trailing funding history. */
   trailing7dFundingHistoryByVenue?: Partial<
     Record<AssetSymbol, Partial<Record<VenueId, ReadonlyArray<FundingSnapshotRow>>>>
+  >;
+  /**
+   * Optional precomputed per-venue 7-day trailing funding averages (cached hourly in Redis
+   * at `funding:7d:{asset}`). When provided for a venue, avoids re-scanning raw Turso rows
+   * on every 60-second matrix build.
+   */
+  trailing7dAveragesByVenue?: Partial<
+    Record<AssetSymbol, Partial<Record<VenueId, CachedTrailing7dVenueSummary | null>>>
   >;
   /** Cached 30-day empirical funding percentiles (`pct:{asset}`). */
   percentiles30d?: Partial<Record<AssetSymbol, CachedPercentileSnapshot | number | null>>;
@@ -254,6 +269,44 @@ function isValidQuoteRow(value: QuoteSnapshotRow | null | undefined): value is Q
     Number.isFinite(value.ts) &&
     value.ts > 0
   );
+}
+
+function resolveTrailing7dSummary(
+  precomputed: CachedTrailing7dVenueSummary | null | undefined,
+  historyRows: ReadonlyArray<FundingSnapshotRow>,
+  nowMs: number,
+): { averageHourlyRate: number | null; averageApr: number | null; count: number } {
+  if (precomputed !== undefined && precomputed !== null) {
+    const rawCount =
+      typeof precomputed.sampleCount === 'number' &&
+      Number.isFinite(precomputed.sampleCount) &&
+      precomputed.sampleCount > 0
+        ? Math.floor(precomputed.sampleCount)
+        : 0;
+    const averageHourlyRate =
+      rawCount > 0 ? finiteOrNull(precomputed.averageHourlyRate) : null;
+    if (averageHourlyRate === null) {
+      return { averageHourlyRate: null, averageApr: null, count: 0 };
+    }
+    const averageApr =
+      finiteOrNull(precomputed.averageApr) ?? computeFundingApr(averageHourlyRate);
+    return {
+      averageHourlyRate,
+      averageApr,
+      count: rawCount,
+    };
+  }
+
+  const computed = computeTrailingAverageHourlyRate(
+    historyRows,
+    DEFAULT_TRAILING_WINDOW_HOURS,
+    nowMs,
+  );
+  return {
+    averageHourlyRate: computed.averageHourlyRate,
+    averageApr: computed.averageApr,
+    count: computed.count,
+  };
 }
 
 function sanitizeMarginTiers(rawTiers: ReadonlyArray<MarginTier> | null | undefined): MarginTier[] {
@@ -435,19 +488,20 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     const binHistoryRows = input.trailing7dFundingHistoryByVenue?.[symbol]?.binance ?? [];
     const bybitHistoryRows = input.trailing7dFundingHistoryByVenue?.[symbol]?.bybit ?? [];
 
-    const hlTrailing7d = computeTrailingAverageHourlyRate(
+    const precomputedVenues = input.trailing7dAveragesByVenue?.[symbol];
+    const hlTrailing7d = resolveTrailing7dSummary(
+      precomputedVenues?.hyperliquid,
       hlHistoryRows,
-      DEFAULT_TRAILING_WINDOW_HOURS,
       nowMs,
     );
-    const binTrailing7d = computeTrailingAverageHourlyRate(
+    const binTrailing7d = resolveTrailing7dSummary(
+      precomputedVenues?.binance,
       binHistoryRows,
-      DEFAULT_TRAILING_WINDOW_HOURS,
       nowMs,
     );
-    const bybitTrailing7d = computeTrailingAverageHourlyRate(
+    const bybitTrailing7d = resolveTrailing7dSummary(
+      precomputedVenues?.bybit,
       bybitHistoryRows,
-      DEFAULT_TRAILING_WINDOW_HOURS,
       nowMs,
     );
 

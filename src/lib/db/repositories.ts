@@ -21,6 +21,13 @@ export interface FundingPercentileResult {
   windowToTs: number;
 }
 
+export interface TrailingFundingDbAverageResult {
+  averageHourlyRate: number | null;
+  sampleCount: number;
+  windowFromTs: number;
+  windowToTs: number;
+}
+
 export interface MatrixSnapshotRecord {
   updatedAt: number;
   payload: MatrixSnapshotPayload;
@@ -239,6 +246,54 @@ export async function computeFundingPercentile30d(
     sampleCount,
     windowFromTs,
     windowToTs: nowTs,
+  };
+}
+
+/**
+ * Compute the arithmetic mean hourly funding rate over `[fromTs, toTs]`
+ * strictly via an indexed primary-key range query `(asset, venue, ts)`.
+ * Returns `{ averageHourlyRate: null, sampleCount: 0 }` when no rows exist.
+ */
+export async function computeTrailingFundingAverage(
+  db: Client,
+  asset: AssetSymbol,
+  venue: VenueId,
+  fromTs: number,
+  toTs: number,
+): Promise<TrailingFundingDbAverageResult> {
+  const result = await db.execute({
+    sql: `SELECT
+            COUNT(*) AS sample_count,
+            AVG(hourly_rate) AS avg_hourly_rate
+          FROM funding_snapshot
+          WHERE asset = ? AND venue = ? AND ts >= ? AND ts <= ?`,
+    args: [asset, venue, fromTs, toTs],
+  });
+
+  const row = result.rows[0];
+  const sampleCount = row ? asNumber(row.sample_count) : 0;
+  if (
+    sampleCount === 0 ||
+    !row ||
+    row.avg_hourly_rate === null ||
+    row.avg_hourly_rate === undefined
+  ) {
+    return {
+      averageHourlyRate: null,
+      sampleCount: 0,
+      windowFromTs: fromTs,
+      windowToTs: toTs,
+    };
+  }
+
+  const rawAvg = asNumber(row.avg_hourly_rate);
+  const averageHourlyRate = Number.isFinite(rawAvg) ? (rawAvg === 0 ? 0 : rawAvg) : null;
+
+  return {
+    averageHourlyRate,
+    sampleCount,
+    windowFromTs: fromTs,
+    windowToTs: toTs,
   };
 }
 

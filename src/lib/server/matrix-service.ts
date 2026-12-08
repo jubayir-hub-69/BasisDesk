@@ -232,11 +232,12 @@ export async function loadMatrixWithFallback(
   const redisClient = resolveOptionalRedisClient(options.redis);
 
   // Step 1: Hot path — Redis carry:matrix
+  let redisReachable = true;
   if (redisClient) {
     try {
       const cached = await getJson<unknown>(redisClient, REDIS_KEYS.CARRY_MATRIX);
       if (isValidMatrixSnapshotPayload(cached)) {
-        void recordCacheTelemetry(redisClient, 'redis_read_hits');
+        await recordCacheTelemetry(redisClient, 'redis_read_hits');
         const ageSeconds = computeAgeSeconds(cached.updatedAt, nowMs);
         const payload: MatrixSnapshotPayload & { dataSource: 'redis' } = {
           ...cached,
@@ -251,6 +252,7 @@ export async function loadMatrixWithFallback(
         };
       }
     } catch {
+      redisReachable = false;
       // Redis failure cleanly triggers Turso fallback instead of HTTP 500.
     }
   }
@@ -266,7 +268,9 @@ export async function loadMatrixWithFallback(
     return null;
   }
 
-  void recordCacheTelemetry(redisClient, 'turso_fallbacks');
+  if (redisClient && redisReachable) {
+    await recordCacheTelemetry(redisClient, 'turso_fallbacks');
+  }
 
   const updatedAt =
     Number.isFinite(snapshot.updatedAt) && snapshot.updatedAt > 0

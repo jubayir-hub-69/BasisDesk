@@ -26,6 +26,7 @@ export const REDIS_TTLS_SEC = {
   HL_META: 3600,
   JUP_QUOTE: 180,
   PCT: 3600,
+  FUNDING_7D: 3600,
   LOCK: 30,
 } as const;
 
@@ -41,6 +42,10 @@ export function jupQuoteKey(
 
 export function pctKey(asset: AssetSymbol): string {
   return `pct:${asset}`;
+}
+
+export function funding7dKey(asset: AssetSymbol): string {
+  return `funding:7d:${asset}`;
 }
 
 export function lockKey(job: string): string {

@@ -658,4 +658,45 @@ describe('Collector Matrix Builder (src/collector/matrix-builder.ts)', () => {
     expect(payload.assets.SOL!.updatedAt).toBe(staleHlTs);
     expect(payload.quotes.SOL![1000]!.updatedAt).toBe(staleJupTs);
   });
+
+  it('uses precomputed trailing7dAveragesByVenue without requiring raw funding history rows', () => {
+    const payload = buildCarryMatrixPayload({
+      nowMs: NOW_MS,
+      spotMidPrices: { SOL: 62.1 },
+      hlMeta: { SOL: { marginTiers: SOL_TIERS } },
+      hlAssetCtxs: {
+        SOL: {
+          markPrice: 62.2,
+          oraclePrice: 62.21,
+          hourlyFundingRate: 0.0000125,
+          openInterestUsd: 250_000_000,
+          updatedAt: NOW_MS - 5_000,
+        },
+      },
+      jupiterQuotes: {
+        SOL: {
+          10000: {
+            buy: makeQuote({ asset: 'SOL', sizeUsd: 10000, side: 'buy', costBps: 3.0, midPrice: 62.1, ts: NOW_MS }),
+            sell: makeQuote({ asset: 'SOL', sizeUsd: 10000, side: 'sell', costBps: 3.0, midPrice: 62.1, ts: NOW_MS }),
+          },
+        },
+      },
+      trailing7dAveragesByVenue: {
+        SOL: {
+          hyperliquid: { averageHourlyRate: 0.0000125, sampleCount: 168 },
+          binance: { averageHourlyRate: 0.000015, sampleCount: 2016 },
+          bybit: { averageHourlyRate: -0.00001, sampleCount: 2016 },
+        },
+      },
+    });
+
+    expect(payload.venues.SOL?.hyperliquid?.trailing7dSampleCount).toBe(168);
+    expect(payload.venues.SOL?.hyperliquid?.trailing7dHourlyRate).toBeCloseTo(0.0000125, 12);
+    expect(payload.venues.SOL?.hyperliquid?.trailing7dApr).toBeCloseTo(0.1095, 10);
+    expect(payload.venues.SOL?.binance?.trailing7dSampleCount).toBe(2016);
+    expect(payload.venues.SOL?.binance?.trailing7dHourlyRate).toBeCloseTo(0.000015, 12);
+    expect(payload.venues.SOL?.bybit?.trailing7dSampleCount).toBe(2016);
+    expect(payload.venues.SOL?.bybit?.trailing7dHourlyRate).toBeCloseTo(-0.00001, 12);
+    expect(payload.verdicts.SOL?.[10000]?.[2]?.label).toBe('VIABLE CARRY');
+  });
 });

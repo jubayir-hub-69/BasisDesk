@@ -36,9 +36,13 @@ export function ComplianceFooter({
   let statusCopy = 'Checking live feed…';
   if (feed) {
     if (isStale) {
-      statusCopy = timestamp
-        ? `Live feed unavailable, showing last saved data · ${timestamp}`
-        : 'Live feed unavailable, showing last saved data';
+      const stalePrefix =
+        feed.dataSource === 'turso_fallback'
+          ? 'Live Redis cache expired, showing saved Turso snapshot'
+          : feed.dataSource === 'redis'
+            ? 'Cached Redis snapshot is stale'
+            : 'Live feed unavailable, showing last saved data';
+      statusCopy = timestamp ? `${stalePrefix} · ${timestamp}` : stalePrefix;
     } else if (feed.state === 'live' && timestamp) {
       statusCopy = `Live feed · Updated ${timestamp}`;
     } else if (feed.state === 'cold') {

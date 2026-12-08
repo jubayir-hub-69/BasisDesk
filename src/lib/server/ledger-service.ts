@@ -29,15 +29,15 @@ export interface LedgerSummaryStats {
 }
 
 export interface LedgerCacheTelemetry {
-  /** Direct `cacheStatus === 'HIT'` entries inside the current ledger slice (e.g. `sol:bal:*`). */
+  /** Cumulative lifetime `cacheStatus === 'HIT'` entries (or filtered slice when `?source=` is set). */
   entryHits: number;
-  /** Server-side Redis hot-cache read hits (`carry:matrix`) tracked via `ledger:cache_stats`. */
+  /** Cumulative lifetime server-side Redis hot-cache read hits (`carry:matrix`) via `ledger:cache_stats`. */
   redisReadHits: number;
-  /** Durable Turso `matrix_snapshot` stale-fallback reads tracked via `ledger:cache_stats`. */
+  /** Cumulative lifetime durable Turso `matrix_snapshot` stale-fallback reads via `ledger:cache_stats`. */
   tursoFallbacks: number;
-  /** Live upstream API calls (`cacheStatus === 'MISS'`) inside the current ledger slice. */
+  /** Cumulative lifetime live upstream API calls (`cacheStatus === 'MISS'`) via `ledger:cache_stats` (or filtered slice when `?source=` is set). */
   upstreamMisses: number;
-  /** Combined cache hit ratio `[0..1]` across Redis cache hits vs upstream misses + fallbacks. */
+  /** Combined apples-to-apples cache hit ratio `[0..1]` across hits vs misses + fallbacks. */
   effectiveHitRate: number | null;
 }
 
@@ -193,20 +193,33 @@ export async function loadApiLedger(
   const entries = matching.slice(0, limit);
   const stats = computeLedgerStats(entries);
 
+  // When unfiltered (`source === null`), compare apples-to-apples lifetime cumulative counters
+  // from `ledger:cache_stats` (floored by the buffered list counts for backward compatibility
+  // with pre-existing/uncounted entries). When filtered to a single upstream source, use that
+  // filtered slice's own hits and misses.
+  const allStats = source === null ? computeLedgerStats(allEntries) : stats;
+  const entryHits =
+    source === null
+      ? Math.max(telemetryCounts.entryHits, allStats.hitCount)
+      : stats.hitCount;
   const redisReadHits = source === null ? telemetryCounts.redisReadHits : 0;
   const tursoFallbacks = source === null ? telemetryCounts.tursoFallbacks : 0;
-  const combinedHits = stats.hitCount + redisReadHits;
-  const combinedMisses = stats.missCount + tursoFallbacks;
+  const upstreamMisses =
+    source === null
+      ? Math.max(telemetryCounts.upstreamMisses, allStats.missCount)
+      : stats.missCount;
+  const combinedHits = entryHits + redisReadHits;
+  const combinedMisses = upstreamMisses + tursoFallbacks;
   const effectiveHitRate =
     combinedHits + combinedMisses > 0
       ? Number((combinedHits / (combinedHits + combinedMisses)).toFixed(4))
       : null;
 
   const cacheTelemetry: LedgerCacheTelemetry = {
-    entryHits: stats.hitCount,
+    entryHits,
     redisReadHits,
     tursoFallbacks,
-    upstreamMisses: stats.missCount,
+    upstreamMisses,
     effectiveHitRate,
   };
 

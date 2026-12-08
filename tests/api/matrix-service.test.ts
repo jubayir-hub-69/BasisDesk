@@ -488,4 +488,50 @@ describe('matrix-service (Redis + Turso fallback & asset detail)', () => {
     const bonkDetail = await loadAssetDetail({ symbol: 'BONK', redis, db, nowMs });
     expect(bonkDetail?.stressBySize).toEqual({});
   });
+
+  it('awaits recordCacheTelemetry for redis_read_hits and reachable turso_fallbacks, and skips when Redis threw', async () => {
+    const nowMs = 1_750_000_800_000;
+    const updatedAt = nowMs - 10_000;
+    const payload = buildSampleMatrixPayload(updatedAt);
+    await saveMatrixSnapshot(db, updatedAt, payload);
+
+    const hincrbyCalls: Array<{ key: string; field: string; inc: number }> = [];
+    const telemetryRedis = {
+      ...createInMemoryRedis({ [REDIS_KEYS.CARRY_MATRIX]: JSON.stringify(payload) }),
+      async hincrby(key: string, field: string, inc: number): Promise<number> {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        hincrbyCalls.push({ key, field, inc });
+        return hincrbyCalls.length;
+      },
+    };
+
+    // 1. Redis HIT awaits redis_read_hits before returning
+    const hitRes = await loadMatrixWithFallback({ redis: telemetryRedis, db, nowMs });
+    expect(hitRes?.dataSource).toBe('redis');
+    expect(hincrbyCalls).toEqual([
+      { key: REDIS_KEYS.CACHE_STATS, field: 'redis_read_hits', inc: 1 },
+    ]);
+
+    // 2. Reachable Redis MISS awaits turso_fallbacks before returning
+    telemetryRedis.store.delete(REDIS_KEYS.CARRY_MATRIX);
+    hincrbyCalls.length = 0;
+    const missRes = await loadMatrixWithFallback({ redis: telemetryRedis, db, nowMs });
+    expect(missRes?.dataSource).toBe('turso_fallback');
+    expect(hincrbyCalls).toEqual([
+      { key: REDIS_KEYS.CACHE_STATS, field: 'turso_fallbacks', inc: 1 },
+    ]);
+
+    // 3. Throwing Redis outage skips hincrby on the broken client
+    const brokenCalls: string[] = [];
+    const brokenRedis = {
+      ...createThrowingRedis('ECONNREFUSED'),
+      async hincrby(_key: string, field: string): Promise<number> {
+        brokenCalls.push(field);
+        return 1;
+      },
+    };
+    const outageRes = await loadMatrixWithFallback({ redis: brokenRedis, db, nowMs });
+    expect(outageRes?.dataSource).toBe('turso_fallback');
+    expect(brokenCalls).toEqual([]);
+  });
 });

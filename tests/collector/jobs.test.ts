@@ -12,6 +12,7 @@ import {
 } from '@/lib/db';
 import { normalizeFundingRate } from '@/lib/math';
 import {
+  funding7dKey,
   jupQuoteKey,
   lockKey,
   pctKey,
@@ -35,12 +36,14 @@ import {
   runMatrixBuildJob,
   runPaperFundingAccrualJob,
   runPercentile30dJob,
+  runTrailing7dFundingJob,
   runTursoSnapshotsJob,
   type CachedCoinGeckoDerivatives,
   type CachedCoinGeckoUnderlyings,
   type CachedHyperliquidCtx,
   type CachedHyperliquidMeta,
   type CachedPercentileRecord,
+  type CachedTrailing7dRecord,
   type CollectorRedisClient,
 } from '@/collector/jobs';
 
@@ -685,7 +688,7 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
     expect(await getPaperFundingForPosition(db, position.id)).toHaveLength(2);
   });
 
-  it('loads stored 7-day Binance and Bybit funding snapshots in runMatrixBuildJob alongside Hyperliquid', async () => {
+  it('caches 7-day cross-venue averages hourly in Redis and performs zero Turso funding_snapshot scans on subsequent 60s matrix builds', async () => {
     await seedRedisCaches(redis, NOW_MS);
 
     await upsertFundingSnapshots(db, [
@@ -725,8 +728,49 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
         hourlyRate: 0.00001,
         openInterestUsd: null,
       },
+      {
+        asset: 'BONK',
+        venue: 'hyperliquid',
+        ts: NOW_MS - HOUR_MS,
+        ratePerPeriod: -0.00005,
+        intervalHours: 1,
+        hourlyRate: -0.00005,
+        openInterestUsd: 1_750_000,
+      },
+      {
+        asset: 'WIF',
+        venue: 'hyperliquid',
+        ts: NOW_MS - HOUR_MS,
+        ratePerPeriod: 0.00002,
+        intervalHours: 1,
+        hourlyRate: 0.00002,
+        openInterestUsd: 2_000_000,
+      },
     ]);
 
+    // Step 1: Hourly job computes and caches all 4 `funding:7d:{asset}` keys with 3600s TTL
+    const hourlyRes = await runTrailing7dFundingJob(db, redis, { nowMs: NOW_MS });
+    expect(hourlyRes.acquired).toBe(true);
+    expect(hourlyRes.result?.errors).toEqual([]);
+    expect(hourlyRes.result?.computed.SOL?.binance.sampleCount).toBe(2);
+    expect(hourlyRes.result?.computed.SOL?.binance.averageHourlyRate).toBeCloseTo(0.000015, 10);
+
+    const solStored = redis.store.get(funding7dKey('SOL'));
+    expect(solStored).toBeDefined();
+    expect(solStored?.ttlSec).toBe(REDIS_TTLS_SEC.FUNDING_7D);
+    const parsedSol = JSON.parse(solStored!.value) as CachedTrailing7dRecord;
+    expect(parsedSol.venues.binance.sampleCount).toBe(2);
+    expect(parsedSol.venues.binance.averageHourlyRate).toBeCloseTo(0.000015, 10);
+
+    // onlyIfMissing skips cached assets
+    const skippedRes = await runTrailing7dFundingJob(db, redis, {
+      nowMs: NOW_MS,
+      onlyIfMissing: true,
+    });
+    expect(skippedRes.result?.skipped).toEqual(['SOL', 'JUP', 'BONK', 'WIF']);
+
+    // Step 2: 60s runMatrixBuildJob reads Redis cache with ZERO Turso `funding_snapshot` queries
+    const executeSpy = vi.spyOn(db, 'execute');
     const buildRes = await runMatrixBuildJob(db, redis, { nowMs: NOW_MS });
     expect(buildRes.acquired).toBe(true);
     const payload = buildRes.result!.payload;
@@ -735,6 +779,43 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
     expect(payload.venues.SOL?.binance?.trailing7dHourlyRate).toBeCloseTo(0.000015, 10);
     expect(payload.venues.JUP?.bybit?.trailing7dSampleCount).toBe(1);
     expect(payload.venues.JUP?.bybit?.trailing7dHourlyRate).toBeCloseTo(0.00001, 10);
+
+    const fundingSnapshotQueries = executeSpy.mock.calls.filter((call) => {
+      const arg: unknown = call[0];
+      const sql =
+        typeof arg === 'string'
+          ? arg
+          : typeof arg === 'object' && arg !== null && 'sql' in arg
+            ? String((arg as { sql: unknown }).sql)
+            : '';
+      return sql.includes('funding_snapshot');
+    });
+    expect(fundingSnapshotQueries).toHaveLength(0);
+
+    // Step 3: If a single asset cache entry is missing (cold/expired), runMatrixBuildJob
+    // self-heals once from Turso and backfills Redis so the next tick does 0 scans again
+    redis.store.delete(funding7dKey('SOL'));
+    executeSpy.mockClear();
+
+    const healRes = await runMatrixBuildJob(db, redis, { nowMs: NOW_MS });
+    expect(healRes.acquired).toBe(true);
+    expect(healRes.result!.payload.venues.SOL?.binance?.trailing7dSampleCount).toBe(2);
+    expect(redis.store.get(funding7dKey('SOL'))?.ttlSec).toBe(REDIS_TTLS_SEC.FUNDING_7D);
+
+    executeSpy.mockClear();
+    const afterHealRes = await runMatrixBuildJob(db, redis, { nowMs: NOW_MS });
+    expect(afterHealRes.acquired).toBe(true);
+    const secondRunFundingQueries = executeSpy.mock.calls.filter((call) => {
+      const arg: unknown = call[0];
+      const sql =
+        typeof arg === 'string'
+          ? arg
+          : typeof arg === 'object' && arg !== null && 'sql' in arg
+            ? String((arg as { sql: unknown }).sql)
+            : '';
+      return sql.includes('funding_snapshot');
+    });
+    expect(secondRunFundingQueries).toHaveLength(0);
   });
 
   it('covers all 4 canonical assets cleanly', () => {

@@ -8,7 +8,7 @@
 
 ## Live Application Screenshots
 
-All screenshots below were captured live against production CoinGecko Pro, Hyperliquid, Jupiter Swap V2, Redis, and Turso feeds (1440×900 dark institutional UI).
+All screenshots below were captured live against production CoinGecko Pro, Hyperliquid, Jupiter Swap V2, Redis, and Turso feeds (full-page 1440px desktop captures, dark institutional UI).
 
 ### 1. Carry Matrix (`/`)
 *Live SOL / JUP / BONK / WIF carry matrix with interactive size (`$1k / $10k / $50k`) and leverage (`2x / 3x / 5x`) controls, trailing 7-day vs. current funding comparison, round-trip Jupiter + Hyperliquid friction, breakeven days, annualized ROC, Squeeze Radar strip, and deterministic BasisDesk verdicts.*
@@ -46,13 +46,13 @@ flowchart LR
   end
 
   subgraph Collector["Standalone Collector (src/collector/index.ts)"]
-    JOBS["Scheduled Jobs\nCG/HL/Matrix 60s · Jupiter 120s\nTurso 300s · Backfill/Pct/Accrual 3600s"]
+    JOBS["Scheduled Jobs\nCG/HL/Matrix 60s · Jupiter 120s\nTurso 300s · Backfill/Pct/7dAvg/Accrual 3600s"]
     RL["Redis Lua Token Bucket\n(rl:jup <= 1 RPS)"]
     LOCKS["Single-Flight Locks\n(lock:* SET NX PX)"]
   end
 
   subgraph Storage["Hot Cache & Durable Persistence"]
-    REDIS["Redis Hot Cache\n(carry:matrix, 10 key namespaces,\n500-entry API ledger, 15s sol:bal)"]
+    REDIS["Redis Hot Cache\n(carry:matrix, 11 key namespaces,\n500-entry API ledger, 15s sol:bal)"]
     TURSO["Turso libSQL\n(funding_snapshot, quote_snapshot,\npaper_position, paper_funding,\nmatrix_snapshot stale fallback)"]
   end
 
@@ -95,12 +95,13 @@ flowchart LR
 | **Redis** | `hl:meta` | `3600s` | Cached Hyperliquid `universe` metadata and live `marginTables` tiers |
 | **Redis** | `jup:quote:{asset}:{sizeUsd}:{side}` | `180s` | Real Jupiter Swap V2 quotes (`4 assets × 3 sizes × 2 sides = 24 keys`) |
 | **Redis** | `pct:{asset}` | `3600s` | Hourly empirical 30-day Hyperliquid funding percentile cache |
+| **Redis** | `funding:7d:{asset}` | `3600s` | Hourly 7-day trailing average funding cache across Hyperliquid, Binance, and Bybit |
 | **Redis** | `lock:{job}` / `lock:cloud-collect` | `30–240s` | Single-flight job and cloud-collector execution locks (`SET NX PX` + Lua compare-and-delete) |
 | **Redis** | `bg:ts:{last_run,last_jup,turso_snap,hourly}` | `24h` | Cooldown timestamps throttling non-blocking `after()` SWR refreshes on Vercel |
 | **Redis** | `sched:exec:{executionId}` | `3600s` | Idempotency deduplication keys for Vercel Schedule `POST /api/schedules/collect` runs |
 | **Redis** | `rl:jup` | No TTL | Atomic Lua token bucket hash (`tokens`, `last_refill_ms`) enforcing Jupiter `<= 1 RPS` |
 | **Redis** | `ledger` | Capped `500` | Atomic `LPUSH` + `LTRIM 0 499` observability feed of live upstream & cached balance calls |
-| **Redis** | `ledger:cache_stats` | No TTL | Atomic `HINCRBY` read-cache telemetry counters (`redis_read_hits`, `turso_fallbacks`) |
+| **Redis** | `ledger:cache_stats` | No TTL | Atomic `HINCRBY` lifetime telemetry counters (`redis_read_hits`, `turso_fallbacks`, `upstream_misses`, `entry_hits`) |
 | **Redis** | `sol:bal:{wallet}` | `15s` | Short-lived server-proxied Solana Mainnet wallet balance cache |
 | **Turso** | `funding_snapshot` | `PK (asset, venue, ts)` `WITHOUT ROWID` | 30-day Hyperliquid settled hourly funding backfill + cross-venue 5m snapshots |
 | **Turso** | `quote_snapshot` | `PK (asset, size_usd, side, ts)` `WITHOUT ROWID` | Historical Jupiter Swap V2 quote friction snapshots |
@@ -195,7 +196,7 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
 - **Low-footprint budget:**
   - **CoinGecko Pro:** The continuous 60s standalone collector polls the 4 CoinGecko Pro endpoints once every 60 seconds (**~4 calls/min** = **0.8%** of the 500 RPM rate limit, **~173k calls/month** = **~34.6%** of the 500k monthly credit allowance), independent of user traffic. On Vercel's 15-minute cloud schedule + on-demand SWR (`>= 60s` cooldown), monthly usage is even lower.
   - **Hyperliquid:** **6 calls/min** (`metaAndAssetCtxs` [20w] + `predictedFundings` [20w] + 4 `l2Book` calls [2w each] = **48 weight/min**, or **4.0%** of Hyperliquid's published 1,200 weight/min per-IP REST limit).
-  - **Turso row scans:** `runMatrixBuildJob` 7-day primary-key range scans (`~29M` row scans/month for Hyperliquid hourly history on a 60s daemon, plus cross-venue 5m snapshot scans) alongside `~2.1M`/month hourly 30d percentile scans stay comfortably under Turso's **500M row-read free tier** (~6–10% on continuous 60s daemon, <2% on the 15-min cloud schedule).
+  - **Turso row scans:** Both 30-day percentiles (`pct:{asset}`) and 7-day cross-venue trailing funding averages (`funding:7d:{asset}`) are computed via indexed primary-key range aggregations **once per hour** and cached in Redis (`3600s` TTL), so the 60-second `runMatrixBuildJob` loop performs **0** Turso `funding_snapshot` scans on cache hits. On a **continuous 60s standalone daemon** (5-minute Binance/Bybit snapshots = 2,016 rows/7d per venue), total monthly reads are **~14.2M row scans/month** (`~12.1M` hourly 7d averages + `~2.1M` hourly 30d percentiles = **~2.8%** of Turso's 500M free tier). On the **15-minute Vercel cloud schedule** (672 rows/7d per venue on 15-min writes; hourly maintenance + backfill count checks), total monthly reads are **~8.5M–9.3M row scans/month** (**~1.7%–1.9%** of the 500M free tier, or ~3% if active SWR traffic increases Turso snapshot cadence toward the 5-minute ceiling).
 - **Server-only key protection:** `COINGECKO_API_KEY` is never exposed to the browser (zero `NEXT_PUBLIC_*` secret keys; `src/lib/env.ts` and `src/lib/clients/coingecko.ts` both assert server-only runtime execution and redact secrets from error logs).
 - **Live Redis API Ledger transparency:** Every CoinGecko Pro, Hyperliquid, Jupiter, and Solana RPC request (plus cached `sol:bal:*` balance `HIT`s and server-side Redis read-cache hit telemetry via `ledger:cache_stats`) is tracked in Redis and inspectable live in the UI via the **API Ledger** drawer (`GET /api/ledger`).
 - **Official brand attribution & app-computed analytics boundary:** Footer attribution uses the official, unaltered **CoinGecko API** and **GeckoTerminal** dark-mode brand-kit SVGs (`public/brands/`). CoinGecko provides market and on-chain price/derivatives inputs only — all carry yields, friction waterfalls, liquidation stress tables, squeeze alerts, and verdicts carry explicit `Computed by BasisDesk · not CoinGecko` attribution.

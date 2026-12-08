@@ -4,6 +4,7 @@ export {
   LEDGER_MAX_ENTRIES,
   jupQuoteKey,
   pctKey,
+  funding7dKey,
   lockKey,
 } from './keys';
 export {
@@ -42,5 +43,6 @@ export {
   getCacheTelemetryCounts,
   type RedisLedgerPipeline,
   type RedisLedgerClient,
+  type CacheTelemetryField,
   type RedisCacheTelemetryCounts,
 } from './ledger';

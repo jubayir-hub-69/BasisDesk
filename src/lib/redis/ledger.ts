@@ -14,19 +14,27 @@ export interface RedisLedgerClient {
   hgetall?(key: string): Promise<Record<string, string>>;
 }
 
+export type CacheTelemetryField =
+  | 'redis_read_hits'
+  | 'turso_fallbacks'
+  | 'upstream_misses'
+  | 'entry_hits';
+
 export interface RedisCacheTelemetryCounts {
   redisReadHits: number;
   tursoFallbacks: number;
+  upstreamMisses: number;
+  entryHits: number;
 }
 
 /**
- * Best-effort O(1) Redis counter increment tracking server-side Redis read-cache hits
- * (`carry:matrix`, `pct:{symbol}`) and Turso fallback reads without evicting upstream
- * collector entries from the 500-entry `ledger` list.
+ * Best-effort O(1) Redis counter increment tracking cumulative lifetime cache telemetry
+ * (`redis_read_hits`, `turso_fallbacks`, `upstream_misses`, `entry_hits`) without evicting
+ * upstream collector entries from the 500-entry `ledger` list.
  */
 export async function recordCacheTelemetry(
   redis: unknown,
-  field: 'redis_read_hits' | 'turso_fallbacks',
+  field: CacheTelemetryField,
   key: string = REDIS_KEYS.CACHE_STATS,
 ): Promise<void> {
   if (
@@ -59,7 +67,7 @@ export async function getCacheTelemetryCounts(
     redis === null ||
     typeof (redis as { hgetall?: unknown }).hgetall !== 'function'
   ) {
-    return { redisReadHits: 0, tursoFallbacks: 0 };
+    return { redisReadHits: 0, tursoFallbacks: 0, upstreamMisses: 0, entryHits: 0 };
   }
   try {
     const raw = await (
@@ -72,9 +80,11 @@ export async function getCacheTelemetryCounts(
     return {
       redisReadHits: parseCount(raw?.redis_read_hits),
       tursoFallbacks: parseCount(raw?.turso_fallbacks),
+      upstreamMisses: parseCount(raw?.upstream_misses),
+      entryHits: parseCount(raw?.entry_hits),
     };
   } catch {
-    return { redisReadHits: 0, tursoFallbacks: 0 };
+    return { redisReadHits: 0, tursoFallbacks: 0, upstreamMisses: 0, entryHits: 0 };
   }
 }
 
@@ -102,6 +112,17 @@ export async function recordApiCall(
       if (err) {
         throw err;
       }
+    }
+  }
+
+  // Keep cumulative lifetime upstream_misses / entry_hits aligned with redis_read_hits
+  // and turso_fallbacks in `ledger:cache_stats` so effectiveHitRate never drifts upward
+  // as the 500-entry `ledger` list rolls over.
+  if (key === REDIS_KEYS.LEDGER) {
+    if (entry.cacheStatus === 'MISS') {
+      await recordCacheTelemetry(redis, 'upstream_misses');
+    } else if (entry.cacheStatus === 'HIT') {
+      await recordCacheTelemetry(redis, 'entry_hits');
     }
   }
 }

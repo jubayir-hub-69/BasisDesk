@@ -14,6 +14,7 @@ import {
   runMatrixBuildJob,
   runPaperFundingAccrualJob,
   runPercentile30dJob,
+  runTrailing7dFundingJob,
   runTursoSnapshotsJob,
   type CollectorRedisClient,
 } from './jobs';
@@ -240,7 +241,7 @@ export async function runFullCollectorCycle(
     }
   }
 
-  // Step 4: 30-day empirical funding percentiles
+  // Step 4: 30-day empirical funding percentiles + 7-day cross-venue trailing averages -> Redis
   try {
     const pctRes = await runPercentile30dJob(db, redis, {
       onlyIfMissing: options?.percentileOnlyIfMissing ?? false,
@@ -260,6 +261,27 @@ export async function runFullCollectorCycle(
     }
   } catch (err) {
     logError('percentile30d', 'Job failed', err);
+  }
+
+  try {
+    const avg7dRes = await runTrailing7dFundingJob(db, redis, {
+      onlyIfMissing: options?.percentileOnlyIfMissing ?? false,
+    });
+    if (avg7dRes.acquired && avg7dRes.result) {
+      const avgSummary = ASSETS.map((a) => {
+        const entry = avg7dRes.result?.computed[a];
+        if (!entry) {
+          return `${a}:skipped`;
+        }
+        return `${a}:hl(n=${entry.hyperliquid.sampleCount}),bin(n=${entry.binance.sampleCount}),bybit(n=${entry.bybit.sampleCount})`;
+      }).join(', ');
+      logInfo('trailing7d', `Completed: ${avgSummary}`);
+      if (avg7dRes.result.errors.length > 0) {
+        logError('trailing7d', avg7dRes.result.errors.join(' | '));
+      }
+    }
+  } catch (err) {
+    logError('trailing7d', 'Job failed', err);
   }
 
   // Step 5: Build Carry Matrix -> Redis `carry:matrix` + Turso `matrix_snapshot`
@@ -571,6 +593,15 @@ export async function runCollectorCli(argv: readonly string[] = process.argv.sli
           }
         } catch (err) {
           logError('hourly-maintenance', '30d percentile job failed', err);
+        }
+
+        try {
+          const avg7dRes = await runTrailing7dFundingJob(db, redis, { onlyIfMissing: false });
+          if (avg7dRes.acquired && avg7dRes.result && avg7dRes.result.errors.length > 0) {
+            logError('hourly-maintenance', `trailing7d: ${avg7dRes.result.errors.join(' | ')}`);
+          }
+        } catch (err) {
+          logError('hourly-maintenance', '7d trailing average job failed', err);
         }
 
         try {

@@ -18,7 +18,7 @@ import {
 } from '@/lib/clients';
 import {
   computeFundingPercentile30d,
-  getFundingRange,
+  computeTrailingFundingAverage,
   getLatestFunding,
   getLatestQuote,
   insertPaperFundingIdempotent,
@@ -28,7 +28,9 @@ import {
   upsertQuoteSnapshots,
   type DbClient,
 } from '@/lib/db';
+import { computeFundingApr } from '@/lib/math';
 import {
+  funding7dKey,
   getJson,
   jupQuoteKey,
   pctKey,
@@ -59,6 +61,7 @@ import {
   type AssetIdentityMeta,
   type BuildCarryMatrixInput,
   type CachedPercentileSnapshot,
+  type CachedTrailing7dVenueSummary,
   type CoinGeckoDerivativeVenueSnapshot,
   type CoinGeckoUnderlyingAssetSnapshot,
   type HyperliquidAssetCtxSnapshot as BuilderHlAssetCtxSnapshot,
@@ -84,6 +87,7 @@ export const LOCK_TTLS_MS = {
   HYPERLIQUID_POLL: 30_000,
   JUPITER_QUOTES: 120_000,
   PERCENTILE_30D: 30_000,
+  TRAILING_7D_FUNDING: 30_000,
   MATRIX_BUILD: 30_000,
   TURSO_SNAPSHOTS: 30_000,
   PAPER_FUNDING_ACCRUAL: 60_000,
@@ -96,6 +100,7 @@ export const JOB_LOCK_KEYS = {
   HYPERLIQUID_POLL: 'hyperliquid-poll',
   JUPITER_QUOTES: 'jupiter-quotes',
   PERCENTILE_30D: 'percentile-30d',
+  TRAILING_7D_FUNDING: 'trailing-7d-funding',
   MATRIX_BUILD: 'matrix-build',
   TURSO_SNAPSHOTS: 'turso-snapshots',
   PAPER_FUNDING_ACCRUAL: 'paper-funding-accrual',
@@ -146,6 +151,20 @@ export interface CachedPercentileRecord extends CachedPercentileSnapshot {
   percentile: number | null;
   sampleCount: number;
   currentHourlyRate: number;
+  windowFromTs: number;
+  windowToTs: number;
+  updatedAt: number;
+}
+
+export interface CachedTrailing7dVenueAverage extends CachedTrailing7dVenueSummary {
+  averageHourlyRate: number | null;
+  averageApr: number | null;
+  sampleCount: number;
+}
+
+export interface CachedTrailing7dRecord {
+  asset: AssetSymbol;
+  venues: Record<VenueId, CachedTrailing7dVenueAverage>;
   windowFromTs: number;
   windowToTs: number;
   updatedAt: number;
@@ -202,6 +221,14 @@ export interface Percentile30dJobResult {
   errors: string[];
 }
 
+export interface Trailing7dFundingJobResult {
+  computed: Partial<
+    Record<AssetSymbol, Record<VenueId, { averageHourlyRate: number | null; sampleCount: number }>>
+  >;
+  skipped: AssetSymbol[];
+  errors: string[];
+}
+
 export interface MatrixBuildJobResult {
   payload: MatrixSnapshotPayload;
   populatedAssets: number;
@@ -223,6 +250,65 @@ export interface PaperFundingAccrualJobResult {
 }
 
 const QUOTE_SIDES: readonly TradeSide[] = ['buy', 'sell'];
+const TRACKED_VENUES: readonly VenueId[] = ['hyperliquid', 'binance', 'bybit'];
+
+function isValidCachedTrailing7dRecord(
+  value: CachedTrailing7dRecord | null | undefined,
+): value is CachedTrailing7dRecord {
+  if (!value || typeof value !== 'object' || !value.venues || typeof value.venues !== 'object') {
+    return false;
+  }
+  return (
+    typeof value.updatedAt === 'number' &&
+    Number.isFinite(value.updatedAt) &&
+    value.updatedAt > 0
+  );
+}
+
+function hasAnyTrailing7dSamples(record: CachedTrailing7dRecord): boolean {
+  return TRACKED_VENUES.some((venue) => {
+    const entry = record.venues[venue];
+    return (
+      typeof entry?.sampleCount === 'number' &&
+      Number.isFinite(entry.sampleCount) &&
+      entry.sampleCount > 0
+    );
+  });
+}
+
+async function computeAssetTrailing7dRecord(
+  db: DbClient,
+  asset: AssetSymbol,
+  nowMs: number,
+): Promise<CachedTrailing7dRecord> {
+  const windowFromTs = nowMs - SEVEN_DAYS_MS;
+  const [hlAvg, binAvg, bybitAvg] = await Promise.all(
+    TRACKED_VENUES.map((venue) =>
+      computeTrailingFundingAverage(db, asset, venue, windowFromTs, nowMs),
+    ),
+  );
+
+  const toEntry = (
+    res: { averageHourlyRate: number | null; sampleCount: number },
+  ): CachedTrailing7dVenueAverage => ({
+    averageHourlyRate: res.averageHourlyRate,
+    averageApr:
+      res.averageHourlyRate !== null ? computeFundingApr(res.averageHourlyRate) : null,
+    sampleCount: res.sampleCount,
+  });
+
+  return {
+    asset,
+    venues: {
+      hyperliquid: toEntry(hlAvg!),
+      binance: toEntry(binAvg!),
+      bybit: toEntry(bybitAvg!),
+    },
+    windowFromTs,
+    windowToTs: nowMs,
+    updatedAt: nowMs,
+  };
+}
 
 function formatError(err: unknown): string {
   if (err instanceof Error) {
@@ -832,14 +918,92 @@ export async function runPercentile30dJob(
 }
 
 // ---------------------------------------------------------------------------
-// 6. Matrix Build Job (Redis + Turso 7d -> carry:matrix + Turso fallback)
+// 5b. 7-Day Trailing Cross-Venue Funding Averages Job (startup if missing + HOURLY)
+// ---------------------------------------------------------------------------
+
+/**
+ * Computes 7-day trailing average hourly funding rates across Hyperliquid, Binance,
+ * and Bybit for all 4 assets via indexed Turso PK range aggregations, caching results
+ * in Redis at `funding:7d:{asset}` (3600s TTL).
+ *
+ * Scheduled HOURLY (like `pct:{asset}`) so the 60-second `runMatrixBuildJob` loop
+ * reads precomputed 7-day averages from Redis instead of re-scanning all 12 series
+ * in Turso every minute.
+ */
+export async function runTrailing7dFundingJob(
+  db: DbClient,
+  redis: CollectorRedisClient,
+  options?: { nowMs?: number; onlyIfMissing?: boolean },
+): Promise<SingleFlightResult<Trailing7dFundingJobResult>> {
+  return withSingleFlightLock(
+    redis,
+    JOB_LOCK_KEYS.TRAILING_7D_FUNDING,
+    async () => {
+      const nowMs = options?.nowMs ?? Date.now();
+      const computed: Trailing7dFundingJobResult['computed'] = {};
+      const skipped: AssetSymbol[] = [];
+      const errors: string[] = [];
+
+      for (const asset of ASSETS) {
+        try {
+          if (options?.onlyIfMissing) {
+            const existing = await getJson<CachedTrailing7dRecord>(
+              redis,
+              funding7dKey(asset),
+            ).catch(() => null);
+            if (isValidCachedTrailing7dRecord(existing) && hasAnyTrailing7dSamples(existing)) {
+              skipped.push(asset);
+              continue;
+            }
+          }
+
+          const record = await computeAssetTrailing7dRecord(db, asset, nowMs);
+          if (hasAnyTrailing7dSamples(record)) {
+            await setJson(redis, funding7dKey(asset), record, REDIS_TTLS_SEC.FUNDING_7D);
+          }
+
+          computed[asset] = {
+            hyperliquid: {
+              averageHourlyRate: record.venues.hyperliquid.averageHourlyRate,
+              sampleCount: record.venues.hyperliquid.sampleCount,
+            },
+            binance: {
+              averageHourlyRate: record.venues.binance.averageHourlyRate,
+              sampleCount: record.venues.binance.sampleCount,
+            },
+            bybit: {
+              averageHourlyRate: record.venues.bybit.averageHourlyRate,
+              sampleCount: record.venues.bybit.sampleCount,
+            },
+          };
+        } catch (err) {
+          errors.push(`${asset}: ${formatError(err)}`);
+        }
+      }
+
+      return {
+        computed,
+        skipped,
+        errors,
+      };
+    },
+    LOCK_TTLS_MS.TRAILING_7D_FUNDING,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Matrix Build Job (Redis + cached 7d/30d -> carry:matrix + Turso fallback)
 // ---------------------------------------------------------------------------
 
 /**
  * Reads cached CoinGecko, Hyperliquid (`hl:ctx`, `hl:meta`), 24 Jupiter quotes,
- * `pct:{asset}`, and 7-day Turso `funding_snapshot` history -> runs pure
- * `buildCarryMatrixPayload` -> publishes to Redis `carry:matrix` (120s TTL)
+ * `pct:{asset}`, and hourly-cached `funding:7d:{asset}` summaries from Redis ->
+ * runs pure `buildCarryMatrixPayload` -> publishes to Redis `carry:matrix` (120s TTL)
  * and persists single-row fallback to Turso `matrix_snapshot`.
+ *
+ * Performs ZERO Turso `funding_snapshot` scans on the hot 60-second path; only if
+ * `funding:7d:{asset}` is absent in Redis does it compute that asset's 7-day average
+ * once from Turso and cache it back into Redis (3600s TTL).
  */
 export async function runMatrixBuildJob(
   db: DbClient,
@@ -851,7 +1015,6 @@ export async function runMatrixBuildJob(
     JOB_LOCK_KEYS.MATRIX_BUILD,
     async () => {
       const nowMs = options?.nowMs ?? Date.now();
-      const sevenDaysAgoMs = nowMs - SEVEN_DAYS_MS;
 
       const quoteKeyPlan: Array<{ asset: AssetSymbol; sizeUsd: StandardSizeUsd; side: TradeSide }> =
         [];
@@ -870,9 +1033,7 @@ export async function runMatrixBuildJob(
         hlMetaCache,
         rawQuotes,
         rawPercentiles,
-        hlFundingRanges,
-        binFundingRanges,
-        bybitFundingRanges,
+        rawTrailing7d,
       ] = await Promise.all([
         getJson<CachedCoinGeckoDerivatives>(redis, REDIS_KEYS.CG_DERIVATIVES).catch(() => null),
         getJson<CachedCoinGeckoUnderlyings>(redis, REDIS_KEYS.CG_UNDERLYINGS).catch(() => null),
@@ -890,17 +1051,7 @@ export async function runMatrixBuildJob(
         ),
         Promise.all(
           ASSETS.map((asset) =>
-            getFundingRange(db, asset, 'hyperliquid', sevenDaysAgoMs, nowMs).catch(() => []),
-          ),
-        ),
-        Promise.all(
-          ASSETS.map((asset) =>
-            getFundingRange(db, asset, 'binance', sevenDaysAgoMs, nowMs).catch(() => []),
-          ),
-        ),
-        Promise.all(
-          ASSETS.map((asset) =>
-            getFundingRange(db, asset, 'bybit', sevenDaysAgoMs, nowMs).catch(() => []),
+            getJson<CachedTrailing7dRecord>(redis, funding7dKey(asset)).catch(() => null),
           ),
         ),
       ]);
@@ -1088,11 +1239,45 @@ export async function runMatrixBuildJob(
         }
       }
 
-      // Map 30d percentiles & 7d cross-venue funding history (HL, Binance, Bybit)
+      // Self-heal any missing Redis `funding:7d:{asset}` cache entries once from Turso
+      // and backfill Redis (3600s TTL) so subsequent 60s builds perform 0 Turso scans.
+      const missingTrailing7dIndices: number[] = [];
+      for (let i = 0; i < ASSETS.length; i += 1) {
+        if (!isValidCachedTrailing7dRecord(rawTrailing7d[i])) {
+          missingTrailing7dIndices.push(i);
+        }
+      }
+
+      const resolvedTrailing7d: Array<CachedTrailing7dRecord | null> = [...rawTrailing7d];
+      if (missingTrailing7dIndices.length > 0) {
+        const computedFallbacks = await Promise.all(
+          missingTrailing7dIndices.map(async (idx) => {
+            const asset = ASSETS[idx]!;
+            try {
+              const record = await computeAssetTrailing7dRecord(db, asset, nowMs);
+              if (hasAnyTrailing7dSamples(record)) {
+                await setJson(
+                  redis,
+                  funding7dKey(asset),
+                  record,
+                  REDIS_TTLS_SEC.FUNDING_7D,
+                ).catch(() => undefined);
+              }
+              return record;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        for (let j = 0; j < missingTrailing7dIndices.length; j += 1) {
+          const idx = missingTrailing7dIndices[j]!;
+          resolvedTrailing7d[idx] = computedFallbacks[j] ?? null;
+        }
+      }
+
+      // Map 30d percentiles & cached 7d cross-venue trailing funding averages (HL, Binance, Bybit)
       const percentiles30d: BuildCarryMatrixInput['percentiles30d'] = {};
-      const trailing7dFundingHistory: BuildCarryMatrixInput['trailing7dFundingHistory'] = {};
-      const trailing7dFundingHistoryByVenue: BuildCarryMatrixInput['trailing7dFundingHistoryByVenue'] =
-        {};
+      const trailing7dAveragesByVenue: BuildCarryMatrixInput['trailing7dAveragesByVenue'] = {};
       let latestPctTs: number | null = null;
 
       for (let i = 0; i < ASSETS.length; i += 1) {
@@ -1102,13 +1287,10 @@ export async function runMatrixBuildJob(
         if (pct) {
           latestPctTs = maxValidTimestamp([latestPctTs, pct.updatedAt, pct.windowToTs]);
         }
-        const hlHistory = hlFundingRanges[i] ?? [];
-        trailing7dFundingHistory[asset] = hlHistory;
-        trailing7dFundingHistoryByVenue[asset] = {
-          hyperliquid: hlHistory,
-          binance: binFundingRanges[i] ?? [],
-          bybit: bybitFundingRanges[i] ?? [],
-        };
+        const cached7d = resolvedTrailing7d[i] ?? null;
+        if (cached7d) {
+          trailing7dAveragesByVenue[asset] = cached7d.venues;
+        }
       }
 
       const coingeckoTs = maxValidTimestamp([
@@ -1132,8 +1314,7 @@ export async function runMatrixBuildJob(
         hlPredictedFundings: hlCtxCache?.predictedFundings,
         hlL2SlippageRates,
         jupiterQuotes,
-        trailing7dFundingHistory,
-        trailing7dFundingHistoryByVenue,
+        trailing7dAveragesByVenue,
         percentiles30d,
         assetMetaBySymbol: buildAssetIdentityMap(),
         sourceTimestamps: {

@@ -5,7 +5,9 @@ import {
   acquireJupiterToken,
   acquireLock,
   createRedisClient,
+  funding7dKey,
   getApiLedger,
+  getCacheTelemetryCounts,
   getJson,
   JupiterRateLimitTimeoutError,
   jupQuoteKey,
@@ -185,6 +187,25 @@ class VerifiedFakeRedis
     }
     return list.slice(start, stop + 1);
   }
+
+  public async hincrby(key: string, field: string, increment: number): Promise<number> {
+    let hash = this.hashes.get(key);
+    if (!hash) {
+      hash = new Map<string, string>();
+      this.hashes.set(key, hash);
+    }
+    const next = Number(hash.get(field) ?? 0) + increment;
+    hash.set(field, String(next));
+    return next;
+  }
+
+  public async hgetall(key: string): Promise<Record<string, string>> {
+    const hash = this.hashes.get(key);
+    if (!hash) {
+      return {};
+    }
+    return Object.fromEntries(hash.entries());
+  }
 }
 
 function makeLedgerEntry(index: number): ApiLedgerEntry {
@@ -211,6 +232,7 @@ describe('Redis key builders, TTLs, and Lua script contracts', () => {
     expect(jupQuoteKey('SOL', 10000, 'buy')).toBe('jup:quote:SOL:10000:buy');
     expect(jupQuoteKey('BONK', 50000, 'sell')).toBe('jup:quote:BONK:50000:sell');
     expect(pctKey('WIF')).toBe('pct:WIF');
+    expect(funding7dKey('SOL')).toBe('funding:7d:SOL');
     expect(lockKey('collect-matrix')).toBe('lock:collect-matrix');
 
     expect(REDIS_TTLS_SEC.CARRY_MATRIX).toBe(120);
@@ -220,6 +242,7 @@ describe('Redis key builders, TTLs, and Lua script contracts', () => {
     expect(REDIS_TTLS_SEC.HL_META).toBe(3600);
     expect(REDIS_TTLS_SEC.JUP_QUOTE).toBe(180);
     expect(REDIS_TTLS_SEC.PCT).toBe(3600);
+    expect(REDIS_TTLS_SEC.FUNDING_7D).toBe(3600);
     expect(REDIS_TTLS_SEC.LOCK).toBe(30);
     expect(LEDGER_MAX_ENTRIES).toBe(500);
   });
@@ -388,6 +411,11 @@ describe('Redis primitives (deterministic contract & virtual-clock verification)
     expect(top10[9]?.ts).toBe(makeLedgerEntry(516).ts);
 
     expect(await getApiLedger(redis, 0)).toEqual([]);
+
+    // Cumulative telemetry tracks all 525 recorded calls even though ledger list rolled over at 500
+    const telemetry = await getCacheTelemetryCounts(redis);
+    expect(telemetry.entryHits).toBe(175); // indices divisible by 3 in 1..525
+    expect(telemetry.upstreamMisses).toBe(350); // remaining 350 MISS entries
   });
 });
 

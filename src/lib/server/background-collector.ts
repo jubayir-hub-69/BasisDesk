@@ -7,11 +7,13 @@ import {
   runMatrixBuildJob,
   runPaperFundingAccrualJob,
   runPercentile30dJob,
+  runTrailing7dFundingJob,
   runTursoSnapshotsJob,
   type CollectorRedisClient,
 } from '@/collector/jobs';
 import { getDbClient, runMigrations, type DbClient } from '@/lib/db';
 import {
+  funding7dKey,
   getJson,
   getRedisClient,
   pctKey,
@@ -81,6 +83,7 @@ export interface BackgroundCollectorJobs {
   runTursoSnapshotsJob: typeof runTursoSnapshotsJob;
   runHyperliquidSettledSyncJob: typeof runHyperliquidSettledSyncJob;
   runPercentile30dJob: typeof runPercentile30dJob;
+  runTrailing7dFundingJob: typeof runTrailing7dFundingJob;
   runPaperFundingAccrualJob: typeof runPaperFundingAccrualJob;
   runFundingBackfillJob: typeof runFundingBackfillJob;
 }
@@ -120,6 +123,7 @@ const DEFAULT_JOBS: BackgroundCollectorJobs = {
   runTursoSnapshotsJob,
   runHyperliquidSettledSyncJob,
   runPercentile30dJob,
+  runTrailing7dFundingJob,
   runPaperFundingAccrualJob,
   runFundingBackfillJob,
 };
@@ -248,10 +252,11 @@ async function runConditionalTursoAndHourly(
   let tursoSnapshotsRan = false;
   let hourlyMaintenanceRan = false;
 
-  const [lastTursoSnap, lastHourly, solPctCache] = await Promise.all([
+  const [lastTursoSnap, lastHourly, solPctCache, solFunding7dCache] = await Promise.all([
     readTimestampMs(redis, BG_TS_KEYS.TURSO_SNAP),
     readTimestampMs(redis, BG_TS_KEYS.HOURLY),
     getJson<unknown>(redis, pctKey('SOL')).catch(() => null),
+    getJson<unknown>(redis, funding7dKey('SOL')).catch(() => null),
   ]);
 
   const currentTs = now();
@@ -273,7 +278,8 @@ async function runConditionalTursoAndHourly(
   const shouldRunHourly =
     lastHourly === null ||
     currentTs - lastHourly >= BG_THRESHOLDS_MS.HOURLY_MIN_INTERVAL_MS ||
-    solPctCache === null;
+    solPctCache === null ||
+    solFunding7dCache === null;
 
   if (shouldRunHourly) {
     hourlyMaintenanceRan = true;
@@ -319,6 +325,19 @@ async function runConditionalTursoAndHourly(
     } catch (err) {
       hourlyHadFatalError = true;
       errors.push(`percentile30d: ${formatError(err)}`);
+    }
+
+    try {
+      const avg7dRes = await jobs.runTrailing7dFundingJob(db, redis, {
+        nowMs: now(),
+        onlyIfMissing: false,
+      });
+      if (avg7dRes.acquired && avg7dRes.result?.errors.length) {
+        errors.push(...avg7dRes.result.errors.map((e) => `trailing7d: ${e}`));
+      }
+    } catch (err) {
+      hourlyHadFatalError = true;
+      errors.push(`trailing7d: ${formatError(err)}`);
     }
 
     try {

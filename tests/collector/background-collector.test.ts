@@ -6,6 +6,7 @@ import {
   type DbClient,
 } from '@/lib/db';
 import {
+  funding7dKey,
   jupQuoteKey,
   pctKey,
   REDIS_KEYS,
@@ -178,6 +179,10 @@ function createTrackedJobs(callOrder: string[]): {
       callOrder.push('percentile30d');
       return { acquired: true, result: { computed: {}, skipped: [], errors: [] } };
     }),
+    runTrailing7dFundingJob: vi.fn(async () => {
+      callOrder.push('trailing7d');
+      return { acquired: true, result: { computed: {}, skipped: [], errors: [] } };
+    }),
     runPaperFundingAccrualJob: vi.fn(async () => {
       callOrder.push('paper-accrual');
       return {
@@ -254,6 +259,7 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
       'hl-settled-sync',
       'hyperliquid:meta',
       'percentile30d',
+      'trailing7d',
       'paper-accrual',
     ]);
 
@@ -267,13 +273,29 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
     expect(spies.runJupiterQuotesJob).toHaveBeenCalledTimes(1);
   });
 
-  it('skips Turso snapshots (< 5m) and hourly maintenance (< 55m when pct:SOL exists) on subsequent scheduled runs', async () => {
+  it('skips Turso snapshots (< 5m) and hourly maintenance (< 55m when pct:SOL and funding:7d:SOL exist) on subsequent scheduled runs', async () => {
     const callOrder: string[] = [];
     const { jobs, spies } = createTrackedJobs(callOrder);
 
     await setJson(redis, BG_TS_KEYS.TURSO_SNAP, baseNowMs - 60_000, 3600);
     await setJson(redis, BG_TS_KEYS.HOURLY, baseNowMs - 10 * 60_000, 3600);
     await setJson(redis, pctKey('SOL'), { percentile: 52.1, sampleCount: 720 }, 3600);
+    await setJson(
+      redis,
+      funding7dKey('SOL'),
+      {
+        asset: 'SOL',
+        venues: {
+          hyperliquid: { averageHourlyRate: 0.00001, averageApr: 0.0876, sampleCount: 168 },
+          binance: { averageHourlyRate: 0.00001, averageApr: 0.0876, sampleCount: 168 },
+          bybit: { averageHourlyRate: 0.00001, averageApr: 0.0876, sampleCount: 168 },
+        },
+        windowFromTs: baseNowMs - 7 * 24 * 3_600_000,
+        windowToTs: baseNowMs,
+        updatedAt: baseNowMs - 10 * 60_000,
+      },
+      3600,
+    );
 
     const res = await runScheduledCollectorCycle(
       { executionId: 'vss-exec-002' },
@@ -285,17 +307,18 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
     expect(res.hourlyMaintenanceRan).toBe(false);
     expect(spies.runTursoSnapshotsJob).not.toHaveBeenCalled();
     expect(spies.runPercentile30dJob).not.toHaveBeenCalled();
+    expect(spies.runTrailing7dFundingJob).not.toHaveBeenCalled();
     expect(spies.runHyperliquidSettledSyncJob).not.toHaveBeenCalled();
     expect(spies.runPaperFundingAccrualJob).not.toHaveBeenCalled();
   });
 
-  it('runs hourly maintenance even if bg:ts:hourly is recent whenever pct:SOL is missing', async () => {
+  it('runs hourly maintenance even if bg:ts:hourly is recent whenever pct:SOL or funding:7d:SOL is missing', async () => {
     const callOrder: string[] = [];
     const { jobs, spies } = createTrackedJobs(callOrder);
 
     await setJson(redis, BG_TS_KEYS.TURSO_SNAP, baseNowMs - 60_000, 3600);
     await setJson(redis, BG_TS_KEYS.HOURLY, baseNowMs - 10 * 60_000, 3600);
-    // pct:SOL intentionally absent
+    // pct:SOL and funding:7d:SOL intentionally absent
 
     const res = await runScheduledCollectorCycle(
       { executionId: 'vss-exec-003' },
@@ -305,6 +328,7 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
     expect(res.status).toBe('completed');
     expect(res.hourlyMaintenanceRan).toBe(true);
     expect(spies.runPercentile30dJob).toHaveBeenCalledTimes(1);
+    expect(spies.runTrailing7dFundingJob).toHaveBeenCalledTimes(1);
     expect(spies.runHyperliquidSettledSyncJob).toHaveBeenCalledTimes(1);
   });
 

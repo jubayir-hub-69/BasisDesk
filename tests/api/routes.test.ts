@@ -532,6 +532,57 @@ describe('Phase 2 read-only Next.js API routes', () => {
       });
     });
 
+    it('uses cumulative lifetime upstream_misses in effectiveHitRate so it never drifts to 99-100% as ledger slices cap at 250/500', async () => {
+      const updatedAt = Date.now() - 10_000;
+      mockState.redis.kv.set(
+        REDIS_KEYS.CARRY_MATRIX,
+        JSON.stringify(makeMatrixPayload(updatedAt)),
+      );
+      // Simulate 1,200 lifetime upstream MISSes recorded while only 250 are returned in the drawer slice
+      await mockState.redis.hincrby(REDIS_KEYS.CACHE_STATS, 'upstream_misses', 1200);
+      await mockState.redis.hincrby(REDIS_KEYS.CACHE_STATS, 'entry_hits', 50);
+      await mockState.redis.hincrby(REDIS_KEYS.CACHE_STATS, 'redis_read_hits', 350);
+      mockState.redis.ledger = Array.from({ length: 300 }, (_, i) =>
+        JSON.stringify({
+          ts: updatedAt - i * 1000,
+          source: 'coingecko',
+          endpoint: '/derivatives/underlyings',
+          status: 200,
+          latencyMs: 180,
+          cacheStatus: 'MISS',
+        }),
+      );
+
+      // Drawer requests limit=250 unfiltered -> compares lifetime hits (400) vs lifetime misses (1200) = 25%
+      const allRes = await ledgerRoute.GET(
+        new Request('http://localhost:3000/api/ledger?limit=250'),
+      );
+      const allBody = await allRes.json();
+      expect(allRes.status).toBe(200);
+      expect(allBody.entries).toHaveLength(250);
+      expect(allBody.cacheTelemetry).toEqual({
+        entryHits: 50,
+        redisReadHits: 350,
+        tursoFallbacks: 0,
+        upstreamMisses: 1200,
+        effectiveHitRate: 0.25,
+      });
+
+      // Filtered to a single source -> uses that source's window-scoped counts (0 hits / 250 misses = 0%)
+      const filteredRes = await ledgerRoute.GET(
+        new Request('http://localhost:3000/api/ledger?limit=250&source=coingecko'),
+      );
+      const filteredBody = await filteredRes.json();
+      expect(filteredRes.status).toBe(200);
+      expect(filteredBody.cacheTelemetry).toEqual({
+        entryHits: 0,
+        redisReadHits: 0,
+        tursoFallbacks: 0,
+        upstreamMisses: 250,
+        effectiveHitRate: 0,
+      });
+    });
+
     it('returns HTTP 503 cleanly without crashing when Redis is unreachable', async () => {
       mockState.redis.failLrange = true;
 

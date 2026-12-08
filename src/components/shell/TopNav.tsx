@@ -154,12 +154,18 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
       ageSeconds !== null ? `Data is ${formatStaleAge(ageSeconds)} old` : 'Using saved data';
     const compactLabel =
       ageSeconds !== null ? `Stale · ${formatStaleAgeCompact(ageSeconds)}` : 'Stale';
+    const staleTooltip =
+      feed.dataSource === 'turso_fallback'
+        ? `Turso fallback snapshot · ${exact}`
+        : feed.dataSource === 'redis'
+          ? `Stale Redis snapshot · ${exact}`
+          : `Stale snapshot · ${exact}`;
 
     return (
       <span
         className="bd-num inline-flex items-center gap-1.5 text-[12px] font-medium text-[#fbbf24] sm:gap-2 sm:text-[13px]"
         role="status"
-        title={`Turso fallback snapshot · ${exact}`}
+        title={staleTooltip}
       >
         <span className="h-2 w-2 shrink-0 rounded-full bg-[#fbbf24]" aria-hidden="true" />
         <span className="sm:hidden">{compactLabel}</span>

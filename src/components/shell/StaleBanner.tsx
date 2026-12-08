@@ -28,8 +28,19 @@ export function StaleBanner({
   const ageSeconds =
     now > 0 && updatedAt !== null ? Math.max(0, Math.floor((now - updatedAt) / 1000)) : null;
   const exactUtc = formatTimestampUtc(updatedAt);
-  const sourceLabel =
-    dataSource === 'turso_fallback' ? 'Stale data · Turso fallback' : 'Stale data';
+  const isTursoFallback = dataSource === 'turso_fallback';
+  const isRedisStale = dataSource === 'redis';
+  const sourceLabel = isTursoFallback
+    ? 'Stale data · Turso fallback'
+    : isRedisStale
+      ? 'Stale data · Redis cache'
+      : 'Stale data';
+  const ageSuffix = ageSeconds !== null ? ` (${formatAgeSeconds(ageSeconds)} old)` : '';
+  const detailText = isTursoFallback
+    ? `Live Redis cache expired — showing saved Turso snapshot from ${exactUtc}${ageSuffix}.`
+    : isRedisStale
+      ? `Cached Redis snapshot is past the live freshness window — showing snapshot from ${exactUtc}${ageSuffix}.`
+      : `Showing last saved snapshot from ${exactUtc}${ageSuffix}.`;
 
   return (
     <div
@@ -43,10 +54,7 @@ export function StaleBanner({
             <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
             {sourceLabel}
           </span>
-          <span className="bd-num text-[#fcd679]">
-            Live Redis cache expired — showing saved Turso snapshot from {exactUtc}
-            {ageSeconds !== null ? ` (${formatAgeSeconds(ageSeconds)} old)` : ''}.
-          </span>
+          <span className="bd-num text-[#fcd679]">{detailText}</span>
         </div>
 
         {onRefresh ? (
