@@ -9,7 +9,50 @@ import type {
   QuoteSnapshotRow,
   TradeSide,
   VenueId,
+  VerdictLabel,
 } from '@/lib/types';
+
+export type DecisionLogAction = 'manual_log' | 'open_paper' | 'close_paper';
+
+export interface DecisionLogRow {
+  id: string;
+  ownerId: string;
+  ts: number;
+  action: DecisionLogAction;
+  asset: AssetSymbol;
+  sizeUsd: number;
+  leverage: number;
+  horizonDays: number;
+  verdict: VerdictLabel | string;
+  ruleFired: string;
+  apr7d: number | null;
+  aprLive: number | null;
+  frictionBps: number | null;
+  gtScore: number | null;
+  top10ExLpPct: number | null;
+  liquidationRisePct: number | null;
+  positionId: string | null;
+}
+
+export interface CreateDecisionLogInput {
+  id?: string;
+  ownerId: string;
+  ts: number;
+  action: DecisionLogAction;
+  asset: AssetSymbol;
+  sizeUsd: number;
+  leverage: number;
+  horizonDays: number;
+  verdict: VerdictLabel | string;
+  ruleFired: string;
+  apr7d?: number | null;
+  aprLive?: number | null;
+  frictionBps?: number | null;
+  gtScore?: number | null;
+  top10ExLpPct?: number | null;
+  liquidationRisePct?: number | null;
+  positionId?: string | null;
+}
 
 const BATCH_CHUNK_SIZE = 500;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -536,4 +579,98 @@ export async function getPaperFundingForPosition(
     args: [positionId],
   });
   return result.rows.map(mapPaperFundingRow);
+}
+
+function mapDecisionLogRow(row: Row): DecisionLogRow {
+  return {
+    id: asString(row.id),
+    ownerId: asString(row.owner_id),
+    ts: asNumber(row.ts),
+    action: asString(row.action) as DecisionLogAction,
+    asset: asString(row.asset) as AssetSymbol,
+    sizeUsd: asNumber(row.size_usd),
+    leverage: asNumber(row.leverage),
+    horizonDays: asNumber(row.horizon_days),
+    verdict: asString(row.verdict),
+    ruleFired: asString(row.rule_fired),
+    apr7d: asNullableNumber(row.apr_7d),
+    aprLive: asNullableNumber(row.apr_live),
+    frictionBps: asNullableNumber(row.friction_bps),
+    gtScore: asNullableNumber(row.gt_score),
+    top10ExLpPct: asNullableNumber(row.top10_ex_lp_pct),
+    liquidationRisePct: asNullableNumber(row.liquidation_rise_pct),
+    positionId: asNullableString(row.position_id),
+  };
+}
+
+export async function insertDecisionLog(
+  db: Client,
+  input: CreateDecisionLogInput,
+): Promise<DecisionLogRow> {
+  const id = input.id ?? crypto.randomUUID();
+  await db.execute({
+    sql: `INSERT INTO decision_log (
+            id, owner_id, ts, action, asset, size_usd, leverage, horizon_days,
+            verdict, rule_fired, apr_7d, apr_live, friction_bps,
+            gt_score, top10_ex_lp_pct, liquidation_rise_pct, position_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      id,
+      input.ownerId,
+      input.ts,
+      input.action,
+      input.asset,
+      input.sizeUsd,
+      input.leverage,
+      input.horizonDays,
+      input.verdict,
+      input.ruleFired,
+      input.apr7d ?? null,
+      input.aprLive ?? null,
+      input.frictionBps ?? null,
+      input.gtScore ?? null,
+      input.top10ExLpPct ?? null,
+      input.liquidationRisePct ?? null,
+      input.positionId ?? null,
+    ],
+  });
+
+  return {
+    id,
+    ownerId: input.ownerId,
+    ts: input.ts,
+    action: input.action,
+    asset: input.asset,
+    sizeUsd: input.sizeUsd,
+    leverage: input.leverage,
+    horizonDays: input.horizonDays,
+    verdict: input.verdict,
+    ruleFired: input.ruleFired,
+    apr7d: input.apr7d ?? null,
+    aprLive: input.aprLive ?? null,
+    frictionBps: input.frictionBps ?? null,
+    gtScore: input.gtScore ?? null,
+    top10ExLpPct: input.top10ExLpPct ?? null,
+    liquidationRisePct: input.liquidationRisePct ?? null,
+    positionId: input.positionId ?? null,
+  };
+}
+
+export async function listDecisionLogsByOwner(
+  db: Client,
+  ownerId: string,
+  limit = 200,
+): Promise<DecisionLogRow[]> {
+  const safeLimit = Math.min(500, Math.max(1, Math.floor(limit)));
+  const result = await db.execute({
+    sql: `SELECT id, owner_id, ts, action, asset, size_usd, leverage, horizon_days,
+                 verdict, rule_fired, apr_7d, apr_live, friction_bps,
+                 gt_score, top10_ex_lp_pct, liquidation_rise_pct, position_id
+          FROM decision_log
+          WHERE owner_id = ?
+          ORDER BY ts DESC
+          LIMIT ?`,
+    args: [ownerId, safeLimit],
+  });
+  return result.rows.map(mapDecisionLogRow);
 }

@@ -413,5 +413,34 @@ describe('Hyperliquid Info API client', () => {
     expect(book.slippageRateBySize[10000]).toBeNull();
     expect(book.slippageRateBySize[50000]).toBeNull();
     expect(book.slippageBpsBySize[50000]).toBeNull();
+    expect(book.insufficientDepthBySize[1000]).toBe(false);
+    expect(book.insufficientDepthBySize[10000]).toBe(true);
+    expect(book.insufficientDepthBySize[50000]).toBe(true);
+    expect(book.availableDepthUsd).toBeCloseTo(6450, 2);
+    // Conservative slippage floor is never cheaper than the smaller filled tier ($1k)
+    expect(book.conservativeSlippageRateBySize[50000]!).toBeGreaterThanOrEqual(
+      book.slippageRateBySize[1000]!,
+    );
+  });
+
+  it('normalizes past Hyperliquid nextFundingTime forward to the next UTC hour boundary', async () => {
+    const pastHourBoundary = Date.now() - 1_800_000; // 30 minutes ago
+    const mockPredicted = [
+      [
+        'SOL',
+        [
+          ['HlPerp', { fundingRate: '0.0000125', nextFundingTime: pastHourBoundary, fundingIntervalHours: 1 }],
+        ],
+      ],
+    ];
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(mockPredicted));
+    const result = await fetchHyperliquidPredictedFundings();
+    const hl = result.byAsset.SOL?.hyperliquid;
+
+    expect(hl).toBeDefined();
+    expect(hl!.nextFundingTime).not.toBeNull();
+    expect(hl!.nextFundingTime!).toBeGreaterThan(result.fetchedAt);
+    expect(hl!.nextFundingTime! % 3_600_000).toBe(0);
   });
 });

@@ -272,4 +272,55 @@ Verified directly against the **Long Tail: A Solana Hackathon** Superteam Earn l
 
 1. **Paper-Traded Perpetual Leg Explicitly Permitted:** The *Trading & Financial Markets* track specification explicitly states: *"Tools for traders, LPs, and treasuries (trading bots, backtesters, risk dashboards, LP planners, execution tools) across crypto and tokenized stocks/ETFs/commodities. **Profits do not need to be shown; paper trading is allowed.**"* Track judging lens: *"Are the numbers right, and is the risk handled?"*
 2. **Multi-API Architecture Permitted:** Builder Kit FAQ explicitly confirms: *"Can I use other APIs and data? Yes. Use any data, AI models or infrastructure you like, as long as CoinGecko API data is a core part of the product."* BasisDesk uses CoinGecko Pro API for Solana on-chain spot mid prices, cross-exchange perpetual tickers, and derivatives underlyings OI surges, alongside Hyperliquid Info API, Jupiter Swap V2, and Solana Mainnet RPC.
-3. **App-Computed Analytics & Brand Attribution:** Builder Kit `KIT.md` requires: *"Any scores, labels or trading decisions you compute are yours, not CoinGecko fields. Say so in the UI."* Every BasisDesk verdict badge (`VerdictBadge`) carries `Computed by BasisDesk · not CoinGecko`, and the footer displays the official unaltered CoinGecko API and GeckoTerminal dark-mode lockups from `brand.coingecko.com` (`public/brands/`).
+3. **App-Computed Analytics & Brand Attribution:** Builder Kit `KIT.md` requires: *"Any scores, labels or trading decisions you compute are yours, not CoinGecko fields. Say so in the UI."* Every BasisDesk verdict badge (`VerdictBadge`), Spot Safety Gate card (`SpotSafetyCard`), and 30-day Historical Backtest panel (`BacktestPanel`) carries `Computed by BasisDesk · not CoinGecko`, and the footer displays the official unaltered CoinGecko API and GeckoTerminal dark-mode lockups from `brand.coingecko.com` (`public/brands/`) with `?utm_source=basisdesk&utm_medium=referral`.
+
+---
+
+## 7. BasisDesk v2 Live Verification Addendum (`2026-12-08`)
+
+All v2 endpoints, long-tail Solana SPL mints, Spot Safety Gate schemas, Pacifica Solana-native perp DEX tickers, and WebSocket `G1` streams were verified live against production upstream APIs on `2026-12-08T18:45Z–19:26Z`.
+
+### 7a. Expanded 27-Asset Solana Perpetual Universe (`src/lib/assets.ts`)
+
+- **Tier-2 Deep Quoted (`10` assets — precomputed `$1k / $10k / $50k` Jupiter V2 quotes, `10/10` Hyperliquid `l2Book`, `720`-print 30d Hyperliquid history, 6h Spot Safety Gate):**
+  - Core 4: `SOL`, `JUP`, `BONK` (`kBONK`), `WIF`
+  - Deep Long-Tail 6:
+    - `PUMP` (`pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn`, 6 dec)
+    - `FARTCOIN` (`9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump`, 6 dec)
+    - `GRASS` (`Grass7B4RdKfBCjTKgSqnXkqjwiGvQyFbuSCUJr3XXjs`, 9 dec)
+    - `PYTH` (`HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3`, 6 dec)
+    - `JTO` (`jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL`, 9 dec)
+    - `MET` (`METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL`, 6 dec)
+- **Tier-1 Screened (`17` assets — live 27/27 Hyperliquid `metaAndAssetCtxs`, 27/27 CoinGecko `/onchain/networks/solana/tokens/multi` in 1 batched call, 0 background Jupiter calls, full on-demand `/asset/[symbol]` hydration cached 180s in Redis):**
+  - `TRUMP`, `PENGU`, `RENDER`, `MELANIA`, `W`, `GOAT`, `GRIFFAIN`, `POPCAT`, `PNUT`, `MOODENG`, `ME`, `BOME`, `TNSR`, `IO`, `LAYER`, `SPX`, `BIO`
+- **Live Collector Proof (`2026-12-08T19:18Z–19:23Z`):**
+  - `midPrices=27/27`, `assetCtxs=27/27`, `predictedFundings=27/27`, `l2Books=10/10`, Jupiter quotes **`60/60`** (`0` failures, `0` skipped, `rl:jup <= 1 RPS`), 30d Hyperliquid funding history **`720` prints** on all 10 Tier-2 assets, 7d trailing average exact **`168` prints** on all 10 Tier-2 assets.
+
+### 7b. Solana-Native Perpetual Venue Verification: Drift (`ENOTFOUND`) -> Pacifica (Live)
+
+- **Drift Protocol (`data.api.drift.trade`, `dlob.drift.trade`):** Live DNS lookups on `2026-12-08` returned `ENOTFOUND` (legacy endpoints offline; Drift's successor `data.velocity.exchange` exposed only 5 markets with `$8.6k` SOL volume).
+- **Pacifica (Solana-native perp DEX via CoinGecko Pro `GET /derivatives/exchanges/pacifica?include_tickers=unexpired`):** Live HTTP `200`, `80` active unexpired perpetual contracts, **1-hour** funding settlement interval, exact ticker format `<BASE>-PERP_USDC` (not `-USD`).
+- **Live Solana Matches Observed (`2026-12-08T19:23Z`):**
+  - `SOL-PERP_USDC` (`+8.76%` APR, `$5.04M` OI), `JUP-PERP_USDC` (`-78.84%`, `$24.9k` OI), `KBONK-PERP_USDC` (`+8.76%`, `$4.7k` OI), `WIF-PERP_USDC` (`0.00%`, `$8.3k` OI), `PUMP-PERP_USDC` (`-8.76%`, `$57.2k` OI), `FARTCOIN-PERP_USDC` (`+8.76%`, `$35.3k` OI), `TRUMP-PERP_USDC` (`+8.76%`, `$36.6k` OI), `PENGU-PERP_USDC` (`+8.76%`, `$6.9k` OI).
+
+### 7c. CoinGecko Pro v2 On-Chain Safety, Megafilter, Wallet & WebSocket `G1`
+
+- **Spot-Leg Safety Gate (`src/lib/clients/coingecko-safety.ts`, 6h Redis TTL `cg:safety:{asset}`):**
+  - `GET /onchain/networks/solana/tokens/{mint}/info` (`gt_score`, `gt_score_details`, `is_honeypot`, `mint_authority`, `freeze_authority`, `holders`)
+  - `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=20` (computes ex-LP top-10 concentration filtering known DEX pool/program labels)
+  - `GET /onchain/networks/solana/tokens/{mint}/top_traders?traders=20&sort=realized_pnl_usd_desc` + `#1` trader `GET /onchain/wallets/{address}/pnl?networks=solana` (smart-money realized PnL + win rate)
+  - **Live signal proof (`2026-12-08T19:18Z`):** `PUMP` passed (`GT 87.0`, live **`VIABLE CARRY`** at `+9.40%` 7d APR, `12.6d` breakeven), whereas `GRASS` (`+10.46%` 7d APR) triggered **`SPOT RISK GATE`** (`GT 57.0`), preventing an unsafe high-APR headline trade.
+- **Megafilter Discovery:** `GET /coins/megafilter?vs_currency=usd&asset_platform_id=solana&order=market_cap_desc&per_page=100` (cached 600s at `cg:megafilter`), enriching the 27-market scanner with market cap and 24h price change in 1 call.
+- **Wallet Carry Scanner:** `GET /onchain/wallets/{address}/balances?networks=solana` (cached 60s at `cg:wallet:{address}` via `/api/solana/wallet-carry`) cross-references connected wallet SPL holdings against live tracked carry yields.
+- **CoinGecko WebSocket `G1` (`src/lib/clients/coingecko-ws.ts`):** Connects in collector daemon mode to `wss://stream.coingecko.com/v1` (ActionCable `OnchainSimpleTokenPrice` channel, `"network_id:token_addresses"` payload for all 27 Solana mints), writing `cg:ws:prices` & `cg:ws:telemetry` into Redis and surfacing live stream health in `/api/ledger` and the API Ledger Drawer.
+
+### 7d. Jupiter Implied-Mid Waterfall Proof (Zero Negative Legs)
+
+- Live SOL quote observation (`2026-12-08T19:16Z`): CoinGecko on-chain wSOL reference printed `$59.024` while Jupiter Swap V2 executable implied mid was `$60.532` (matching Hyperliquid mark `$60.507`, `oracleDivergenceBps = +255.43 bps`).
+- Under BasisDesk v2's `computeJupiterImpliedMidPair`, single-leg execution cost is anchored strictly to Jupiter's own executable implied mid (`P_jup_mid = sqrt(P_buy * P_sell)`), yielding **`buyLegCostBps = +2.34 bps`**, **`sellLegCostBps = +2.34 bps`**, **`roundTripCostBps = +4.68 bps`** (`$4.68` on `$10k`), **0 negative legs across all 30 quote pairs**, and an explicit informational `Spot Oracle Divergence (+255.4 bps)` badge.
+
+### 7e. Updated v2 Steady-State API & Turso Budgets
+
+- **Hyperliquid REST:** `metaAndAssetCtxs` (`20`) + `predictedFundings` (`20`) + `10 × l2Book` (`20`) = **`60` weight/min** (**5.0%** of Hyperliquid's `1,200` weight/min per-IP limit).
+- **CoinGecko Pro:** 5 batched polls/min in standalone daemon (`hyperliquid`, `binance_futures`, `pacifica`, `underlyings`, `tokens/multi` for 27 mints) + `megafilter` every 10m + Spot Safety every 6h -> **~5.1 calls/min** (**1.0%** of 500 RPM limit).
+- **Turso libSQL Reads:** 10 Tier-2 assets × hourly cached `pct:{asset}` (`720` rows) + hourly cached `funding:7d:{asset}` (`168` HL + up to `2,016` each Bin/Bybit/Pacifica) = **0** `funding_snapshot` scans per 60s matrix build; **~26–32M row scans/month** on continuous 60s daemon (**~5.2–6.4%** of Turso's 500M free tier) and **~10–14M/month** (**~2.0–2.8%**) on the 15-minute Vercel schedule.

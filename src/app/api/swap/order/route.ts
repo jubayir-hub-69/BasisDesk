@@ -9,6 +9,8 @@ import { getDbClient, type DbClient } from '@/lib/db';
 import { getServerEnv } from '@/lib/env';
 import { getRedisClient, JupiterRateLimitTimeoutError } from '@/lib/redis';
 
+import { ALL_TRACKED_ASSETS, type AssetSymbol } from '@/lib/types';
+
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
@@ -16,8 +18,10 @@ const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store',
 } as const;
 
+const TRACKED_ASSET_ENUM = ALL_TRACKED_ASSETS as unknown as readonly [AssetSymbol, ...AssetSymbol[]];
+
 const swapOrderBodySchema = z.object({
-  asset: z.enum(['SOL', 'JUP', 'BONK', 'WIF']),
+  asset: z.enum(TRACKED_ASSET_ENUM),
   side: z.enum(['buy', 'sell']),
   amountUsd: z.number().finite().min(1).max(100_000),
   inputAtomicAmount: z

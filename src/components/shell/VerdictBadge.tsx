@@ -5,15 +5,21 @@ export type VerdictTone = 'viable' | 'friction' | 'squeeze' | 'neutral';
 
 const TONE_BY_LABEL: Record<VerdictLabel, VerdictTone> = {
   'VIABLE CARRY': 'viable',
+  'CAUTION · FLIPPING': 'friction',
+  'LOW LIQUIDITY': 'friction',
   'HIGH FRICTION': 'friction',
   'SQUEEZE DANGER': 'squeeze',
+  'SPOT RISK GATE': 'squeeze',
   'NO CARRY': 'neutral',
 };
 
 const DISPLAY_LABEL: Record<VerdictLabel, string> = {
   'VIABLE CARRY': 'VIABLE CARRY',
+  'CAUTION · FLIPPING': 'CAUTION · FLIPPING',
+  'LOW LIQUIDITY': 'LOW LIQUIDITY',
   'HIGH FRICTION': 'HIGH FRICTION',
   'SQUEEZE DANGER': 'SQUEEZE DANGER',
+  'SPOT RISK GATE': 'SPOT RISK GATE',
   'NO CARRY': 'NO CARRY',
 };
 

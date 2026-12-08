@@ -8,6 +8,7 @@ interface CrossVenueTableProps {
 
 const VENUE_ORDER: readonly { id: VenueId; label: string }[] = [
   { id: 'hyperliquid', label: 'Hyperliquid' },
+  { id: 'pacifica', label: 'Pacifica (Solana)' },
   { id: 'binance', label: 'Binance' },
   { id: 'bybit', label: 'Bybit' },
 ];
@@ -78,7 +79,11 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
                     {cur && (
                       <div className="mt-0.5 text-[12px] font-normal tabular-nums text-[#9aa7b6]">
                         {fmtUtcMinute(cur.ts)}
-                        {id === 'bybit' ? ' · Funding-only (HL feed)' : ''}
+                        {id === 'bybit'
+                          ? ' · Funding-only (HL feed)'
+                          : id === 'pacifica'
+                            ? ' · Solana-native perp DEX (CoinGecko Pro)'
+                            : ''}
                       </div>
                     )}
                   </th>
@@ -119,10 +124,11 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
         {anyNonHourly
           ? 'Amber intervals settle less often than hourly: a raw 8h rate is one-eighth as large per hour, so comparing raw period rates across venues overstates them. '
           : 'All reporting venues currently settle hourly. '}
-        Hyperliquid 7d averages come from settled 1h history; Binance and Bybit 7d averages
-        aggregate stored 5-minute Turso snapshots as history accumulates (never extrapolated). Bybit
-        is tracked as a funding-only comparison benchmark via Hyperliquid predictedFundings (no
-        Bybit OI or mark prices are polled).
+        Hyperliquid 7d averages come from settled 1h history; Pacifica (Solana-native perp DEX via
+        CoinGecko Pro), Binance, and Bybit 7d averages aggregate stored Turso snapshots as history
+        accumulates (never extrapolated). Bybit is tracked as a funding-only comparison benchmark
+        via Hyperliquid predictedFundings (Drift&apos;s legacy `data.api.drift.trade` returned
+        NXDOMAIN during live verification; Pacifica provides active Solana-native 1h perp funding).
       </footer>
     </section>
   );

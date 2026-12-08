@@ -64,6 +64,7 @@ describe('Step 1 — Funding Normalizer (src/lib/math/funding.ts)', () => {
         hyperliquid: 1,
         binance: 8,
         bybit: 8,
+        pacifica: 1,
       });
     });
 

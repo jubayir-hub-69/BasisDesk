@@ -1,32 +1,44 @@
 # BasisDesk — Solana Spot-Perp Carry Calculator & Paper Execution Desk
 
-> **Long Tail: A Solana Hackathon** — *Trading & Financial Markets Track*
+> **Long Tail: A Solana Hackathon** — *Track 4: Trading & Financial Markets*
 
-**BasisDesk** is an institutional-grade Solana cash-and-carry workbench for **`SOL`**, **`JUP`**, **`BONK`**, and **`WIF`**. Instead of quoting misleading headline funding APRs, BasisDesk computes **real net carry** after live **Jupiter Swap V2** spot execution quotes, **Hyperliquid** taker fees and live L2 order-book slippage, dynamically normalized cross-venue funding (**Hyperliquid**, **Binance**, **Bybit**), live **`marginTables`** isolated-short liquidation stress, a **Squeeze Radar** powered by 30-day empirical funding percentiles and 24-hour open-interest surges, a **multi-user Paper Execution Blotter** with live Hyperliquid settled funding print reconciliation, and optional **non-custodial Solana Mainnet Jupiter V2 spot leg execution**.
+**BasisDesk** is an institutional-grade Solana cash-and-carry workbench screening **27 live Solana-ecosystem perpetual markets** — **10 Tier-2 deep-quoted assets** (`SOL`, `JUP`, `BONK`, `WIF`, `PUMP`, `FARTCOIN`, `GRASS`, `PYTH`, `JTO`, `MET`) with precomputed `$1k / $10k / $50k` Jupiter Swap V2 quotes, live Hyperliquid L2 order-book depth, 30-day historical funding backtests, and CoinGecko on-chain spot safety gates, plus **17 Tier-1 long-tail assets** (`TRUMP`, `PENGU`, `RENDER`, `MELANIA`, `W`, `GOAT`, `GRIFFAIN`, `POPCAT`, `PNUT`, `MOODENG`, `ME`, `BOME`, `TNSR`, `IO`, `LAYER`, `SPX`, `BIO`) hydrated live on-demand.
+
+Instead of quoting misleading headline funding APRs, BasisDesk computes **real net carry** after:
+
+- Live **Jupiter Swap V2** spot execution quotes (anchored to Jupiter's executable implied mid so single-leg waterfalls sum cleanly to `100.0%` without oracle-divergence distortion)
+- **Hyperliquid** taker fees, live L2 order-book depth & `insufficient_depth` liquidity gating
+- Dynamically normalized 4-venue funding (**Hyperliquid 1h**, **Pacifica Solana-native perp DEX 1h**, **Binance 4h/8h**, **Bybit 4h/8h**)
+- **CoinGecko On-Chain Spot-Leg Safety Gate & Smart-Money Flow** (GT Score, mint/freeze authority, top-10 ex-LP concentration, top-20 realized-PnL trader positioning)
+- Live **`marginTables`** isolated-short liquidation stress & **Squeeze Radar** (30-day empirical funding percentiles + 24-hour OI surges)
+- **30-Day Real Historical Carry Backtest** (hour-by-hour settled Hyperliquid print equity curve)
+- Configurable **risk-free USDC hurdle rate** (default `4.0%`, presets `0% / 4% / 6% / 8%`) and horizon-aware breakeven checks
+- **Multi-user Paper Execution Blotter** with live Hyperliquid settled funding print reconciliation and an **Auditable Decision Log** (`CSV` / `JSONL` export)
+- **Connected Wallet Carry Scanner**, optional **non-custodial Solana Mainnet Jupiter V2 spot leg execution**, and **Solana Actions / Blinks** (`/actions.json`, `/api/actions/spot-leg`)
 
 ---
 
 ## Live Application Screenshots
 
-All screenshots below were captured live against production CoinGecko Pro, Hyperliquid, Jupiter Swap V2, Redis, and Turso feeds (full-page 1440px desktop captures, dark institutional UI).
+All screenshots below were captured live against production CoinGecko Pro, Hyperliquid, Jupiter Swap V2, Redis, and Turso feeds (full-page 1440px desktop captures, dark institutional UI, zero horizontal overflow on 1280px and 1440px).
 
-### 1. Carry Matrix (`/`)
-*Live SOL / JUP / BONK / WIF carry matrix with interactive size (`$1k / $10k / $50k`) and leverage (`2x / 3x / 5x`) controls, trailing 7-day vs. current funding comparison, round-trip Jupiter + Hyperliquid friction, breakeven days, annualized ROC, Squeeze Radar strip, and deterministic BasisDesk verdicts.*
+### 1. Carry Matrix & 27-Market Long-Tail Solana Perp Scanner (`/`)
+*Live 10-asset deep-quoted Carry Matrix (`SOL`, `JUP`, `BONK`, `WIF`, `PUMP`, `FARTCOIN`, `GRASS`, `PYTH`, `JTO`, `MET`) with interactive notional (`$1k / $10k / $50k`), leverage (`2x / 3x / 5x`), horizon (`7 / 14 / 30 / 90d`), and USDC risk-free hurdle controls, 4-venue funding strips (Hyperliquid, Pacifica, Binance, Bybit), real `SPOT RISK GATE` enforcement (`GRASS`), and the full 27-market Long-Tail Solana Perp Scanner below.*
 
-![BasisDesk Carry Matrix](docs/screenshots/01-carry-matrix.png)
+![BasisDesk Carry Matrix and Long-Tail Scanner](docs/screenshots/01-carry-matrix.png)
 
 ### 2. Asset Detail — SOL (`/asset/SOL`)
-*Itemized spot + perp cost waterfall, cross-venue funding table (Hyperliquid 1h vs. Binance/Bybit 8h), 30-day Hyperliquid funding history & Squeeze Radar percentile chart, and live `marginTables` liquidation stress matrix (`2x / 3x / 5x` across `+20%` and `+40%` shocks).*
+*Non-negative Jupiter implied-mid Cost Waterfall (`100.0%` leg attribution + informational `Spot Oracle Divergence` badge), CoinGecko On-Chain Spot Safety Gate (`GT 89.6`, `29.0%` ex-LP top-10 concentration), live `marginTables` liquidation stress (`2.50%` MM tier), 30-day Historical Carry Backtest equity curve (`720` settled prints), 30-day Squeeze Radar (`168` 7d prints matching header parity), and 4-venue Cross-Venue funding including Pacifica (Solana).*
 
 ![BasisDesk SOL Asset Detail](docs/screenshots/02-asset-detail-sol.png)
 
-### 3. Asset Detail — WIF (`/asset/WIF`)
-*Long-tail meme-asset carry analysis demonstrating live 4-hour Binance/Bybit funding interval normalization, wider Jupiter/Hyperliquid execution friction, and WIF's flat `5x` (`10.0%` maintenance margin) liquidation stress tier.*
+### 3. Asset Detail — PUMP (`/asset/PUMP`)
+*Long-tail Solana perpetual carry breakdown showing live `+9.40%` trailing 7-day / `+10.95%` live funding APR, Spot Safety Gate (`GT 87.0`, revoked mint/freeze authorities, live top-20 smart-money realized PnL `$455M` & exit flow), profitable 30-day Historical Carry Backtest (`+$19.32` net PnL after live round-trip friction across `622/720` positive hours), Pacifica cross-venue comparison, and 1-click Copy Blink / Log Decision actions.*
 
-![BasisDesk WIF Asset Detail](docs/screenshots/03-asset-detail-wif.png)
+![BasisDesk PUMP Asset Detail](docs/screenshots/03-asset-detail-pump.png)
 
-### 4. Multi-User Paper Execution Blotter (`/blotter`)
-*Isolated per-user/per-wallet paper carry positions marked against live CoinGecko spot mid and Hyperliquid perp mark prices, with itemized entry/exit friction, distance-to-liquidation monitoring, and 1-click Hyperliquid settled funding print reconciliation.*
+### 4. Multi-User Paper Execution Blotter & Decision Log (`/blotter`)
+*Isolated per-user/per-wallet paper carry position (`PUMP $10,000 2x`) marked against live CoinGecko spot mid and Hyperliquid perp mark prices, with non-truncated itemized entry/exit trading costs, live distance-to-liquidation headroom bar, 1-click Hyperliquid settled funding print reconciliation, and the Auditable Decision Log tab (`CSV` / `JSONL` export).*
 
 ![BasisDesk Paper Blotter](docs/screenshots/04-paper-blotter.png)
 
@@ -34,32 +46,32 @@ All screenshots below were captured live against production CoinGecko Pro, Hyper
 
 ## Architecture
 
-BasisDesk strictly decouples **upstream market data ingestion** from **user-facing web requests** using a standalone collector, a Redis hot cache, and a Turso (libSQL) persistence and fallback layer.
+BasisDesk strictly decouples **upstream market data ingestion** from **user-facing web requests** using a standalone collector (plus Vercel 15-minute scheduled cloud collection & single-flight SWR), a Redis hot cache, and a Turso (libSQL) persistence and fallback layer.
 
 ```mermaid
 flowchart LR
   subgraph Upstream["Upstream Market & On-Chain APIs (Server-Only)"]
-    CG["CoinGecko Pro API\n(/derivatives/exchanges, /underlyings,\n/onchain/networks/solana/tokens/multi)"]
-    HL["Hyperliquid Info API\n(metaAndAssetCtxs, predictedFundings,\nfundingHistory, l2Book)"]
+    CG["CoinGecko Pro API + WebSocket G1\n(/derivatives/exchanges/{hl,binance,pacifica},\n/underlyings, /coins/megafilter,\n/onchain tokens/multi, safety, wallet balances)"]
+    HL["Hyperliquid Info API\n(metaAndAssetCtxs [27], predictedFundings [27],\nfundingHistory [10x720h], l2Book [10])"]
     JUP["Jupiter Swap V2 API\n(/swap/v2/order & /swap/v2/execute)"]
     RPC["Solana Mainnet RPC\n(getBalance, getTokenAccountsByOwner)"]
   end
 
-  subgraph Collector["Standalone Collector (src/collector/index.ts)"]
-    JOBS["Scheduled Jobs\nCG/HL/Matrix 60s · Jupiter 120s\nTurso 300s · Backfill/Pct/7dAvg/Accrual 3600s"]
+  subgraph Collector["Collector (src/collector/index.ts & Cloud SWR)"]
+    JOBS["Scheduled Jobs\nCG/HL/Matrix 60s · Jupiter 120s (60 quotes)\nTurso 300s · Backfill/Pct/7dAvg/Accrual 3600s\nSpot Safety 6h · WebSocket G1 (daemon)"]
     RL["Redis Lua Token Bucket\n(rl:jup <= 1 RPS)"]
     LOCKS["Single-Flight Locks\n(lock:* SET NX PX)"]
   end
 
   subgraph Storage["Hot Cache & Durable Persistence"]
-    REDIS["Redis Hot Cache\n(carry:matrix, 11 key namespaces,\n500-entry API ledger, 15s sol:bal)"]
-    TURSO["Turso libSQL\n(funding_snapshot, quote_snapshot,\npaper_position, paper_funding,\nmatrix_snapshot stale fallback)"]
+    REDIS["Redis Hot Cache\n(carry:matrix 1200s, jup:quote 420s,\ncg:safety 6h, cg:megafilter 600s,\ncg:ws:prices, 500-entry API ledger)"]
+    TURSO["Turso libSQL\n(funding_snapshot, quote_snapshot,\npaper_position, paper_funding,\ndecision_log, matrix_snapshot fallback)"]
   end
 
-  subgraph Web["Next.js Web App & Non-Custodial Wallet"]
-    API["Next.js Route Handlers\n(/api/matrix, /api/assets/[symbol],\n/api/blotter/*, /api/ledger, /api/health,\n/api/solana/balances, /api/swap/*)"]
-    UI["BasisDesk UI\n(Carry Matrix, Asset Detail,\nPaper Blotter, API Ledger Drawer)"]
-    WALLET["Solana Mainnet Wallet\n(Wallet Standard: Phantom / Solflare / Backpack\nNon-Custodial VersionedTransaction Signing)"]
+  subgraph Web["Next.js Web App, Wallet & Solana Blinks"]
+    API["Next.js Route Handlers\n(/api/matrix, /api/assets/[symbol],\n/api/blotter/*, /api/ledger, /api/health,\n/api/solana/*, /api/swap/*, /api/actions/*)"]
+    UI["BasisDesk UI\n(Carry Matrix, 27-Market Scanner, Asset Detail,\nBacktest, Paper Blotter, Decision Log, Ledger)"]
+    WALLET["Solana Mainnet Wallet & Blinks\n(Wallet Standard: Phantom / Solflare / Backpack\nNon-Custodial VersionedTransaction Signing)"]
   end
 
   CG --> JOBS
@@ -79,23 +91,29 @@ flowchart LR
 
 ### Why Multi-User Web Traffic Never Hits Upstream Rate Limits
 
-- **Non-blocking read path with single-flight stale-while-revalidate:** `GET /api/matrix`, `GET /api/assets/[symbol]`, `GET /api/health`, and `GET /api/ledger` return immediately from Redis (`carry:matrix`, `pct:*`, `ledger`) and indexed Turso primary-key lookups without blocking on upstream APIs. On Vercel serverless deployments, `GET /api/matrix` (`src/app/api/matrix/route.ts`) optionally schedules a **non-blocking** Next.js `after()` stale-while-revalidate refresh (`src/lib/server/background-collector.ts`) only when the snapshot is stale or `>= 75s` old — strictly gated by a `60s` Redis cooldown (`bg:ts:last_run`), a `120s` Jupiter batch cooldown (`bg:ts:last_jup`), and a distributed single-flight lock (`lock:cloud-collect`) so 1 or 1,000 concurrent users trigger at most one background refresh. A 15-minute **Vercel Schedule** (`POST /api/schedules/collect` configured in `vercel.json`, deduplicated via `sched:exec:*`) also keeps caches fresh 24/7 even with zero active traffic.
-- **Distributed `rl:jup` Lua token bucket:** Both the background collector (24 quotes per 120s cycle) and interactive Mainnet spot swap routes (`POST /api/swap/order`, `POST /api/swap/execute`) acquire a token from the same atomic Redis Lua script (`rl:jup`, using Redis server `TIME` to eliminate cross-process clock drift) enforcing `<= 1 RPS`.
+- **Non-blocking read path with single-flight stale-while-revalidate:** `GET /api/matrix`, `GET /api/assets/[symbol]` (for all 10 Tier-2 assets), `GET /api/health`, and `GET /api/ledger` return immediately from Redis (`carry:matrix`, `pct:*`, `cg:safety:*`, `ledger`) and indexed Turso primary-key lookups without blocking on upstream APIs. Tier-1 scanner-only assets (`TRUMP`, `PENGU`, etc.) hydrate on-demand when inspected and cache the full detail bundle in Redis (`asset:ondemand:{symbol}`, `180s` TTL).
+- **Zero false staleness across Vercel schedules:** `carry:matrix` uses a `1200s` (20-minute) Redis TTL and `jup:quote:*` uses a `420s` TTL, spanning Vercel's 15-minute scheduled collector cadence (`POST /api/schedules/collect` in `vercel.json`, deduplicated via `sched:exec:*`) while Next.js `after()` SWR refreshes trigger at `>= 75s` age behind a single-flight `lock:cloud-collect` lock.
+- **Distributed `rl:jup` Lua token bucket:** The background collector (60 quotes per 120s cycle), Tier-1 on-demand quotes, interactive Mainnet spot swap routes (`POST /api/swap/order`, `POST /api/swap/execute`), and Solana Blinks (`POST /api/actions/spot-leg`) all share the same atomic Redis Lua token bucket (`rl:jup`, using Redis server `TIME`) enforcing `<= 1 RPS`.
 - **Single-flight collector locks:** Every collector job acquires a `lock:{job}` (`SET NX PX`) lease with token-verified Lua release so concurrent instances never duplicate upstream polls.
-- **Graceful Turso stale fallback:** Every matrix build writes both Redis `carry:matrix` (120s TTL) and single-row Turso `matrix_snapshot (id = 1)`. If Redis is cold or temporarily unreachable, `GET /api/matrix` and `GET /api/assets/[symbol]` seamlessly fall back to Turso, set `stale: true` and `dataSource: "turso_fallback"`, and display both the amber **Stale data · Turso fallback** banner (`StaleBanner`) and the all-viewport header freshness chip (`Data is X min old` / `Stale · Xm` on mobile) with the saved UTC snapshot timestamp instead of failing.
+- **Graceful Turso stale fallback:** Every matrix build writes both Redis `carry:matrix` and single-row Turso `matrix_snapshot (id = 1)`. If Redis is cold or unreachable, `GET /api/matrix` and `GET /api/assets/[symbol]` fall back to Turso with `stale: true`, `dataSource: "turso_fallback"`, and accurate source wording (`StaleBanner` + `TopNav` tooltip).
 
 ### Redis Key Map & Turso Schema
 
 | Layer | Key / Table | TTL / Indexing | Purpose |
 | --- | --- | --- | --- |
-| **Redis** | `carry:matrix` | `120s` | Precomputed matrix snapshot (assets, venues, 24 quotes, 36 verdicts, source timestamps) |
-| **Redis** | `cg:derivatives` | `60s` | Cached CoinGecko Pro Hyperliquid/Binance tickers + Solana on-chain spot mid prices |
+| **Redis** | `carry:matrix` | `1200s` | Precomputed matrix snapshot (10 Tier-2 assets, 27-asset scanner, 30 quote pairs, 90 verdicts, safety summaries) |
+| **Redis** | `cg:derivatives` | `60s` | Cached CoinGecko Pro Hyperliquid, Binance Futures, and Pacifica tickers + 27 Solana on-chain spot mid prices |
 | **Redis** | `cg:underlyings` | `60s` | Cached CoinGecko Pro derivatives underlyings (OI, 1h & 24h OI deltas) |
-| **Redis** | `hl:ctx` | `60s` | Cached Hyperliquid `assetCtxs`, `predictedFundings`, and L2 order-book slippage summaries |
-| **Redis** | `hl:meta` | `3600s` | Cached Hyperliquid `universe` metadata and live `marginTables` tiers |
-| **Redis** | `jup:quote:{asset}:{sizeUsd}:{side}` | `180s` | Real Jupiter Swap V2 quotes (`4 assets × 3 sizes × 2 sides = 24 keys`) |
-| **Redis** | `pct:{asset}` | `3600s` | Hourly empirical 30-day Hyperliquid funding percentile cache |
-| **Redis** | `funding:7d:{asset}` | `3600s` | Hourly 7-day trailing average funding cache across Hyperliquid, Binance, and Bybit |
+| **Redis** | `cg:megafilter` | `600s` | Cached CoinGecko Pro `/coins/megafilter` Solana market-cap & 24h performance enrichment |
+| **Redis** | `cg:safety:{asset}` | `21600s` (6h) | Cached CoinGecko On-Chain Spot-Leg Safety Gate (`/info`, `/top_holders`, `/top_traders`, `#1` wallet `/pnl`) |
+| **Redis** | `cg:wallet:{address}` | `60s` | Cached CoinGecko On-Chain wallet SPL token balances for Connected Wallet Carry Scanner |
+| **Redis** | `cg:ws:prices` / `cg:ws:telemetry` | `120s` / `120s` | CoinGecko WebSocket `G1` live on-chain spot prices and stream telemetry (daemon mode) |
+| **Redis** | `hl:ctx` | `60s` | Cached Hyperliquid `assetCtxs` (all 27), `predictedFundings` (all 27), and L2 order-book slippage summaries (10) |
+| **Redis** | `hl:meta` | `3600s` | Cached Hyperliquid `universe` metadata and live `marginTables` tiers (all 27) |
+| **Redis** | `jup:quote:{asset}:{sizeUsd}:{side}` | `420s` | Real Jupiter Swap V2 quotes (`10 Tier-2 assets × 3 sizes × 2 sides = 60 keys`) |
+| **Redis** | `asset:ondemand:{symbol}` | `180s` | Cached on-demand full detail hydration for Tier-1 long-tail assets |
+| **Redis** | `pct:{asset}` | `3600s` | Hourly empirical 30-day Hyperliquid funding percentile cache (10 Tier-2 assets) |
+| **Redis** | `funding:7d:{asset}` | `3600s` (`600s` empty) | Hourly 7-day trailing average funding cache across Hyperliquid, Binance, Bybit, and Pacifica |
 | **Redis** | `lock:{job}` / `lock:cloud-collect` | `30–240s` | Single-flight job and cloud-collector execution locks (`SET NX PX` + Lua compare-and-delete) |
 | **Redis** | `bg:ts:{last_run,last_jup,turso_snap,hourly}` | `24h` | Cooldown timestamps throttling non-blocking `after()` SWR refreshes on Vercel |
 | **Redis** | `sched:exec:{executionId}` | `3600s` | Idempotency deduplication keys for Vercel Schedule `POST /api/schedules/collect` runs |
@@ -103,17 +121,18 @@ flowchart LR
 | **Redis** | `ledger` | Capped `500` | Atomic `LPUSH` + `LTRIM 0 499` observability feed of live upstream & cached balance calls |
 | **Redis** | `ledger:cache_stats` | No TTL | Atomic `HINCRBY` lifetime telemetry counters (`redis_read_hits`, `turso_fallbacks`, `upstream_misses`, `entry_hits`) |
 | **Redis** | `sol:bal:{wallet}` | `15s` | Short-lived server-proxied Solana Mainnet wallet balance cache |
-| **Turso** | `funding_snapshot` | `PK (asset, venue, ts)` `WITHOUT ROWID` | 30-day Hyperliquid settled hourly funding backfill + cross-venue 5m snapshots |
+| **Turso** | `funding_snapshot` | `PK (asset, venue, ts)` `WITHOUT ROWID` | 30-day Hyperliquid settled hourly funding backfill (`720` prints/asset) + cross-venue 5m snapshots |
 | **Turso** | `quote_snapshot` | `PK (asset, size_usd, side, ts)` `WITHOUT ROWID` | Historical Jupiter Swap V2 quote friction snapshots |
 | **Turso** | `paper_position` | `PK (id)` + `(owner_id, opened_at)` | Multi-user / wallet-scoped paper carry blotter positions |
 | **Turso** | `paper_funding` | `PK (position_id, ts)` `WITHOUT ROWID` | Idempotent hourly Hyperliquid settled funding prints accrued per paper position |
+| **Turso** | `decision_log` | `PK (id)` + `(owner_id, created_at)` | Auditable trade & skip decision log with full verdict, funding, friction, safety, and liquidation snapshot (`CSV`/`JSONL`) |
 | **Turso** | `matrix_snapshot` | `PK (id = 1)` | Single-row durable fallback snapshot served when Redis is cold or unavailable |
 
 ---
 
 ## Methodology & Exact Formulas
 
-Every calculation lives in pure, deterministic, unit-tested modules under `src/lib/math/` with live-verified venue contracts documented in [`docs/day1-findings.md`](docs/day1-findings.md).
+Every calculation lives in pure, deterministic, unit-tested modules under `src/lib/math/` (`21` test files, `169` unit & integration tests) with live-verified venue contracts documented in [`docs/day1-findings.md`](docs/day1-findings.md).
 
 ### Step 1 — Cross-Venue Funding Normalization (`src/lib/math/funding.ts`)
 
@@ -121,110 +140,107 @@ Given a raw venue funding rate $r$ (decimal fraction per settlement period) and 
 
 $$h = \frac{r}{T}, \qquad D = N \cdot h \cdot 24, \qquad \text{APR} = h \cdot 24 \cdot 365$$
 
-- **Live-verified non-uniform funding intervals:** Hyperliquid settles every **1h**, whereas live `predictedFundings` verification proved **Binance (`BinPerp`) and Bybit (`BybitPerp`) settle every 4h for `JUP`, `kBONK`, and `WIF`**, and **8h for `SOL`**. BasisDesk reads `fundingIntervalHours` dynamically on every poll instead of hardcoding 8h.
-- **`kBONK` 1,000× contract scaling:** BONK trades on Hyperliquid as `kBONK` (`1 kBONK = 1,000 BONK`) and on CoinGecko underlyings as `1000bonk`. Perp mark, oracle, and index prices are divided by `1000` to align exactly with 1-token Solana spot pricing.
-- **CoinGecko percentage-point normalization:** CoinGecko `funding_rate` values are reported in percentage points per venue period and converted strictly via $r = \text{funding\_rate} / 100$.
-- **Trailing 7-day average vs. current rate:** All primary carry metrics and verdicts use the **trailing 7-day arithmetic mean hourly rate** (168-hour window computed with Kahan compensated summation from Turso `funding_snapshot` prints), while the live current/predicted hourly rate is displayed side-by-side so transient funding spikes never distort viability verdicts.
+- **4 live venues normalized to 1h:**
+  - **Hyperliquid (`1h`):** Primary settled and live funding benchmark across all 27 assets.
+  - **Pacifica (`1h`, Solana-native perp DEX via CoinGecko Pro `/derivatives/exchanges/pacifica`):** Active across 8 tracked Solana perps (`SOL-PERP_USDC`, `JUP-PERP_USDC`, `KBONK-PERP_USDC`, `WIF-PERP_USDC`, `PUMP-PERP_USDC`, `FARTCOIN-PERP_USDC`, `TRUMP-PERP_USDC`, `PENGU-PERP_USDC`). *Note:* Live verification on `2026-12-08` confirmed Drift Protocol's legacy APIs (`data.api.drift.trade`, `dlob.drift.trade`) return `ENOTFOUND` (DNS offline); Pacifica provides live Solana-native perpetual DEX coverage instead.
+  - **Binance (`4h / 8h`) & Bybit (`4h / 8h`):** `fundingIntervalHours` is read dynamically on every poll (`8h` for `SOL`, `4h` for `JUP`, `kBONK`, `WIF`, `PUMP`, etc.).
+- **`kBONK` 1,000x contract scaling:** BONK trades as `kBONK` / `1000BONK` (`1 kBONK = 1,000 BONK`); perp mark, oracle, and index prices are divided by `1000` to match 1-token Solana spot pricing.
+- **Trailing 7-day average vs. live rate:** Primary verdicts use the **strict trailing 168-hour arithmetic mean** (Kahan compensated summation, matching header, Cross-Venue table, and Squeeze Radar 1-to-1), while the live current rate is checked directly for flipping-negative reversals.
 
-### Step 2 — Net Round-Trip Friction (`src/lib/math/friction.ts`)
+### Step 2 — Non-Negative Jupiter Implied-Mid Waterfall & Perp Friction (`src/lib/math/friction.ts`)
 
 $$F = C_{\text{spot}} + 2 \cdot N \cdot (f_{\text{taker}} + s_{\text{perp}}) + C_{\text{fixed}}$$
 
-- **Real Jupiter Swap V2 spot friction ($C_{\text{spot}}$):** Evaluated across `$1,000`, `$10,000`, and `$50,000` for both buy (`USDC → token`) and sell (`token → USDC`) legs against the CoinGecko Solana on-chain mid price $P_{\text{mid}}$:
-  - Buy leg: $C_{\text{buy}} = \text{in}_{\text{USDC}} - \text{out}_{\text{token}} \cdot P_{\text{mid}}$
-  - Sell leg: $C_{\text{sell}} = \text{in}_{\text{token}} \cdot P_{\text{mid}} - \text{out}_{\text{USDC}}$
-  - **Zero fee double-counting:** Live payload inspection (`docs/day1-findings.md`) mathematically verified that Jupiter Swap V2's platform fee (`feeBps`) is **already deducted inside top-level `outAmount`** relative to `routePlan[0].swapInfo.outAmount`. BasisDesk surfaces `feeBps` for transparency and never adds it a second time.
-- **Hyperliquid perp friction:** Base-tier taker fee $f_{\text{taker}} = 0.045\%$ (`4.5 bps` one-way, `9.0 bps` round-trip; `0.015%` maker shown for reference) plus average one-way slippage $s_{\text{perp}}$ walked across live Hyperliquid `l2Book` bid/ask depth. If an order book lacks depth for a given notional, BasisDesk falls back to `2 bps` and explicitly flags `perpSlippageSource = "assumption_2bps"`.
+- **Jupiter Implied-Mid single-leg attribution (`computeJupiterImpliedMidPair`):** Given executable buy effective price $P_{\text{buy}} = \text{in}_{\text{USDC}} / \text{out}_{\text{token}}$ and sell effective price $P_{\text{sell}} = \text{out}_{\text{USDC}} / \text{in}_{\text{token}}$:
 
-### Step 3 — Breakeven & Return on Total Capital (`src/lib/math/carry.ts`)
+$$P_{\text{jup\_mid}} = \sqrt{P_{\text{buy}} \cdot P_{\text{sell}}}, \qquad s_{\text{half}} = \max\!\left(0, \frac{P_{\text{buy}} - P_{\text{jup\_mid}}}{P_{\text{jup\_mid}}}\right)$$
 
-A delta-neutral cash-and-carry commits full spot notional plus isolated perpetual margin:
+  - Both single legs (`Jupiter buy` and `Jupiter sell`) are strictly non-negative and sum cleanly with Hyperliquid perp fees + fixed/bridge cost to **`100.0%`**.
+  - Divergence between CoinGecko's on-chain reference mid $P_{\text{mid}}$ and $P_{\text{jup\_mid}}$ is surfaced separately as an informational **`Spot Oracle Divergence (bps)`** badge so oracle lag never creates negative swap leg costs or `>100%` waterfall bars.
+  - **Zero fee double-counting:** Jupiter Swap V2's `feeBps` is already deducted inside top-level `outAmount` (verified in [`docs/day1-findings.md`](docs/day1-findings.md)).
+- **Hyperliquid perp friction & `insufficient_depth` guard:** Base taker fee $f_{\text{taker}} = 0.045\%$ (`9.0 bps` round-trip) plus live `l2Book` walk-book slippage $s_{\text{perp}}$. If visible L2 book depth cannot fill notional $N$, BasisDesk marks `perpSlippageSource = "insufficient_depth"`, floors slippage conservatively at the worst walked book level (never silently dropping to `2 bps`), and triggers `LOW LIQUIDITY`.
 
-$$K = N + \frac{N}{L}$$
+### Step 3 — Breakeven, Capital Return & Hurdle Rate (`src/lib/math/carry.ts`)
 
-For holding horizon $H$ (default $H = 30\text{ days}$):
+$$K = N + \frac{N}{L}, \qquad t_{\text{BE}} = \begin{cases} \max(0, F / D) & \text{if } D > 0 \\ \text{null} & \text{if } D \le 0 \end{cases}$$
 
-$$t_{\text{BE}} = \begin{cases} \max(0, F / D) & \text{if } D > 0 \\ \text{null} & \text{if } D \le 0 \end{cases}$$
+$$\text{Net}(H) = D \cdot H - F, \qquad \text{Annualized ROC} = \frac{\text{Net}(H)}{K} \cdot \frac{365}{H}$$
 
-$$\text{Net}(H) = D \cdot H - F, \qquad \text{Return}(H) = \frac{\text{Net}(H)}{K}, \qquad \text{Annualized ROC} = \text{Return}(H) \cdot \frac{365}{H}$$
-
-When daily funding $D \le 0$, $t_{\text{BE}}$ is strictly `null` (`N/A`) — never dividing by zero or displaying misleading negative breakeven days.
+Users configure holding horizon $H \in \{7, 14, 30, 90\}$ days and a risk-free USDC hurdle rate (default `4.0%`, presets `0% / 4% / 6% / 8%`); breakeven limit adapts to $\min(14, H)$ days.
 
 ### Step 4 — Isolated Short Liquidation Stress (`src/lib/math/stress.ts`)
 
-Maintenance margin rate $m$ is resolved dynamically from Hyperliquid's live `meta.marginTables` for each notional tier:
+$$m = \frac{1}{2 \cdot \text{maxLeverage}_{\text{tier}}}, \qquad x_{\text{liq}} = \frac{1 + 1 / L}{1 + m} - 1, \qquad T(x) = \max\!\Big(0,\; N \cdot x + m \cdot N \cdot (1 + x) - \frac{N}{L}\Big)$$
 
-$$m = \frac{1}{2 \cdot \text{maxLeverage}_{\text{tier}}}$$
+Maintenance margin tiers are resolved dynamically from Hyperliquid's live `meta.marginTables` (with automatic flat-tier fallback `m = 1 / (2 * universe.maxLeverage)` for flat-leverage assets such as `WIF`).
 
-- **Tiered assets:** `SOL` (`2.5%` base / `5.0%` above `$70M`), `JUP` (`5.0%` / `10.0%` above `$3M`), `kBONK` (`5.0%` / `10.0%` above `$20M`).
-- **Flat-tier fallback (`WIF`):** Assets absent from `meta.marginTables` (such as `WIF`, `marginTableId: 5`, `maxLeverage: 5`) fall back cleanly to a single flat tier derived from `universe.maxLeverage` ($m = \frac{1}{2 \times 5} = 10.0\%$).
+### Step 5 — On-Chain Spot-Leg Safety Gate (`src/lib/math/safety.ts`)
 
-Upward price rise triggering short liquidation and margin top-up required to survive upward shock $x \in \{+20\%, +40\%\}$ across leverages $L \in \{2\text{x}, 3\text{x}, 5\text{x}\}$:
+Evaluates live CoinGecko On-Chain token metadata, top-20 holders (filtering known DEX pools/programs to compute ex-LP top-10 concentration), and top-20 realized-PnL traders:
+- **Hard fail (`SPOT RISK GATE`):** Honeypot flag, active SPL mint authority (except native wSOL wrapper), active SPL freeze authority (except native wSOL wrapper), `GT Score < 60`, or top-10 ex-LP holder concentration `> 80%`.
+- **Smart-money telemetry:** Displays top-20 realized/unrealized PnL, net wallet accumulation/exit flow, and `#1` trader historical Solana PnL.
 
-$$x_{\text{liq}} = \frac{1 + 1 / L}{1 + m} - 1, \qquad T(x) = \max\!\Big(0,\; N \cdot x + m \cdot N \cdot (1 + x) - \frac{N}{L}\Big)$$
+### Step 6 — Deterministic App-Computed Verdict Precedence (`src/lib/math/verdict.ts`)
 
-### Step 5 — Deterministic App-Computed Verdict Rules (`src/lib/math/verdict.ts`)
-
-Evaluated in strict precedence order for every `(asset, sizeUsd, leverage)` combination:
+Evaluated in strict precedence order (`Computed by BasisDesk · not CoinGecko`):
 
 | Priority | Verdict | Trigger Rule |
 | :---: | --- | --- |
 | **1** | `NO CARRY` | Trailing 7-day average hourly funding rate is unavailable (`null`) or `<= 0` |
-| **2** | `SQUEEZE DANGER` | Current funding is above the **95th** 30-day empirical percentile **OR** 24-hour open interest surged **> +25%** |
-| **3** | `HIGH FRICTION` | Breakeven is unavailable (`null`) **OR** exceeds **14 days** |
-| **4** | `VIABLE CARRY` | Positive 7-day average funding, breakeven `<= 14` days, and no squeeze flag |
+| **2** | `SPOT RISK GATE` | CoinGecko on-chain spot safety gate failed (honeypot, active mint/freeze authority, GT `< 60`, or top-10 ex-LP `> 80%`) |
+| **3** | `LOW LIQUIDITY` | Hyperliquid L2 order book depth cannot fill notional $N$ (`insufficient_depth`) |
+| **4** | `SQUEEZE DANGER` | Current funding `> 95th` 30-day empirical percentile **OR** 24-hour OI surge `> +25%` |
+| **5** | `HIGH FRICTION` | Breakeven is unavailable (`null`) **OR** exceeds $\min(14, H)$ days |
+| **6** | `CAUTION · FLIPPING` | Trailing 7-day average is positive, but live current funding rate has flipped `<= 0` |
+| **7** | `BELOW HURDLE` | Positive viable carry whose annualized ROC falls below the user's risk-free USDC hurdle rate (default `4.0%`) |
+| **8** | `VIABLE CARRY` | Positive 7-day & live funding, passes spot safety & L2 depth gates, no squeeze, breakeven `<= min(14, H)`, and annualized ROC `>= hurdle` |
+
+### Step 7 — 30-Day Real Historical Carry Backtest (`src/lib/math/backtest.ts`)
+
+Replays every actual settled Hyperliquid hourly print (`720` prints from Turso) over the past 30 days at the selected notional, leverage, and live round-trip friction to report **Net 30d PnL**, **Realized ROC**, **Max Drawdown**, **Positive Funding Hour Ratio**, **Breakeven Day**, and **Squeeze Hours (`> p95`)** with zero additional upstream API calls.
 
 ---
 
 ## How CoinGecko API is used
 
-BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/api/v3`) strictly on the server via the `x-cg-pro-api-key` header inside `src/lib/clients/coingecko.ts`:
+BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/api/v3`) and **CoinGecko WebSocket `G1`** (`wss://stream.coingecko.com/v1`) strictly on the server via `x-cg-pro-api-key`:
 
-1. **Cross-Exchange Perpetual Derivatives Tickers**
-   - `GET /derivatives/exchanges/hyperliquid?include_tickers=unexpired` (`SOL-USD`, `JUP-USD`, `KBONK-USD`, `WIF-USD`)
-   - `GET /derivatives/exchanges/binance_futures?include_tickers=unexpired` (`SOLUSDT`, `JUPUSDT`, `1000BONKUSDT`, `WIFUSDT`)
-   - *Why exchange-specific endpoints?* Live verification showed `/derivatives` caps at the top 100 global tickers and misses Hyperliquid and long-tail Binance contracts. Polling both exchanges captures all 4 Solana assets, normalizing CoinGecko `funding_rate` percentage points via `/ 100`, rescaling `KBONK-USD` / `1000BONKUSDT` by `1 / 1000`, and populating cross-exchange basis, bid-ask spread, and open interest.
+1. **Cross-Exchange Perpetual Derivatives Tickers (`src/lib/clients/coingecko.ts`)**
+   - `GET /derivatives/exchanges/hyperliquid?include_tickers=unexpired`
+   - `GET /derivatives/exchanges/binance_futures?include_tickers=unexpired`
+   - `GET /derivatives/exchanges/pacifica?include_tickers=unexpired` (Solana-native perp DEX, 1h interval, `-PERP_USDC` contracts)
 2. **Derivatives Underlyings & Squeeze Radar**
-   - `GET /derivatives/underlyings?per_page=250&page=1`
-   - Fetches all 4 canonical underlying IDs (`solana`, `jupiter-exchange-solana`, `1000bonk`, `dogwifcoin`) in **1 batched call**, extracting aggregate open interest plus `open_interest_change_percentage_1h` and `open_interest_change_percentage_24h` to drive the **Squeeze Radar** and `SQUEEZE DANGER` (`> +25%` 24h OI surge) guard.
-3. **Solana On-Chain Token Mid Prices**
-   - `GET /onchain/networks/solana/tokens/multi/{addresses}`
-   - Batches all 4 verified Solana SPL mints into **1 call**, matching records strictly by **`attributes.address`** (exact mint address rather than mutable symbols like `$WIF` or `Bonk`) and parsing string `attributes.price_usd` as the canonical Solana spot reference mid price for Jupiter friction calculations and Paper Blotter mark-to-market PnL.
+   - `GET /derivatives/underlyings?per_page=250&page=1` — 1 batched call for cross-exchange OI plus `open_interest_change_percentage_1h` and `open_interest_change_percentage_24h` (`> +25%` triggers `SQUEEZE DANGER`).
+3. **27-Asset Solana On-Chain Spot Mid Prices & Megafilter Discovery**
+   - `GET /onchain/networks/solana/tokens/multi/{27 mints}` — batches all 27 verified SPL mint addresses into **1 call**, matched strictly by `attributes.address`.
+   - `GET /coins/megafilter?vs_currency=usd&asset_platform_id=solana&order=market_cap_desc&per_page=100` — enriches the 27-market scanner with market cap and 24h price change (`600s` TTL).
+4. **On-Chain Spot-Leg Safety Gate & Smart Money (`src/lib/clients/coingecko-safety.ts`)**
+   - `GET /onchain/networks/solana/tokens/{mint}/info` (GT Score, mint/freeze authority, honeypot)
+   - `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=20` (ex-LP concentration)
+   - `GET /onchain/networks/solana/tokens/{mint}/top_traders?traders=20&sort=realized_pnl_usd_desc` + `#1` wallet `GET /onchain/wallets/{address}/pnl?networks=solana` (smart-money flow & realized PnL)
+5. **Connected Wallet Carry Scanner (`src/app/api/solana/wallet-carry/route.ts`)**
+   - `GET /onchain/wallets/{address}/balances?networks=solana` (60s Redis cache `cg:wallet:{address}`), cross-referencing connected Solana wallet SPL holdings against live BasisDesk carry opportunities.
+6. **CoinGecko WebSocket `G1` Live Spot Price Stream (`src/lib/clients/coingecko-ws.ts`)**
+   - Subscribes via ActionCable (`OnchainSimpleTokenPrice`, `"network_id:token_addresses"`) for all 27 Solana mints in daemon mode, writing `cg:ws:prices` & `cg:ws:telemetry` into Redis and displaying real-time connection status in the API Ledger Drawer.
 
 ### API Budget, Key Hygiene & Attribution Discipline
 
 - **Low-footprint budget:**
-  - **CoinGecko Pro:** The continuous 60s standalone collector polls the 4 CoinGecko Pro endpoints once every 60 seconds (**~4 calls/min** = **0.8%** of the 500 RPM rate limit, **~173k calls/month** = **~34.6%** of the 500k monthly credit allowance), independent of user traffic. On Vercel's 15-minute cloud schedule + on-demand SWR (`>= 60s` cooldown), monthly usage is even lower.
-  - **Hyperliquid:** **6 calls/min** (`metaAndAssetCtxs` [20w] + `predictedFundings` [20w] + 4 `l2Book` calls [2w each] = **48 weight/min**, or **4.0%** of Hyperliquid's published 1,200 weight/min per-IP REST limit).
-  - **Turso row scans:** Both 30-day percentiles (`pct:{asset}`) and 7-day cross-venue trailing funding averages (`funding:7d:{asset}`) are computed via indexed primary-key range aggregations **once per hour** and cached in Redis (`3600s` TTL), so the 60-second `runMatrixBuildJob` loop performs **0** Turso `funding_snapshot` scans on cache hits. On a **continuous 60s standalone daemon** (5-minute Binance/Bybit snapshots = 2,016 rows/7d per venue), total monthly reads are **~14.2M row scans/month** (`~12.1M` hourly 7d averages + `~2.1M` hourly 30d percentiles = **~2.8%** of Turso's 500M free tier). On the **15-minute Vercel cloud schedule** (672 rows/7d per venue on 15-min writes; hourly maintenance + backfill count checks), total monthly reads are **~8.5M–9.3M row scans/month** (**~1.7%–1.9%** of the 500M free tier, or ~3% if active SWR traffic increases Turso snapshot cadence toward the 5-minute ceiling).
-- **Server-only key protection:** `COINGECKO_API_KEY` is never exposed to the browser (zero `NEXT_PUBLIC_*` secret keys; `src/lib/env.ts` and `src/lib/clients/coingecko.ts` both assert server-only runtime execution and redact secrets from error logs).
-- **Live Redis API Ledger transparency:** Every CoinGecko Pro, Hyperliquid, Jupiter, and Solana RPC request (plus cached `sol:bal:*` balance `HIT`s and server-side Redis read-cache hit telemetry via `ledger:cache_stats`) is tracked in Redis and inspectable live in the UI via the **API Ledger** drawer (`GET /api/ledger`).
-- **Official brand attribution & app-computed analytics boundary:** Footer attribution uses the official, unaltered **CoinGecko API** and **GeckoTerminal** dark-mode brand-kit SVGs (`public/brands/`). CoinGecko provides market and on-chain price/derivatives inputs only — all carry yields, friction waterfalls, liquidation stress tables, squeeze alerts, and verdicts carry explicit `Computed by BasisDesk · not CoinGecko` attribution.
+  - **CoinGecko Pro:** ~5.1 calls/min in standalone daemon (**~1.0%** of 500 RPM limit), independent of user traffic; lower on Vercel's 15-minute schedule + SWR.
+  - **Hyperliquid:** `metaAndAssetCtxs` (`20w`) + `predictedFundings` (`20w`) + `10 × l2Book` (`20w`) = **`60` weight/min** (**5.0%** of Hyperliquid's `1,200` weight/min per-IP limit).
+  - **Turso row scans:** Both 30-day percentiles (`pct:{asset}`) and 7-day cross-venue averages (`funding:7d:{asset}`, caching empty records `600s` and populated records `3600s`) run hourly, so 60-second matrix builds perform **0** `funding_snapshot` scans: **~26–32M row scans/month** on continuous 60s daemon (**~5.2%–6.4%** of Turso's 500M free tier) and **~10–14M/month** (**~2.0%–2.8%**) on Vercel's 15-minute schedule.
+- **Server-only key protection:** `COINGECKO_API_KEY`, `JUPITER_API_KEY`, `REDIS_URL`, `TURSO_AUTH_TOKEN`, and `SOLANA_RPC_URL` are strictly server-only (zero `NEXT_PUBLIC_*` secret keys; runtime guards redact secrets from error logs).
+- **Official brand attribution & analytics boundary:** Footer renders the official unaltered **CoinGecko API** and **GeckoTerminal** dark-mode brand SVGs (`public/brands/`) with `?utm_source=basisdesk&utm_medium=referral`. All verdicts, safety gates, and backtests carry explicit `Computed by BasisDesk · not CoinGecko` attribution.
 
 ---
 
 ## How Solana is used
 
-1. **Verified Mainnet SPL Mints & On-Chain Pricing (`src/lib/assets.ts`)**
-   - All 4 tradeable assets plus USDC are pinned to exact Solana Mainnet SPL mint addresses and decimals cross-verified against live Solana Mainnet RPC `getTokenSupply` (`docs/day1-findings.md`):
-     - **SOL (wSOL):** `So11111111111111111111111111111111111111112` (9 decimals)
-     - **JUP:** `JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN` (6 decimals)
-     - **BONK:** `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` (5 decimals)
-     - **WIF:** `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm` (6 decimals)
-     - **USDC:** `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` (6 decimals)
-2. **Real Pre-Computed Jupiter Swap V2 Quotes (`src/lib/clients/jupiter.ts`)**
-   - Every 120 seconds, the collector fetches 24 live `GET /swap/v2/order` quotes across `$1,000`, `$10,000`, and `$50,000` (buy `USDC → token` and sell `token → USDC`) through the distributed Redis Lua `rl:jup` token bucket (`<= 1 RPS`), measuring real Solana aggregator (`metis`) and RFQ (`jupiterz`) execution costs without double-counting `feeBps`.
-3. **Non-Custodial Solana Mainnet Wallet Connect & Server-Proxied Balances (`src/components/wallet/`, `src/app/api/solana/balances/route.ts`)**
-   - Uses lean **Wallet Standard** discovery via `@solana/wallet-adapter-react` (auto-detecting **Phantom**, **Solflare**, **Backpack**, and other Wallet Standard extensions without shipping bloated multi-chain adapter bundles).
-   - Read-only balances (`SOL`, `WSOL`, `USDC`, `JUP`, `BONK`, `WIF`) are fetched through the server-side proxy `GET /api/solana/balances?wallet=<pubkey>` (cached 15s in Redis at `sol:bal:{wallet}`, keeping `SOLANA_RPC_URL` server-only). Connected balances automatically suggest realistic carry notional tiers and bind isolated multi-user Paper Blotter portfolios to `wallet:<pubkey>` (via `x-basisdesk-wallet`, falling back seamlessly to an `HttpOnly` `basisdesk_uid` session cookie when disconnected). *Note:* Wallet-scoped paper blotters are intentionally non-authenticated, paper-only simulation portfolios keyed by public Solana address — zero custody or real funds are ever at risk.
-4. **Safety-First Non-Custodial Mainnet Spot Leg Execution (`src/app/api/swap/order/route.ts`, `src/app/api/swap/execute/route.ts`)**
-   - Traders can optionally execute the **Solana Mainnet spot leg** directly through Jupiter Swap V2 from the **Spot Swap** modal:
-     - **Server-enforced Mainnet-only guard:** Both `POST /api/swap/order` and `POST /api/swap/execute` verify `NEXT_PUBLIC_SOLANA_CLUSTER === 'mainnet-beta'` server-side (returning HTTP `403 MAINNET_ONLY` on non-mainnet clusters).
-     - **`$25` USDC safe default** with explicit high-notional confirmation required for swaps `>= $500`.
-     - Live quote preview (`POST /api/swap/order`, gated by `rl:jup`) displaying exact expected output, router (`metis` / `jupiterz`), price impact, and mid-price execution cost in bps before signing.
-     - **100% non-custodial client signing:** The browser deserializes the unsigned base64 `VersionedTransaction` locally and signs inside the user's wallet extension (`signTransaction`) — BasisDesk never touches private keys.
-     - Signed transactions submit through `POST /api/swap/execute` (also `rl:jup` rate-limited), returning a clickable **Solscan** transaction link (`https://solscan.io/tx/<signature>`) and a **1-click action to pair the filled spot leg with a Paper Blotter short perp**.
-     - **Zero exchange custody:** The perpetual short hedge remains strictly paper-traded in BasisDesk's Turso blotter — no Hyperliquid/CEX API keys or custody are ever requested.
+1. **27 Verified Mainnet SPL Mints (`src/lib/assets.ts`):** Every tracked asset (10 Tier-2 + 17 Tier-1 + USDC) is pinned to its live-verified Solana Mainnet SPL mint address and on-chain decimals.
+2. **60 Pre-Computed Jupiter Swap V2 Quotes (`src/lib/clients/jupiter.ts`):** Every 120 seconds, the collector fetches `60` live `GET /swap/v2/order` quotes (`10 Tier-2 assets × 3 sizes × 2 sides`) through the distributed `rl:jup` Lua token bucket (`<= 1 RPS`), measuring real Solana aggregator (`metis`) and RFQ (`jupiterz`) execution friction without double-counting `feeBps`.
+3. **Non-Custodial Wallet Standard Connect, Server-Proxied Balances & Wallet Carry Scanner:** Lean Wallet Standard discovery (Phantom, Solflare, Backpack) pairs with `GET /api/solana/balances` (15s cached RPC proxy) and `GET /api/solana/wallet-carry` (CoinGecko on-chain wallet scanner) to suggest carry tiers, scan idle SPL holdings for positive carry yields, and bind isolated Paper Blotter portfolios + Decision Logs to `wallet:<pubkey>` (or `HttpOnly` `basisdesk_uid` cookie when disconnected).
+4. **Safety-First Non-Custodial Mainnet Spot Swap (`SpotSwapModal.tsx`):** Server-enforced `mainnet-beta` guard (`403 MAINNET_ONLY`), **`$25` USDC safe default** (with secondary `"Sync matrix"` quick-fill and explicit confirmation guard for swaps `>= $500`), client-side `VersionedTransaction` signing, Solscan receipt link, and 1-click pairing into a Paper Blotter short perp.
+5. **Solana Actions / Blinks (`/actions.json`, `/api/actions/spot-leg`):** Standards-compliant Solana Actions (`v2.1.3` headers, `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` Mainnet chain ID, CORS `*`, `rl:jup` rate-limited `POST` returning unsigned Jupiter V2 `VersionedTransaction`) with 1-click `"Copy Blink"` buttons on every asset detail page.
 
 ---
 
@@ -234,9 +250,9 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
 
 - **Node.js 20+** and **npm**
 - **CoinGecko Pro API key** (`COINGECKO_API_KEY`)
-- **Jupiter API key** (`JUPITER_API_KEY`, optional for public quotes, recommended for Swap V2 reliability)
+- **Jupiter API key** (`JUPITER_API_KEY`, recommended for Swap V2 reliability)
 - **Redis** instance (local `redis://127.0.0.1:6379` or Upstash TLS `rediss://...`)
-- **Turso (libSQL)** database URL + auth token (or local `file:./basisdesk.db` libSQL file for local testing)
+- **Turso (libSQL)** database URL + auth token (or local `file:./basisdesk.db` libSQL file)
 
 ### 1. Clone, Install & Configure Environment
 
@@ -253,8 +269,6 @@ cp .env.example .env
 Copy-Item .env.example .env
 ```
 
-Fill in `.env` according to the schema below (matching `.env.example` 1-to-1):
-
 | Variable | Required | Default | Description |
 | --- | :---: | --- | --- |
 | `COINGECKO_API_KEY` | Yes | — | Server-only CoinGecko Pro API key (`x-cg-pro-api-key`) |
@@ -265,7 +279,7 @@ Fill in `.env` according to the schema below (matching `.env.example` 1-to-1):
 | `REDIS_URL` | Yes | `redis://127.0.0.1:6379` | Redis connection URL (`redis://` or TLS `rediss://`) |
 | `TURSO_DATABASE_URL` | Yes | — | Turso libSQL URL (`libsql://...` or local `file:./local.db`) |
 | `TURSO_AUTH_TOKEN` | If remote Turso | — | Turso database auth token |
-| `SOLANA_RPC_URL` | No | `https://api.mainnet-beta.solana.com` | Server-only Solana Mainnet JSON-RPC endpoint for balance proxy |
+| `SOLANA_RPC_URL` | No | `https://api.mainnet-beta.solana.com` | Server-only Solana Mainnet JSON-RPC endpoint |
 | `NEXT_PUBLIC_SOLANA_CLUSTER` | No | `mainnet-beta` | Public cluster label (`mainnet-beta`, `devnet`, or `testnet`) |
 
 ### 2. Migrate Database & Verify Live Sources
@@ -275,17 +289,15 @@ npm run db:migrate
 npm run verify:sources
 ```
 
-`npm run verify:sources` tests live connectivity and schemas across Hyperliquid, CoinGecko Pro, Jupiter Swap V2, Redis, Turso, and Solana Mainnet RPC (without printing any secrets).
-
 ### 3. Seed & Run the Standalone Collector
 
-Run a single end-to-end seed cycle (30-day Hyperliquid funding backfill, CoinGecko Pro poll, Hyperliquid poll, 24 Jupiter V2 quotes, 30-day percentiles, Carry Matrix build, Turso snapshots, and paper funding accrual):
+Run one full seed cycle (30-day Hyperliquid backfills for all 10 Tier-2 assets, 27-asset CoinGecko + Pacifica + Hyperliquid polls, 60 Jupiter V2 quotes, 10 Spot Safety Gates, 30d percentiles, 7d trailing averages, Matrix build, Turso snapshots, and paper funding accrual):
 
 ```bash
 npx tsx src/collector/index.ts --once
 ```
 
-Or run the continuous background collector daemon (60s CG/HL/Matrix, 120s Jupiter, 300s Turso snapshots, 3600s hourly maintenance):
+Or run the continuous background collector daemon (includes CoinGecko WebSocket `G1` stream):
 
 ```bash
 npm run collector
@@ -293,17 +305,9 @@ npm run collector
 
 ### 4. Start the Web Application
 
-Development mode:
-
 ```bash
-npm run dev
-```
-
-Production build & start:
-
-```bash
-npm run build
-npm start
+npm run dev      # Development
+npm run build && npm start   # Production
 ```
 
 Open `http://localhost:3000`.
@@ -311,15 +315,10 @@ Open `http://localhost:3000`.
 ### 5. Run Verification Suites
 
 ```bash
-npm test          # Full Vitest unit & integration suite (math, clients, storage, collector, API routes)
+npm test          # 21 Vitest suites / 169 unit & integration tests
 npm run typecheck # Strict TypeScript type-checking (tsc --noEmit)
 npm run lint      # ESLint checks
 ```
-
-### Verifying Redis Hot Path & Turso Stale Fallback
-
-- **Hot path (`stale: false`):** With Redis populated by the collector, `GET /api/matrix` returns `dataSource: "redis"`, `stale: false`, and `GET /api/health` returns HTTP `200` with `status: "healthy"`.
-- **Stale fallback (`stale: true`):** Stop Redis or let the 120s `carry:matrix` TTL expire while keeping Turso configured. `GET /api/matrix` and `GET /api/assets/SOL` continue returning HTTP `200` from Turso `matrix_snapshot` with `dataSource: "turso_fallback"` and `stale: true`, surfacing both the amber **Stale data · Turso fallback** banner (`StaleBanner`) with the saved UTC snapshot timestamp and the all-viewport header freshness chip (`Data is X min old` / `Stale · Xm` on mobile) with zero errors.
 
 ---
 
@@ -327,16 +326,20 @@ npm run lint      # ESLint checks
 
 | Route | Method | Upstream Calls | Description |
 | --- | :---: | :---: | --- |
-| `/api/matrix` | `GET` | 0 blocking (`after()` SWR) | Returns immediately from Redis `carry:matrix` (or Turso fallback), scheduling a single-flight `after()` background refresh when stale or `>= 75s` old |
-| `/api/schedules/collect` | `POST` | Collector cycle | 15-minute Vercel Schedule (`vercel.json`) running the full cloud collector cycle (`sched:exec:*` deduplicated, `lock:cloud-collect` guarded) |
-| `/api/assets/[symbol]` | `GET` | 0 | Asset detail (`SOL`, `JUP`, `BONK`, `WIF`): 30d HL funding history, stress tables, quotes, verdicts |
-| `/api/blotter/positions` | `GET` / `POST` | 0 | List or open isolated multi-user (`wallet:<pubkey>` or `basisdesk_uid` cookie) paper carry positions |
-| `/api/blotter/positions/[id]/close` | `POST` | HL `fundingHistory` | Reconcile settled Hyperliquid hourly funding prints, then atomically close an open paper position at live spot/perp mark with estimated Jupiter + HL exit friction |
+| `/api/matrix` | `GET` | 0 blocking (`after()` SWR) | Returns immediately from Redis `carry:matrix` (10 Tier-2 assets + 27-asset scanner) or Turso fallback |
+| `/api/schedules/collect` | `POST` | Collector cycle | 15-minute Vercel Schedule (`vercel.json`) running the cloud collector cycle (`sched:exec:*` deduplicated) |
+| `/api/assets/[symbol]` | `GET` | 0 (Tier-2) / On-demand 180s cache (Tier-1) | Full detail for all 27 tracked Solana perps: 30d HL funding history, quotes, 4-venue funding, spot safety, stress, backtest |
+| `/api/blotter/positions` | `GET` / `POST` | 0 | List or open isolated multi-user (`wallet:<pubkey>` or `basisdesk_uid`) paper carry positions (auto-logs to `decision_log`) |
+| `/api/blotter/positions/[id]/close` | `POST` | HL `fundingHistory` | Reconcile settled Hyperliquid prints, close paper position at live marks, and log exit decision |
 | `/api/blotter/positions/[id]/reconcile` | `POST` | HL `fundingHistory` | Audit and idempotently backfill missed Hyperliquid settled hourly funding prints |
+| `/api/blotter/decisions` | `GET` / `POST` | 0 | List/export (`json`, `csv`, `jsonl`) or record auditable trade/skip decisions in Turso `decision_log` |
 | `/api/solana/balances` | `GET` | Cached 15s RPC | Read-only Mainnet balances (`SOL`, `WSOL`, `USDC`, `JUP`, `BONK`, `WIF`) + suggested tier |
+| `/api/solana/wallet-carry` | `GET` | Cached 60s CG | Connected Wallet Carry Scanner matching held SPL tokens against live carry yields |
 | `/api/swap/order` | `POST` | `rl:jup` gated | Request unsigned Jupiter Swap V2 `VersionedTransaction` quote for connected taker wallet |
 | `/api/swap/execute` | `POST` | `rl:jup` gated | Relay user-signed base64 transaction to Jupiter Swap V2 and return Solscan receipt URL |
-| `/api/ledger` | `GET` | 0 | Read live 500-entry Redis API observability ledger with per-source stats |
+| `/actions.json` | `GET` | 0 | Solana Actions / Blinks manifest (`Access-Control-Allow-Origin: *`) |
+| `/api/actions/spot-leg` | `GET` / `POST` | `rl:jup` gated (POST) | Solana Blink (`v2.1.3`) for non-custodial Mainnet Jupiter V2 spot carry leg execution |
+| `/api/ledger` | `GET` | 0 | Live 500-entry Redis API ledger, lifetime read-cache telemetry, and WebSocket `G1` status |
 | `/api/health` | `GET` | 0 | Redis + Turso connectivity and carry matrix freshness diagnostics |
 
 ---
@@ -346,18 +349,18 @@ npm run lint      # ESLint checks
 > **Demo Video (`<= 3 minutes`) — TBD (link to be added upon upload prior to submission)**
 >
 > *Walkthrough plan:*
-> 1. Live Carry Matrix (`/`) — switching size (`$1k / $10k / $50k`) and leverage (`2x / 3x / 5x`), reading trailing 7-day vs. current funding, net friction, and BasisDesk verdicts.
-> 2. Asset Detail (`/asset/SOL` & `/asset/WIF`) — Cost Waterfall (Jupiter V2 quotes without fee double-counting), cross-venue 1h vs. 4h/8h funding table, 30-day Squeeze Radar, and live `marginTables` liquidation stress.
-> 3. API Ledger Drawer & Turso Fallback — verifying live CoinGecko Pro, Hyperliquid, and Jupiter calls in Redis `ledger`.
-> 4. Paper Execution Blotter (`/blotter`) & Non-Custodial Wallet — connecting a Solana Mainnet wallet, viewing server-proxied balances, opening/reconciling a paper carry position against settled Hyperliquid prints, and previewing a safety-guarded Mainnet Jupiter V2 spot leg.
+> 1. Live Carry Matrix & 27-Market Long-Tail Scanner (`/`) — adjusting notional (`$1k / $10k / $50k`), leverage (`2x / 3x / 5x`), horizon (`7–90d`), and USDC risk-free hurdle, showing live `SPOT RISK GATE` protection (`GRASS`) and screening all 27 Solana perps.
+> 2. Asset Detail (`/asset/PUMP` & `/asset/SOL`) — non-negative Jupiter implied-mid Cost Waterfall (`100.0%` + `Spot Oracle Divergence`), CoinGecko On-Chain Spot Safety Gate + Smart Money flow, 30-day Real Historical Carry Backtest, 4-venue funding including Pacifica (Solana), Squeeze Radar, and Copy Blink.
+> 3. Tier-1 On-Demand Hydration (`/asset/TRUMP`) & API Ledger Drawer — live on-demand quote/safety hydration and Redis API + WebSocket `G1` telemetry.
+> 4. Paper Execution Blotter, Decision Log & Non-Custodial Spot Swap (`/blotter`) — opening/reconciling a paper carry position, exporting `CSV` / `JSONL` Decision Log, scanning connected wallet carry opportunities, and previewing a safety-guarded Mainnet Jupiter V2 spot leg.
 
 ---
 
 ## Data Attribution & Disclaimers
 
-- Market and derivatives data provided by [CoinGecko API](https://www.coingecko.com/en/api).
-- Solana on-chain token pricing data provided by [GeckoTerminal](https://www.geckoterminal.com/).
-- Perpetual funding rates, order-book depth, and margin tiers sourced from [Hyperliquid](https://hyperliquid.xyz/) (with cross-venue predicted funding for Binance and Bybit).
-- Solana spot execution quotes and optional non-custodial Mainnet spot swap routing powered by [Jupiter Swap V2](https://jup.ag/).
+- Market, derivatives, on-chain safety, and wallet analytics inputs provided by [CoinGecko API](https://www.coingecko.com/en/api?utm_source=basisdesk&utm_medium=referral).
+- Solana on-chain token pricing, GT Score, holder, and trader data provided by [GeckoTerminal](https://www.geckoterminal.com/?utm_source=basisdesk&utm_medium=referral).
+- Perpetual funding rates, order-book depth, and margin tiers sourced from [Hyperliquid](https://hyperliquid.xyz/) (with cross-venue funding for [Pacifica](https://www.pacifica.fi/), Binance, and Bybit).
+- Solana spot execution quotes, optional non-custodial Mainnet spot swap routing, and Solana Actions / Blinks powered by [Jupiter Swap V2](https://jup.ag/).
 
-**Important Disclaimer:** All carry yields, friction breakdowns, breakeven horizons, liquidation stress estimates, Squeeze Radar indicators, and verdicts (`NO CARRY`, `SQUEEZE DANGER`, `HIGH FRICTION`, `VIABLE CARRY`) are **computed exclusively by BasisDesk** from public market data — **not by CoinGecko** — and are provided strictly for informational and educational purposes. Nothing in BasisDesk constitutes financial, investment, or trading advice. Perpetual legs in BasisDesk are paper-traded only; if you choose to sign a non-custodial Solana Mainnet spot swap through your own wallet, you are executing a real on-chain transaction at your own risk.
+**Important Disclaimer:** All carry yields, friction breakdowns, breakeven horizons, liquidation stress estimates, Squeeze Radar indicators, Spot-Leg Safety Gates, 30-day Historical Backtests, and verdicts (`NO CARRY`, `SPOT RISK GATE`, `LOW LIQUIDITY`, `SQUEEZE DANGER`, `HIGH FRICTION`, `CAUTION · FLIPPING`, `BELOW HURDLE`, `VIABLE CARRY`) are **computed exclusively by BasisDesk** from public market data — **not by CoinGecko** — and are provided strictly for informational and educational purposes. Nothing in BasisDesk constitutes financial, investment, or trading advice. Perpetual legs in BasisDesk are paper-traded only; if you choose to sign a non-custodial Solana Mainnet spot swap through your own wallet or Blink, you are executing a real on-chain transaction at your own risk.

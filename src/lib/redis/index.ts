@@ -5,6 +5,9 @@ export {
   jupQuoteKey,
   pctKey,
   funding7dKey,
+  cgSafetyKey,
+  cgWalletKey,
+  onDemandAssetKey,
   lockKey,
 } from './keys';
 export {

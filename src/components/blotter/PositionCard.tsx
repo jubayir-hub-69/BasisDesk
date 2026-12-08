@@ -387,7 +387,7 @@ function Cell({
           {delta}
         </div>
       )}
-      {sub && <div className="mt-0.5 truncate text-[12px] tabular-nums text-[#9aa7b6]">{sub}</div>}
+      {sub && <div className="mt-0.5 break-words text-[12px] leading-snug tabular-nums text-[#9aa7b6]">{sub}</div>}
     </div>
   );
 }

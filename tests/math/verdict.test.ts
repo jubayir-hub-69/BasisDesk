@@ -252,4 +252,81 @@ describe('Step 5 — Verdict Engine (src/lib/math/verdict.ts)', () => {
       expect(verdict.computedBy).toBe('BasisDesk');
     });
   });
+
+  describe('Sprint 1 risk gates (horizon, live flip, hurdle rate, low liquidity, spot risk gate)', () => {
+    it('gates breakeven exceeding a 7-day holding horizon out of VIABLE CARRY', () => {
+      const verdict = evaluateCarryVerdict({
+        trailing7dAvgHourlyRate: positiveHourlyRate,
+        breakevenDays: 11.0,
+        horizonDays: 7,
+        fundingPercentile30d: 60,
+        oiChange24hPct: 5,
+      });
+
+      expect(verdict.label).toBe('HIGH FRICTION');
+      expect(verdict.ruleFired).toContain('7-day hold horizon');
+    });
+
+    it('flags CAUTION · FLIPPING when 7d avg is positive but live funding rate is <= 0', () => {
+      const verdict = evaluateCarryVerdict({
+        trailing7dAvgHourlyRate: positiveHourlyRate,
+        currentHourlyRate: -0.00000292,
+        breakevenDays: 8.5,
+        horizonDays: 30,
+        fundingPercentile30d: 45,
+        oiChange24hPct: 3,
+      });
+
+      expect(verdict.label).toBe('CAUTION · FLIPPING');
+      expect(verdict.ruleFired).toContain('Live funding flipped negative');
+    });
+
+    it('gates trades whose annualized RoC falls below the USDC hurdle rate', () => {
+      const verdict = evaluateCarryVerdict({
+        trailing7dAvgHourlyRate: positiveHourlyRate,
+        currentHourlyRate: positiveHourlyRate,
+        breakevenDays: 10.0,
+        horizonDays: 30,
+        annualizedRoc: 0.015, // 1.50% < 4.0% USDC hurdle
+        minAnnualizedRocPct: 4.0,
+        fundingPercentile30d: 50,
+        oiChange24hPct: 2,
+      });
+
+      expect(verdict.label).toBe('HIGH FRICTION');
+      expect(verdict.ruleFired).toContain('below 4.0% USDC hurdle');
+    });
+
+    it('flags LOW LIQUIDITY when Hyperliquid L2 orderbook cannot fill requested notional', () => {
+      const verdict = evaluateCarryVerdict({
+        trailing7dAvgHourlyRate: positiveHourlyRate,
+        currentHourlyRate: positiveHourlyRate,
+        breakevenDays: 9.0,
+        fundingPercentile30d: 50,
+        oiChange24hPct: 2,
+        insufficientPerpDepth: true,
+        availablePerpDepthUsd: 18_400,
+        notionalUsd: 50_000,
+      });
+
+      expect(verdict.label).toBe('LOW LIQUIDITY');
+      expect(verdict.ruleFired).toContain('Insufficient Hyperliquid L2 depth');
+      expect(verdict.ruleFired).toContain('$18,400');
+    });
+
+    it('flags SPOT RISK GATE ahead of LOW LIQUIDITY and HIGH FRICTION', () => {
+      const verdict = evaluateCarryVerdict({
+        trailing7dAvgHourlyRate: positiveHourlyRate,
+        currentHourlyRate: positiveHourlyRate,
+        breakevenDays: 5.0,
+        fundingPercentile30d: 50,
+        oiChange24hPct: 2,
+        spotRiskReasons: ['Active freeze authority', 'GT Score 42.0 < 60'],
+      });
+
+      expect(verdict.label).toBe('SPOT RISK GATE');
+      expect(verdict.ruleFired).toContain('Active freeze authority');
+      expect(verdict.ruleFired).toContain('GT Score 42.0 < 60');
+    });
+  });
 });

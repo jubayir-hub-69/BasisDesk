@@ -314,6 +314,32 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
         </SummaryCell>
       </section>
 
+      {/* CoinGecko WebSocket G1 Stream Telemetry Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f2733] bg-[#0b0f14] px-6 py-2.5 text-[12px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`bd-pill !px-2.5 !py-0.5 !text-[11px] ${
+              payload?.wsTelemetry?.connected ? 'tone-viable' : 'tone-neutral'
+            }`}
+          >
+            <span className="bd-dot" aria-hidden="true" />
+            {payload?.wsTelemetry?.connected
+              ? 'CoinGecko WS G1 Live'
+              : 'CoinGecko Spot: REST Fallback'}
+          </span>
+          <span className="bd-num text-[#9aa7b6]">
+            {payload?.wsTelemetry?.connected
+              ? `${payload.wsTelemetry.subscribedTokens} Solana mints · ${payload.wsTelemetry.ticksReceived.toLocaleString('en-US')} ticks · ~${payload.wsTelemetry.creditsEstimated.toFixed(1)} cr (0.1 cr/tick)`
+              : 'OnchainSimpleTokenPrice (G1) streams automatically in daemon mode; serverless uses 60s REST multi-token batch'}
+          </span>
+        </div>
+        {payload?.wsTelemetry?.lastTickAt ? (
+          <span className="bd-num text-[#9aa7b6]">
+            Last tick {formatTimestampUtc(payload.wsTelemetry.lastTickAt, { date: false })}
+          </span>
+        ) : null}
+      </div>
+
       {/* Source filter */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f2733] bg-[#121821] px-6 py-3.5">
         <div className="bd-seg" role="group" aria-label="Filter by source">

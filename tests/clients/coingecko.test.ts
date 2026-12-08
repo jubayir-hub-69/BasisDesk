@@ -432,9 +432,11 @@ describe('CoinGecko Pro API client', () => {
     const result = await fetchCoinGeckoSolanaMidPrices(redis);
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(
-      'https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/multi/So11111111111111111111111111111111111111112,JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN,DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263,EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm',
-    );
+    const calledUrl = String(fetchSpy.mock.calls[0]?.[0]);
+    expect(calledUrl.startsWith('https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/multi/')).toBe(true);
+    expect(calledUrl).toContain('So11111111111111111111111111111111111111112');
+    expect(calledUrl).toContain('JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN');
+    expect(calledUrl).toContain('pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn');
 
     expect(result.prices.SOL).toBeCloseTo(62.1080073434, 10);
     expect(result.prices.JUP).toBeCloseTo(0.2169312588, 10);

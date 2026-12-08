@@ -1,4 +1,6 @@
-import type { TradeSide } from '@/lib/types';
+import type { PerpSlippageSource, TradeSide } from '@/lib/types';
+
+export type { PerpSlippageSource };
 
 export const BPS_PER_UNIT = 10_000;
 
@@ -10,12 +12,10 @@ export const HYPERLIQUID_MAKER_FEE = 0.00015;
 
 /**
  * Default one-way perpetual slippage assumption: 2 bps (0.02%).
- * Always flagged with `perpSlippageSource: 'assumption_2bps'` unless replaced
- * by a live order-book slippage estimate (`'orderbook'`).
+ * Used ONLY when the Hyperliquid L2 order book feed is unavailable (never when
+ * an available book fails to fill a larger notional tier — that flags `'insufficient_depth'`).
  */
 export const DEFAULT_PERP_SLIPPAGE = 0.0002;
-
-export type PerpSlippageSource = 'assumption_2bps' | 'orderbook';
 
 export interface SpotLegQuoteInput {
   side: TradeSide;
@@ -59,6 +59,37 @@ export interface OrderBookLevel {
   size: number;
 }
 
+export interface OrderBookDepthImpactResult {
+  /** Exact VWAP slippage in bps if cumulative depth >= notionalUsd, otherwise null. */
+  slippageBps: number | null;
+  /** Total cumulative USD depth across all supplied levels. */
+  availableDepthUsd: number;
+  /** Impact in bps at the deepest available level (conservative lower bound when depth is insufficient). */
+  worstLevelSlippageBps: number | null;
+}
+
+export interface JupiterImpliedMidPairInput {
+  notionalUsd: number;
+  buyInUsdc: number;
+  buyOutTokens: number;
+  sellInTokens: number;
+  sellOutUsdc: number;
+  coingeckoMidPrice?: number | null;
+}
+
+export interface JupiterImpliedMidPairResult {
+  effectiveBuyPrice: number;
+  effectiveSellPrice: number;
+  jupiterImpliedMid: number;
+  buyCostBps: number;
+  buyCostUsd: number;
+  sellCostBps: number;
+  sellCostUsd: number;
+  roundTripCostBps: number;
+  roundTripCostUsd: number;
+  oracleDivergenceBps: number | null;
+}
+
 export interface TotalFrictionInput {
   notionalUsd: number;
   /** Round-trip spot execution cost C_spot in USD (buy + sell legs, Jupiter fee already baked in). */
@@ -67,10 +98,12 @@ export interface TotalFrictionInput {
   perpFeeRate?: number;
   /**
    * Optional one-way perpetual slippage rate (decimal fraction) estimated from live L2 order book.
-   * When omitted or null, defaults to DEFAULT_PERP_SLIPPAGE (0.0002 = 2 bps) and flags
-   * `perpSlippageSource = 'assumption_2bps'`.
+   * When `insufficientDepth` is true, this value (if supplied) acts as a conservative upward floor
+   * and `perpSlippageSource` is flagged `'insufficient_depth'` (never silently dropping to 2 bps).
    */
   orderBookSlippageRate?: number | null;
+  /** True when live L2 order book did not have enough depth to fill `notionalUsd`. */
+  insufficientDepth?: boolean;
   /** Fixed network/transaction cost C_fixed in USD. Defaults to 0. */
   fixedCostUsd?: number;
 }
@@ -201,6 +234,126 @@ export function computeSpotRoundTripFromQuotes(
 }
 
 /**
+ * Compute single-leg buy & sell spot execution costs against Jupiter's own implied mid
+ * `P_jupMid = (P_buy + P_sell) / 2` so both legs are strictly non-negative and sum cleanly
+ * to the exact round-trip execution spread, while surfacing CoinGecko vs Jupiter price
+ * divergence separately as an informational `oracleDivergenceBps` metric.
+ */
+export function computeJupiterImpliedMidPair(
+  input: JupiterImpliedMidPairInput,
+): JupiterImpliedMidPairResult {
+  assertPositive(input.notionalUsd, 'notionalUsd');
+  assertPositive(input.buyInUsdc, 'buyInUsdc');
+  assertPositive(input.buyOutTokens, 'buyOutTokens');
+  assertPositive(input.sellInTokens, 'sellInTokens');
+  assertPositive(input.sellOutUsdc, 'sellOutUsdc');
+
+  const effectiveBuyPrice = input.buyInUsdc / input.buyOutTokens;
+  const effectiveSellPrice = input.sellOutUsdc / input.sellInTokens;
+  const jupiterImpliedMid = (effectiveBuyPrice + effectiveSellPrice) / 2;
+
+  const rawBuyBps = ((effectiveBuyPrice - jupiterImpliedMid) / jupiterImpliedMid) * BPS_PER_UNIT;
+  const rawSellBps = ((jupiterImpliedMid - effectiveSellPrice) / jupiterImpliedMid) * BPS_PER_UNIT;
+
+  const buyCostBps = normalizeZero(Math.max(0, rawBuyBps));
+  const sellCostBps = normalizeZero(Math.max(0, rawSellBps));
+  const roundTripCostBps = normalizeZero(buyCostBps + sellCostBps);
+
+  const buyCostUsd = computeSpotRoundTripFromBps(input.notionalUsd, buyCostBps);
+  const sellCostUsd = computeSpotRoundTripFromBps(input.notionalUsd, sellCostBps);
+  const roundTripCostUsd = normalizeZero(buyCostUsd + sellCostUsd);
+
+  const cgMid = input.coingeckoMidPrice;
+  const oracleDivergenceBps =
+    typeof cgMid === 'number' && Number.isFinite(cgMid) && cgMid > 0
+      ? normalizeZero(((jupiterImpliedMid - cgMid) / cgMid) * BPS_PER_UNIT)
+      : null;
+
+  return {
+    effectiveBuyPrice: normalizeZero(effectiveBuyPrice),
+    effectiveSellPrice: normalizeZero(effectiveSellPrice),
+    jupiterImpliedMid: normalizeZero(jupiterImpliedMid),
+    buyCostBps,
+    buyCostUsd,
+    sellCostBps,
+    sellCostUsd,
+    roundTripCostBps,
+    roundTripCostUsd,
+    oracleDivergenceBps,
+  };
+}
+
+/**
+ * Walk Hyperliquid L2 order book levels and return exact VWAP slippage (when fillable),
+ * total cumulative USD depth available on this side, and worst-level impact in bps
+ * (providing a conservative lower bound when depth is insufficient to fill `notionalUsd`).
+ */
+export function estimateOrderBookDepthAndImpact(
+  levels: ReadonlyArray<OrderBookLevel>,
+  notionalUsd: number,
+  midPrice: number,
+): OrderBookDepthImpactResult {
+  assertPositive(notionalUsd, 'notionalUsd');
+  assertPositive(midPrice, 'midPrice');
+
+  if (levels.length === 0) {
+    return { slippageBps: null, availableDepthUsd: 0, worstLevelSlippageBps: null };
+  }
+
+  let remainingUsd = notionalUsd;
+  let totalBaseFilled = 0;
+  let totalUsdFilled = 0;
+  let availableDepthUsd = 0;
+  let worstPrice: number | null = null;
+
+  for (const level of levels) {
+    assertPositive(level.price, 'level.price');
+    assertNonNegative(level.size, 'level.size');
+
+    if (level.size === 0) {
+      continue;
+    }
+
+    const levelNotionalUsd = level.price * level.size;
+    availableDepthUsd += levelNotionalUsd;
+    worstPrice = level.price;
+
+    if (remainingUsd > 0) {
+      if (levelNotionalUsd >= remainingUsd) {
+        totalBaseFilled += remainingUsd / level.price;
+        totalUsdFilled += remainingUsd;
+        remainingUsd = 0;
+      } else {
+        totalBaseFilled += level.size;
+        totalUsdFilled += levelNotionalUsd;
+        remainingUsd -= levelNotionalUsd;
+      }
+    }
+  }
+
+  const worstLevelSlippageBps =
+    worstPrice !== null
+      ? normalizeZero((Math.abs(worstPrice - midPrice) / midPrice) * BPS_PER_UNIT)
+      : null;
+
+  if (remainingUsd > 1e-9 || totalBaseFilled <= 0) {
+    return {
+      slippageBps: null,
+      availableDepthUsd: normalizeZero(availableDepthUsd),
+      worstLevelSlippageBps,
+    };
+  }
+
+  const vwap = totalUsdFilled / totalBaseFilled;
+  const impactBps = (Math.abs(vwap - midPrice) / midPrice) * BPS_PER_UNIT;
+  return {
+    slippageBps: normalizeZero(impactBps),
+    availableDepthUsd: normalizeZero(availableDepthUsd),
+    worstLevelSlippageBps,
+  };
+}
+
+/**
  * Estimate one-way perpetual slippage in basis points by walking Hyperliquid L2 order book levels
  * (best-to-worst order) until `notionalUsd` is filled and comparing execution VWAP to `midPrice`.
  *
@@ -212,46 +365,7 @@ export function estimateOrderBookSlippageBps(
   notionalUsd: number,
   midPrice: number,
 ): number | null {
-  assertPositive(notionalUsd, 'notionalUsd');
-  assertPositive(midPrice, 'midPrice');
-
-  if (levels.length === 0) {
-    return null;
-  }
-
-  let remainingUsd = notionalUsd;
-  let totalBaseFilled = 0;
-  let totalUsdFilled = 0;
-
-  for (const level of levels) {
-    assertPositive(level.price, 'level.price');
-    assertNonNegative(level.size, 'level.size');
-
-    if (level.size === 0) {
-      continue;
-    }
-
-    const levelNotionalUsd = level.price * level.size;
-    if (levelNotionalUsd >= remainingUsd) {
-      totalBaseFilled += remainingUsd / level.price;
-      totalUsdFilled += remainingUsd;
-      remainingUsd = 0;
-      break;
-    }
-
-    totalBaseFilled += level.size;
-    totalUsdFilled += levelNotionalUsd;
-    remainingUsd -= levelNotionalUsd;
-  }
-
-  // Insufficient order book depth to execute the requested notional
-  if (remainingUsd > 1e-9 || totalBaseFilled <= 0) {
-    return null;
-  }
-
-  const vwap = totalUsdFilled / totalBaseFilled;
-  const impactBps = (Math.abs(vwap - midPrice) / midPrice) * BPS_PER_UNIT;
-  return normalizeZero(impactBps);
+  return estimateOrderBookDepthAndImpact(levels, notionalUsd, midPrice).slippageBps;
 }
 
 /**
@@ -296,7 +410,15 @@ export function computeTotalFriction(input: TotalFrictionInput): TotalFrictionBr
   let perpSlippageRate: number;
   let perpSlippageSource: PerpSlippageSource;
 
-  if (input.orderBookSlippageRate !== undefined && input.orderBookSlippageRate !== null) {
+  if (input.insufficientDepth) {
+    const floorRate =
+      input.orderBookSlippageRate !== undefined && input.orderBookSlippageRate !== null
+        ? input.orderBookSlippageRate
+        : DEFAULT_PERP_SLIPPAGE;
+    assertNonNegative(floorRate, 'orderBookSlippageRate');
+    perpSlippageRate = Math.max(floorRate, DEFAULT_PERP_SLIPPAGE);
+    perpSlippageSource = 'insufficient_depth';
+  } else if (input.orderBookSlippageRate !== undefined && input.orderBookSlippageRate !== null) {
     assertNonNegative(input.orderBookSlippageRate, 'orderBookSlippageRate');
     perpSlippageRate = input.orderBookSlippageRate;
     perpSlippageSource = 'orderbook';

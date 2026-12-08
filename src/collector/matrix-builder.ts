@@ -1,9 +1,11 @@
+import { ASSET_REGISTRY, USDC_DECIMALS } from '@/lib/assets';
 import {
   BPS_PER_UNIT,
   computeCapitalRequiredUsd,
   computeCarryAnalysis,
   computeDailyFundingUsd,
   computeFundingApr,
+  computeJupiterImpliedMidPair,
   computeShortLiquidationPriceRiseFraction,
   computeSpotRoundTripFromBps,
   computeTotalFriction,
@@ -16,12 +18,14 @@ import {
   type PerpSlippageSource,
 } from '@/lib/math';
 import {
+  ALL_TRACKED_ASSETS,
   ASSETS,
   STANDARD_LEVERAGES,
   STANDARD_SIZES_USD,
   type AssetSymbol,
   type FundingSnapshotRow,
   type LeverageTier,
+  type LongTailScannerEntry,
   type MarginTier,
   type MatrixAssetSnapshot,
   type MatrixQuotePairSnapshot,
@@ -30,6 +34,7 @@ import {
   type MatrixVerdictSnapshot,
   type NormalizedFunding,
   type QuoteSnapshotRow,
+  type SpotSafetySnapshot,
   type StandardSizeUsd,
   type VenueId,
 } from '@/lib/types';
@@ -117,11 +122,23 @@ export interface BuildCarryMatrixInput {
   cgDerivatives?: Partial<
     Record<
       AssetSymbol,
-      Partial<Record<'hyperliquid' | 'binance', CoinGeckoDerivativeVenueSnapshot | null>>
+      Partial<Record<'hyperliquid' | 'binance' | 'pacifica', CoinGeckoDerivativeVenueSnapshot | null>>
+    >
+  >;
+  /** CoinGecko `/coins/megafilter` Solana token metrics keyed by asset. */
+  cgMegafilter?: Partial<
+    Record<
+      AssetSymbol,
+      {
+        marketCapUsd: number | null;
+        priceChange24hPct: number | null;
+      } | null
     >
   >;
   /** CoinGecko `/derivatives/underlyings` metrics keyed by asset. */
   cgUnderlyings?: Partial<Record<AssetSymbol, CoinGeckoUnderlyingAssetSnapshot | null>>;
+  /** Cached CoinGecko on-chain spot safety gate snapshots keyed by asset. */
+  spotSafetyByAsset?: Partial<Record<AssetSymbol, SpotSafetySnapshot | null>>;
   /** Hyperliquid venue metadata (`marginTiers`) keyed by asset (from `hl:meta`). */
   hlMeta?: Partial<Record<AssetSymbol, HyperliquidAssetMetaSnapshot | null>>;
   /** Hyperliquid live `assetCtxs` keyed by asset (from `hl:ctx`). */
@@ -132,11 +149,24 @@ export interface BuildCarryMatrixInput {
   >;
   /**
    * Live Hyperliquid L2 order-book average one-way slippage rates (decimal fraction)
-   * keyed by asset -> sizeUsd. `null` or omitted triggers `assumption_2bps` fallback.
+   * keyed by asset -> sizeUsd. `null` or omitted triggers `assumption_2bps` fallback
+   * ONLY when `hlL2InsufficientDepth` is not set for that tier.
    */
   hlL2SlippageRates?: Partial<
     Record<AssetSymbol, Partial<Record<StandardSizeUsd, number | null>>>
   >;
+  /** True when live Hyperliquid L2 orderbook could not fill `sizeUsd` notional. */
+  hlL2InsufficientDepth?: Partial<
+    Record<AssetSymbol, Partial<Record<StandardSizeUsd, boolean>>>
+  >;
+  /** Conservative upward-bounded one-way slippage floor for insufficient-depth tiers. */
+  hlL2ConservativeSlippageRates?: Partial<
+    Record<AssetSymbol, Partial<Record<StandardSizeUsd, number | null>>>
+  >;
+  /** Total available Hyperliquid L2 orderbook USD depth (`min(bidDepth, askDepth)`). */
+  hlBookDepthUsd?: Partial<Record<AssetSymbol, number | null>>;
+  /** Optional CoinGecko on-chain spot safety gate failures keyed by asset. */
+  spotRiskReasonsByAsset?: Partial<Record<AssetSymbol, readonly string[]>>;
   /** Real Jupiter Swap V2 quotes keyed by asset -> sizeUsd -> { buy, sell }. */
   jupiterQuotes?: Partial<
     Record<AssetSymbol, Partial<Record<StandardSizeUsd, QuotePairInput | null>>>
@@ -337,6 +367,102 @@ function sanitizeMarginTiers(rawTiers: ReadonlyArray<MarginTier> | null | undefi
   return valid;
 }
 
+function resolveQuotePairImpliedMid(params: {
+  symbol: AssetSymbol;
+  sizeUsd: StandardSizeUsd;
+  buy: QuoteSnapshotRow | null;
+  sell: QuoteSnapshotRow | null;
+  spotMidPrice: number | null;
+}): {
+  roundTripCostBps: number | null;
+  roundTripCostUsd: number | null;
+  buyLegCostBps: number | null;
+  sellLegCostBps: number | null;
+  jupiterImpliedMid: number | null;
+  oracleDivergenceBps: number | null;
+} {
+  const { symbol, sizeUsd, buy, sell, spotMidPrice } = params;
+  if (buy === null || sell === null) {
+    return {
+      roundTripCostBps: null,
+      roundTripCostUsd: null,
+      buyLegCostBps: null,
+      sellLegCostBps: null,
+      jupiterImpliedMid: null,
+      oracleDivergenceBps: null,
+    };
+  }
+
+  const tokenDecimals = ASSET_REGISTRY[symbol]?.decimals;
+  if (typeof tokenDecimals === 'number') {
+    const buyInUsdc = Number(buy.inAmount) / 10 ** USDC_DECIMALS;
+    const buyOutTokens = Number(buy.outAmount) / 10 ** tokenDecimals;
+    const sellInTokens = Number(sell.inAmount) / 10 ** tokenDecimals;
+    const sellOutUsdc = Number(sell.outAmount) / 10 ** USDC_DECIMALS;
+
+    if (
+      Number.isFinite(buyInUsdc) &&
+      buyInUsdc > 0 &&
+      Number.isFinite(buyOutTokens) &&
+      buyOutTokens > 0 &&
+      Number.isFinite(sellInTokens) &&
+      sellInTokens > 0 &&
+      Number.isFinite(sellOutUsdc) &&
+      sellOutUsdc > 0 &&
+      Math.abs(buyInUsdc - sizeUsd) / sizeUsd < 0.05
+    ) {
+      const effectiveBuyPrice = buyInUsdc / buyOutTokens;
+      const effectiveSellPrice = sellOutUsdc / sellInTokens;
+      const jupMid = (effectiveBuyPrice + effectiveSellPrice) / 2;
+      const refMid = spotMidPrice ?? buy.midPrice;
+      const spreadRatio = jupMid > 0 ? Math.abs(effectiveBuyPrice - effectiveSellPrice) / jupMid : 1;
+      const midDivergenceRatio = refMid > 0 ? Math.abs(jupMid - refMid) / refMid : 1;
+
+      if (spreadRatio < 0.25 && midDivergenceRatio < 0.25) {
+        const pair = computeJupiterImpliedMidPair({
+          notionalUsd: sizeUsd,
+          buyInUsdc,
+          buyOutTokens,
+          sellInTokens,
+          sellOutUsdc,
+          coingeckoMidPrice: spotMidPrice ?? buy.midPrice,
+        });
+        return {
+          roundTripCostBps: pair.roundTripCostBps,
+          roundTripCostUsd: pair.roundTripCostUsd,
+          buyLegCostBps: pair.buyCostBps,
+          sellLegCostBps: pair.sellCostBps,
+          jupiterImpliedMid: pair.jupiterImpliedMid,
+          oracleDivergenceBps: pair.oracleDivergenceBps,
+        };
+      }
+    }
+  }
+
+  // Fallback for quote rows without matching atomic decimal amounts (e.g. legacy snapshots)
+  const roundTripCostBps = normalizeZero(buy.costBps + sell.costBps);
+  const roundTripCostUsd = computeSpotRoundTripFromBps(sizeUsd, roundTripCostBps);
+  let buyLegCostBps: number;
+  let sellLegCostBps: number;
+  if (buy.costBps >= 0 && sell.costBps >= 0) {
+    buyLegCostBps = normalizeZero(buy.costBps);
+    sellLegCostBps = normalizeZero(sell.costBps);
+  } else {
+    const halfSpread = normalizeZero(Math.max(0, roundTripCostBps) / 2);
+    buyLegCostBps = halfSpread;
+    sellLegCostBps = halfSpread;
+  }
+
+  return {
+    roundTripCostBps,
+    roundTripCostUsd,
+    buyLegCostBps,
+    sellLegCostBps,
+    jupiterImpliedMid: null,
+    oracleDivergenceBps: null,
+  };
+}
+
 /**
  * Pure, deterministic Carry Matrix builder.
  * Combines real cached upstream snapshots (CoinGecko, Hyperliquid, Jupiter, Turso 7d history,
@@ -381,6 +507,7 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     const cgUnderlying = input.cgUnderlyings?.[symbol] ?? null;
     const cgHl = input.cgDerivatives?.[symbol]?.hyperliquid ?? null;
     const cgBin = input.cgDerivatives?.[symbol]?.binance ?? null;
+    const cgPacifica = input.cgDerivatives?.[symbol]?.pacifica ?? null;
 
     const hlCtxTs = validTsOrNull(hlCtx?.updatedAt);
     derivedHlTimestamps.push(hlCtxTs);
@@ -407,28 +534,52 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     // Margin tiers strictly from live Hyperliquid meta (`hl:meta`) — NEVER hardcoded.
     const marginTiers = sanitizeMarginTiers(hlMetaAsset?.marginTiers);
 
-    // Live L2 orderbook slippage rates per standard size (or explicit 2 bps assumption).
+    // Live L2 orderbook slippage rates per standard size (or insufficient_depth / explicit 2 bps assumption).
     const orderbookSlippageBySize: Record<StandardSizeUsd, number | null> = {
       1000: nonNegativeFiniteOrNull(input.hlL2SlippageRates?.[symbol]?.[1000]),
       10000: nonNegativeFiniteOrNull(input.hlL2SlippageRates?.[symbol]?.[10000]),
       50000: nonNegativeFiniteOrNull(input.hlL2SlippageRates?.[symbol]?.[50000]),
     };
+    const insufficientDepthBySize: Record<StandardSizeUsd, boolean> = {
+      1000: Boolean(input.hlL2InsufficientDepth?.[symbol]?.[1000]),
+      10000: Boolean(input.hlL2InsufficientDepth?.[symbol]?.[10000]),
+      50000: Boolean(input.hlL2InsufficientDepth?.[symbol]?.[50000]),
+    };
+    const conservativeSlippageBySize: Record<StandardSizeUsd, number | null> = {
+      1000: nonNegativeFiniteOrNull(input.hlL2ConservativeSlippageRates?.[symbol]?.[1000]),
+      10000: nonNegativeFiniteOrNull(input.hlL2ConservativeSlippageRates?.[symbol]?.[10000]),
+      50000: nonNegativeFiniteOrNull(input.hlL2ConservativeSlippageRates?.[symbol]?.[50000]),
+    };
+    const perpBookDepthUsd = nonNegativeFiniteOrNull(input.hlBookDepthUsd?.[symbol]);
 
     const perpSlippageBpsBySize: Partial<Record<StandardSizeUsd, number>> = {};
     const perpSlippageSourceBySize: Partial<Record<StandardSizeUsd, PerpSlippageSource>> = {};
     for (const sizeUsd of STANDARD_SIZES_USD) {
+      const insufficient = insufficientDepthBySize[sizeUsd];
       const rate = orderbookSlippageBySize[sizeUsd];
-      perpSlippageBpsBySize[sizeUsd] = normalizeZero(
-        (rate ?? DEFAULT_PERP_SLIPPAGE) * BPS_PER_UNIT,
-      );
-      perpSlippageSourceBySize[sizeUsd] = rate !== null ? 'orderbook' : 'assumption_2bps';
+      if (insufficient) {
+        const conservative = Math.max(
+          conservativeSlippageBySize[sizeUsd] ?? DEFAULT_PERP_SLIPPAGE,
+          DEFAULT_PERP_SLIPPAGE,
+        );
+        perpSlippageBpsBySize[sizeUsd] = normalizeZero(conservative * BPS_PER_UNIT);
+        perpSlippageSourceBySize[sizeUsd] = 'insufficient_depth';
+      } else if (rate !== null) {
+        perpSlippageBpsBySize[sizeUsd] = normalizeZero(rate * BPS_PER_UNIT);
+        perpSlippageSourceBySize[sizeUsd] = 'orderbook';
+      } else {
+        perpSlippageBpsBySize[sizeUsd] = normalizeZero(DEFAULT_PERP_SLIPPAGE * BPS_PER_UNIT);
+        perpSlippageSourceBySize[sizeUsd] = 'assumption_2bps';
+      }
     }
 
-    const assetPerpSlippageSource: PerpSlippageSource = STANDARD_SIZES_USD.every(
-      (sizeUsd) => orderbookSlippageBySize[sizeUsd] !== null,
+    const assetPerpSlippageSource: PerpSlippageSource = STANDARD_SIZES_USD.some(
+      (sizeUsd) => insufficientDepthBySize[sizeUsd],
     )
-      ? 'orderbook'
-      : 'assumption_2bps';
+      ? 'insufficient_depth'
+      : STANDARD_SIZES_USD.every((sizeUsd) => orderbookSlippageBySize[sizeUsd] !== null)
+        ? 'orderbook'
+        : 'assumption_2bps';
 
     // -----------------------------------------------------------------------
     // Venues: Hyperliquid, Binance, Bybit
@@ -481,12 +632,27 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
       ? predictedBybit
       : null;
 
+    const pacificaRate = finiteOrNull(cgPacifica?.fundingRateFraction);
+    const pacificaCurrentFunding: NormalizedFunding | null =
+      pacificaRate !== null
+        ? normalizeFundingRate({
+            venue: 'pacifica',
+            rawRatePerPeriod: pacificaRate,
+            intervalHours: 1,
+            ts:
+              validTsOrNull(cgPacifica?.lastTradedAt) ??
+              validTsOrNull(input.sourceTimestamps?.coingecko) ??
+              nowMs,
+          })
+        : null;
+
     const hlHistoryRows =
       input.trailing7dFundingHistoryByVenue?.[symbol]?.hyperliquid ??
       input.trailing7dFundingHistory?.[symbol] ??
       [];
     const binHistoryRows = input.trailing7dFundingHistoryByVenue?.[symbol]?.binance ?? [];
     const bybitHistoryRows = input.trailing7dFundingHistoryByVenue?.[symbol]?.bybit ?? [];
+    const pacificaHistoryRows = input.trailing7dFundingHistoryByVenue?.[symbol]?.pacifica ?? [];
 
     const precomputedVenues = input.trailing7dAveragesByVenue?.[symbol];
     const hlTrailing7d = resolveTrailing7dSummary(
@@ -502,6 +668,11 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     const bybitTrailing7d = resolveTrailing7dSummary(
       precomputedVenues?.bybit,
       bybitHistoryRows,
+      nowMs,
+    );
+    const pacificaTrailing7d = resolveTrailing7dSummary(
+      precomputedVenues?.pacifica,
+      pacificaHistoryRows,
       nowMs,
     );
 
@@ -544,10 +715,27 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
       oraclePrice: null,
     };
 
+    const pacificaVenueSnapshot: MatrixVenueSnapshot | null =
+      pacificaCurrentFunding !== null || cgPacifica !== null || pacificaTrailing7d.count > 0
+        ? {
+            venue: 'pacifica',
+            current: pacificaCurrentFunding,
+            trailing7dHourlyRate: pacificaTrailing7d.averageHourlyRate,
+            trailing7dApr: pacificaTrailing7d.averageApr,
+            trailing7dSampleCount: pacificaTrailing7d.count,
+            openInterestUsd: nonNegativeFiniteOrNull(cgPacifica?.openInterestUsd),
+            oiChange24hPct: null,
+            fundingPercentile30d: null,
+            markPrice: positiveFiniteOrNull(cgPacifica?.lastPrice),
+            oraclePrice: positiveFiniteOrNull(cgPacifica?.indexPrice),
+          }
+        : null;
+
     venues[symbol] = {
       hyperliquid: hlVenueSnapshot,
       binance: binVenueSnapshot,
       bybit: bybitVenueSnapshot,
+      ...(pacificaVenueSnapshot !== null ? { pacifica: pacificaVenueSnapshot } : {}),
     };
 
     // -----------------------------------------------------------------------
@@ -583,6 +771,7 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
       perpSlippageBpsBySize,
       perpSlippageSourceBySize,
       perpSlippageSource: assetPerpSlippageSource,
+      ...(perpBookDepthUsd !== null ? { perpBookDepthUsd } : {}),
       ...(hyperliquidCoin !== undefined ? { hyperliquidCoin } : {}),
       ...(hyperliquidPriceScale !== undefined ? { hyperliquidPriceScale } : {}),
       updatedAt: assetUpdatedAt,
@@ -601,15 +790,31 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     const currentHourlyRate = hlVenueSnapshot.current?.hourlyRate ?? null;
     const currentFundingApr = hlVenueSnapshot.current?.apr ?? null;
 
+    const safetySnap = input.spotSafetyByAsset?.[symbol] ?? null;
+    const spotRiskReasons =
+      input.spotRiskReasonsByAsset?.[symbol] ??
+      (safetySnap && !safetySnap.passed ? safetySnap.riskReasons : undefined);
+
     for (const sizeUsd of STANDARD_SIZES_USD) {
       const pairInput = input.jupiterQuotes?.[symbol]?.[sizeUsd];
       const buy = isValidQuoteRow(pairInput?.buy) ? pairInput.buy : null;
       const sell = isValidQuoteRow(pairInput?.sell) ? pairInput.sell : null;
 
-      const roundTripCostBps =
-        buy !== null && sell !== null ? normalizeZero(buy.costBps + sell.costBps) : null;
-      const roundTripCostUsd =
-        roundTripCostBps !== null ? computeSpotRoundTripFromBps(sizeUsd, roundTripCostBps) : null;
+      const resolvedPair = resolveQuotePairImpliedMid({
+        symbol,
+        sizeUsd,
+        buy,
+        sell,
+        spotMidPrice,
+      });
+      const {
+        roundTripCostBps,
+        roundTripCostUsd,
+        buyLegCostBps,
+        sellLegCostBps,
+        jupiterImpliedMid,
+        oracleDivergenceBps,
+      } = resolvedPair;
       const pairUpdatedAt =
         buy !== null && sell !== null
           ? Math.max(buy.ts, sell.ts)
@@ -623,6 +828,10 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
         sell,
         roundTripCostBps,
         roundTripCostUsd,
+        ...(buyLegCostBps !== null ? { buyLegCostBps } : {}),
+        ...(sellLegCostBps !== null ? { sellLegCostBps } : {}),
+        ...(jupiterImpliedMid !== null ? { jupiterImpliedMid } : {}),
+        ...(oracleDivergenceBps !== null ? { oracleDivergenceBps } : {}),
         updatedAt: pairUpdatedAt,
       };
 
@@ -635,13 +844,17 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
         }
       }
 
-      const orderBookSlippageRate = orderbookSlippageBySize[sizeUsd];
+      const insufficientDepth = insufficientDepthBySize[sizeUsd];
+      const orderBookSlippageRate = insufficientDepth
+        ? conservativeSlippageBySize[sizeUsd]
+        : orderbookSlippageBySize[sizeUsd];
       const friction =
         roundTripCostUsd !== null
           ? computeTotalFriction({
               notionalUsd: sizeUsd,
               spotCostUsd: roundTripCostUsd,
               orderBookSlippageRate,
+              insufficientDepth,
             })
           : null;
 
@@ -672,6 +885,11 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
             breakevenDays,
             fundingPercentile30d,
             oiChange24hPct,
+            currentHourlyRate,
+            insufficientPerpDepth: insufficientDepth,
+            availablePerpDepthUsd: perpBookDepthUsd,
+            notionalUsd: sizeUsd,
+            spotRiskReasons,
           });
 
           sizeVerdicts[leverage] = {
@@ -708,6 +926,11 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
             breakevenDays: null,
             fundingPercentile30d,
             oiChange24hPct,
+            currentHourlyRate,
+            insufficientPerpDepth: insufficientDepth,
+            availablePerpDepthUsd: perpBookDepthUsd,
+            notionalUsd: sizeUsd,
+            spotRiskReasons,
           });
 
           const ruleFired =
@@ -731,7 +954,11 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
             spotCostUsd: null,
             perpFeeUsd: null,
             perpSlippageUsd: null,
-            perpSlippageSource: orderBookSlippageRate !== null ? 'orderbook' : 'assumption_2bps',
+            perpSlippageSource: insufficientDepth
+              ? 'insufficient_depth'
+              : orderbookSlippageBySize[sizeUsd] !== null
+                ? 'orderbook'
+                : 'assumption_2bps',
             currentFundingApr,
             trailing7dFundingApr,
             computedBy: verdict.computedBy,
@@ -747,6 +974,94 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     verdicts[symbol] = assetVerdicts;
   }
 
+  // -------------------------------------------------------------------------
+  // Tier-1 + Tier-2 Full Long-Tail Solana Perp Scanner (all 27 verified assets)
+  // -------------------------------------------------------------------------
+  const spotSafetyByAsset: Partial<Record<AssetSymbol, SpotSafetySnapshot>> = {};
+  if (input.spotSafetyByAsset) {
+    for (const sym of ALL_TRACKED_ASSETS) {
+      const snap = input.spotSafetyByAsset[sym];
+      if (snap) {
+        spotSafetyByAsset[sym] = snap;
+      }
+    }
+  }
+
+  const deepSet = new Set<AssetSymbol>(ASSETS);
+  const longTailScanner: LongTailScannerEntry[] = [];
+  for (const sym of ALL_TRACKED_ASSETS) {
+    const cfg = ASSET_REGISTRY[sym];
+    const { priceUsd: spotMid } = extractSpotMidPrice(input.spotMidPrices?.[sym]);
+    const hlCtx = input.hlAssetCtxs?.[sym] ?? null;
+    const cgUnd = input.cgUnderlyings?.[sym] ?? null;
+    const cgMega = input.cgMegafilter?.[sym] ?? null;
+    const hlPred = input.hlPredictedFundings?.[sym]?.hyperliquid ?? null;
+    const safety = spotSafetyByAsset[sym] ?? null;
+    const deepAsset = assets[sym] ?? null;
+    const deepHlVenue = venues[sym]?.hyperliquid ?? null;
+    const deepVerdict10k2x = verdicts[sym]?.[10000]?.[2] ?? null;
+
+    const markPrice = positiveFiniteOrNull(hlCtx?.markPrice) ?? deepAsset?.perpMarkPrice ?? null;
+    const resolvedSpot = spotMid ?? deepAsset?.spotMidPrice ?? null;
+    const basisBps =
+      resolvedSpot !== null && markPrice !== null
+        ? normalizeZero(((markPrice - resolvedSpot) / resolvedSpot) * BPS_PER_UNIT)
+        : (deepAsset?.basisBps ?? null);
+
+    const liveHourly = isValidNormalizedFunding(hlPred)
+      ? hlPred.hourlyRate
+      : finiteOrNull(hlCtx?.hourlyFundingRate);
+    const liveFundingApr =
+      deepHlVenue?.current?.apr ??
+      (liveHourly !== null ? computeFundingApr(liveHourly) : null);
+    const trailing7dFundingApr = deepHlVenue?.trailing7dApr ?? null;
+    const openInterestUsd =
+      nonNegativeFiniteOrNull(hlCtx?.openInterestUsd) ??
+      deepAsset?.openInterestUsd ??
+      nonNegativeFiniteOrNull(cgUnd?.openInterestUsd);
+    const dayNotionalVolumeUsd = nonNegativeFiniteOrNull(hlCtx?.dayNotionalVolumeUsd);
+    const oiChange24hPct = finiteOrNull(cgUnd?.oiChange24hPct) ?? deepAsset?.oiChange24hPct ?? null;
+
+    // Only emit entries that have at least one live market field (zero fabricated rows)
+    if (resolvedSpot === null && markPrice === null && liveFundingApr === null) {
+      continue;
+    }
+
+    longTailScanner.push({
+      symbol: sym,
+      name: cfg.name,
+      tier: cfg.tier,
+      solanaMint: cfg.solanaMint,
+      hyperliquidCoin: cfg.hyperliquidCoin,
+      hyperliquidPriceScale: cfg.hyperliquidPriceScale,
+      spotMidPrice: resolvedSpot,
+      perpMarkPrice: markPrice,
+      basisBps,
+      liveFundingApr,
+      trailing7dFundingApr,
+      openInterestUsd,
+      dayNotionalVolumeUsd,
+      oiChange24hPct,
+      marketCapUsd: finiteOrNull(cgMega?.marketCapUsd),
+      priceChange24hPct: finiteOrNull(cgMega?.priceChange24hPct),
+      hasDeepQuotes: deepSet.has(sym),
+      verdictLabel: deepVerdict10k2x?.label ?? null,
+      gtScore: safety?.gtScore ?? null,
+      spotRiskFlagged: safety ? !safety.passed : false,
+    });
+  }
+
+  // Sort scanner: positive live funding first (by OI desc), then negative/neutral by OI desc
+  longTailScanner.sort((a, b) => {
+    const aPos = (a.liveFundingApr ?? -Infinity) > 0 ? 1 : 0;
+    const bPos = (b.liveFundingApr ?? -Infinity) > 0 ? 1 : 0;
+    if (aPos !== bPos) return bPos - aPos;
+    const aApr = a.liveFundingApr ?? -Infinity;
+    const bApr = b.liveFundingApr ?? -Infinity;
+    if (Math.abs(aApr - bApr) > 0.005) return bApr - aApr;
+    return (b.openInterestUsd ?? 0) - (a.openInterestUsd ?? 0);
+  });
+
   return {
     updatedAt: nowMs,
     stale: false,
@@ -761,5 +1076,7 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     quotes,
     venues,
     verdicts,
+    ...(longTailScanner.length > 0 ? { longTailScanner } : {}),
+    ...(Object.keys(spotSafetyByAsset).length > 0 ? { spotSafetyByAsset } : {}),
   };
 }

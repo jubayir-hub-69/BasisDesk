@@ -96,11 +96,11 @@ export function MatrixTable({
         <thead>
           <tr>
             <th scope="col">Asset</th>
-            <th scope="col">Funding (7d avg / now)</th>
-            <th scope="col">Trading costs</th>
+            <th scope="col">Funding (7d / now)</th>
+            <th scope="col">Costs</th>
             <th scope="col">Breakeven</th>
             <th scope="col">Profit ({horizonDays}d)</th>
-            <th scope="col">Liquidation</th>
+            <th scope="col">Liq.</th>
             <th scope="col">Verdict</th>
             <th scope="col" className="text-right">
               Actions
@@ -121,20 +121,20 @@ export function MatrixTable({
               <tr key={row.symbol} className={isFeatured ? 'bg-[#1b2a3d]/40' : undefined}>
                 {/* Asset */}
                 <th scope="row" className="whitespace-nowrap">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-1.5">
                       {onSelectAsset ? (
                         <button
                           type="button"
                           onClick={() => onSelectAsset(row.symbol)}
-                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-left text-[15px] font-bold text-[#e8edf3] hover:text-[#3ea6ff]"
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-left text-[14px] font-bold text-[#e8edf3] hover:text-[#3ea6ff]"
                           title={`Show ${row.symbol} in Your result above`}
                         >
                           <span>{row.symbol}</span>
                           <span className="font-normal text-[#9aa7b6]">{cfg.name}</span>
                         </button>
                       ) : (
-                        <span className="text-[15px] font-bold text-[#e8edf3]">
+                        <span className="text-[14px] font-bold text-[#e8edf3]">
                           {row.symbol}{' '}
                           <span className="font-normal text-[#9aa7b6]">{cfg.name}</span>
                         </span>
@@ -142,18 +142,15 @@ export function MatrixTable({
                       {isScaledContract ? (
                         <span
                           title={`Hyperliquid trades as ${hlCoin} (${priceScale}× contract). Normalized per 1 ${row.symbol} spot token.`}
-                          className="bd-num rounded-[7px] border border-[#1f2733] bg-[#0b0f14] px-2 py-0.5 text-[11px] font-medium text-[#9aa7b6]"
+                          className="bd-num rounded-[6px] border border-[#1f2733] bg-[#0b0f14] px-1.5 py-0.5 text-[10px] font-medium text-[#9aa7b6]"
                         >
                           {hlCoin} {priceScale}×
                         </span>
                       ) : null}
                     </div>
-                    <div className="bd-num text-[12px] text-[#9aa7b6]">
-                      Spot {formatPrice(row.asset?.spotMidPrice)} · Perp{' '}
-                      {formatPrice(row.asset?.perpMarkPrice)}
-                    </div>
-                    <div className="bd-num text-[12px] text-[#9aa7b6]">
-                      Basis{' '}
+                    <div className="bd-num text-[11px] text-[#9aa7b6]">
+                      {formatPrice(row.asset?.spotMidPrice)} / {formatPrice(row.asset?.perpMarkPrice)}{' '}
+                      ·{' '}
                       <span className={signedColor(row.asset?.basisBps ?? null)}>
                         {formatBps(row.asset?.basisBps, { signed: true })}
                       </span>
@@ -163,11 +160,11 @@ export function MatrixTable({
 
                 {/* Funding */}
                 <td className="whitespace-nowrap">
-                  <div className="bd-num flex items-baseline gap-2.5">
-                    <span className={`text-[15px] font-semibold ${signedColor(row.trailing7dFundingApr)}`}>
+                  <div className="bd-num flex items-baseline gap-2">
+                    <span className={`text-[14px] font-semibold ${signedColor(row.trailing7dFundingApr)}`}>
                       {formatApr(row.trailing7dFundingApr)}
                     </span>
-                    <span className="text-[13px] text-[#9aa7b6]">
+                    <span className="text-[12px] text-[#9aa7b6]">
                       now{' '}
                       <span className={signedColor(row.currentFundingApr)}>
                         {formatApr(row.currentFundingApr)}
@@ -178,19 +175,24 @@ export function MatrixTable({
                 </td>
 
                 {/* Costs */}
-                <td className="whitespace-nowrap">
-                  <div className="bd-num text-[15px] font-semibold text-[#e8edf3]">
+                <td>
+                  <div className="bd-num whitespace-nowrap text-[14px] font-semibold text-[#e8edf3]">
                     {formatUsd(row.totalFrictionUsd)}
+                    {row.totalFrictionBps !== null ? (
+                      <span className="ml-1.5 text-[11px] font-normal text-[#9aa7b6]">
+                        ({formatBps(row.totalFrictionBps)})
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="bd-num text-[12px] text-[#9aa7b6]">
+                  <div className="bd-num text-[11px] leading-snug text-[#9aa7b6]">
                     {row.totalFrictionUsd !== null
-                      ? `${formatBps(row.totalFrictionBps)} · spot ${formatUsd(row.spotCostUsd)} + perp ${formatUsd(row.perpTotalUsd)}${row.fixedCostUsd > 0 ? ` + fixed ${formatUsd(row.fixedCostUsd)}` : ''}`
+                      ? `spot ${formatUsd(row.spotCostUsd)} · perp ${formatUsd(row.perpTotalUsd)}${row.fixedCostUsd > 0 ? ` · fix ${formatUsd(row.fixedCostUsd)}` : ''}`
                       : 'Spot quote unavailable'}
                   </div>
                   {row.perpSlippageSource ? (
                     <div className="mt-1">
                       <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap ${
                           row.perpSlippageSource === 'orderbook'
                             ? 'bg-[#0f2a22] text-[#34d399]'
                             : 'bg-[#241d0c] text-[#fcd679]'
@@ -198,7 +200,9 @@ export function MatrixTable({
                       >
                         {row.perpSlippageSource === 'orderbook'
                           ? 'L2 Orderbook'
-                          : '2 bps assumption'}
+                          : row.perpSlippageSource === 'insufficient_depth'
+                            ? 'Insufficient L2 depth'
+                            : '2 bps assumption'}
                       </span>
                     </div>
                   ) : null}
@@ -206,22 +210,22 @@ export function MatrixTable({
 
                 {/* Breakeven */}
                 <td className="whitespace-nowrap">
-                  <div className="bd-num text-[15px] font-semibold text-[#e8edf3]">
-                    {row.breakevenDays !== null ? `${row.breakevenDays.toFixed(1)} days` : EM_DASH}
+                  <div className="bd-num text-[14px] font-semibold text-[#e8edf3]">
+                    {row.breakevenDays !== null ? `${row.breakevenDays.toFixed(1)}d` : EM_DASH}
                   </div>
-                  <div className="bd-num text-[12px] text-[#9aa7b6]">
+                  <div className="bd-num text-[11px] text-[#9aa7b6]">
                     {row.dailyFundingUsd !== null
-                      ? `${formatUsd(row.dailyFundingUsd, { signed: true })}/day`
+                      ? `${formatUsd(row.dailyFundingUsd, { signed: true })}/d`
                       : EM_DASH}
                   </div>
                 </td>
 
                 {/* Net profit */}
                 <td className="whitespace-nowrap">
-                  <div className={`bd-num text-[15px] font-semibold ${signedColor(row.netCarryUsd)}`}>
+                  <div className={`bd-num text-[14px] font-semibold ${signedColor(row.netCarryUsd)}`}>
                     {formatUsd(row.netCarryUsd, { signed: true })}
                   </div>
-                  <div className="bd-num text-[12px] text-[#9aa7b6]">
+                  <div className="bd-num text-[11px] text-[#9aa7b6]">
                     {formatPct(row.returnOnCapital, { signed: true })} ·{' '}
                     {formatApr(row.annualizedRoc)}/yr
                   </div>
@@ -229,41 +233,53 @@ export function MatrixTable({
 
                 {/* Liquidation */}
                 <td className="whitespace-nowrap">
-                  <div className="bd-num text-[15px] font-semibold text-[#e8edf3]">
+                  <div className="bd-num text-[14px] font-semibold text-[#e8edf3]">
                     {formatPctPoints(row.liquidationRisePct, { digits: 1, signed: true })}
                   </div>
-                  <div className="bd-num text-[12px] text-[#9aa7b6]">at {leverage}x</div>
+                  <div className="bd-num text-[11px] text-[#9aa7b6]">at {leverage}x</div>
                 </td>
 
                 {/* Verdict */}
-                <td>
-                  <VerdictBadge label={row.verdictLabel} ruleFired={row.ruleFired} showRule />
+                <td className="max-w-[210px]">
+                  <VerdictBadge
+                    label={row.verdictLabel}
+                    ruleFired={row.ruleFired}
+                    showRule
+                    showComputedInline={false}
+                  />
                 </td>
 
                 {/* Actions */}
                 <td className="whitespace-nowrap text-right">
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="flex flex-col items-end gap-1">
                     <Link
                       href={detailHref}
-                      className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#2a3647] px-3 text-[13px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]"
+                      className="inline-flex min-h-[38px] items-center rounded-[8px] border border-[#2a3647] px-2.5 text-[12.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]"
                     >
-                      See breakdown
+                      Breakdown
                     </Link>
-                    <Link
-                      href={blotterHref}
-                      className="inline-flex min-h-[44px] items-center px-2 text-[13px] font-medium text-[#3ea6ff] hover:underline"
-                    >
-                      Paper trade
-                    </Link>
-                    {onSwapSpot ? (
-                      <button
-                        type="button"
-                        onClick={() => onSwapSpot(row.symbol)}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+                    <div className="flex items-center gap-2 text-[12px]">
+                      <Link
+                        href={blotterHref}
+                        className="font-medium text-[#3ea6ff] hover:underline"
                       >
-                        Swap spot
-                      </button>
-                    ) : null}
+                        Paper
+                      </Link>
+                      {onSwapSpot ? (
+                        <>
+                          <span className="text-[#2a3647]" aria-hidden="true">
+                            ·
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onSwapSpot(row.symbol)}
+                            className="cursor-pointer font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+                          >
+                            Swap
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
                   </div>
                 </td>
               </tr>

@@ -294,7 +294,10 @@ function SpotSwapBody({
 
   const walletUsdc = balances?.usdcBalance ?? null;
   const walletSol = balances?.solBalance ?? null;
-  const walletAssetToken = balances?.tokens[asset] ?? null;
+  const walletAssetToken =
+    balances && asset in balances.tokens
+      ? balances.tokens[asset as keyof typeof balances.tokens]
+      : null;
 
   const hasSignableTx = Boolean(liveQuote?.transaction && !liveQuote.errorMessage);
   const canSign =
@@ -654,7 +657,10 @@ function SpotSwapBody({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Select spot asset">
             {ASSETS.map((sym) => {
               const selected = sym === asset;
-              const held = balances?.tokens[sym]?.amount ?? null;
+              const held =
+                balances && sym in balances.tokens
+                  ? (balances.tokens[sym as keyof typeof balances.tokens]?.amount ?? null)
+                  : null;
               return (
                 <button
                   key={sym}
@@ -753,6 +759,28 @@ function SpotSwapBody({
                   </button>
                 );
               })}
+              {initialRequest.matrixSizeUsd &&
+              !SIZE_PRESETS_USD.includes(initialRequest.matrixSizeUsd) ? (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  aria-pressed={amountValid && parsedAmount === initialRequest.matrixSizeUsd}
+                  onClick={() =>
+                    updateOrderParam(
+                      () => setAmountInput(String(initialRequest.matrixSizeUsd)),
+                      true,
+                    )
+                  }
+                  className={`min-h-[44px] cursor-pointer rounded-[7px] px-3 text-[13px] font-semibold tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-50 ${
+                    amountValid && parsedAmount === initialRequest.matrixSizeUsd
+                      ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                      : 'bg-transparent text-[#3ea6ff] hover:bg-[#1b2a3d]/50'
+                  }`}
+                  title="Fill selected Carry Matrix notional size (triggers >= $500 confirmation guard)"
+                >
+                  Sync matrix (${initialRequest.matrixSizeUsd.toLocaleString('en-US')})
+                </button>
+              ) : null}
             </div>
 
             <div className="relative min-w-[130px] flex-1">

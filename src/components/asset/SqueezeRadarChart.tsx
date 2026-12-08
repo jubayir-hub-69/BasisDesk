@@ -29,6 +29,10 @@ interface SqueezeRadarChartProps {
   openInterestUsd: number | null;
   /** Identifies whether `openInterestUsd` came from Hyperliquid single-venue OI or CoinGecko aggregate fallback. */
   openInterestSource?: 'hyperliquid' | 'coingecko';
+  /** Canonical 7-day trailing APR (decimal fraction) from matrix snapshot for exact header/table parity. */
+  trailing7dApr?: number | null;
+  /** Canonical 7-day trailing sample count (e.g. 168 hourly prints) from matrix snapshot. */
+  trailing7dSampleCount?: number | null;
 }
 
 const VB_W = 920;
@@ -75,6 +79,8 @@ export function SqueezeRadarChart({
   oiChange1hPct,
   openInterestUsd,
   openInterestSource = 'hyperliquid',
+  trailing7dApr = null,
+  trailing7dSampleCount = null,
 }: SqueezeRadarChartProps) {
   const uid = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -100,8 +106,19 @@ export function SqueezeRadarChart({
     const sorted = [...aprs].sort((a, b) => a - b);
     const p95 = percentileOf(sorted, DEFAULT_FUNDING_PERCENTILE_THRESHOLD);
 
-    const trailing = computeTrailingAverageHourlyRate(points, 168, t1);
-    const trailingAprPct = trailing.averageApr !== null ? trailing.averageApr * 100 : null;
+    // Strict 168-print 7d window (ts > t1 - 168h) avoids off-by-one 169th boundary print,
+    // and prefers canonical matrix 7d average when passed so header, table, and chart match identically.
+    const strict7dPoints = points.filter((p) => p.ts > t1 - 168 * 3_600_000 && p.ts <= t1);
+    const localTrailing = computeTrailingAverageHourlyRate(strict7dPoints, 168, t1);
+    const trailingAprPct = isNum(trailing7dApr)
+      ? trailing7dApr * 100
+      : localTrailing.averageApr !== null
+        ? localTrailing.averageApr * 100
+        : null;
+    const trailingCount =
+      isNum(trailing7dSampleCount) && trailing7dSampleCount > 0
+        ? trailing7dSampleCount
+        : localTrailing.count;
 
     let lo = Math.min(0, ...aprs);
     let hi = Math.max(0, ...aprs);
@@ -138,7 +155,7 @@ export function SqueezeRadarChart({
       t1,
       p95,
       trailingAprPct,
-      trailingCount: trailing.count,
+      trailingCount,
       ticks,
       x,
       y,
@@ -151,7 +168,7 @@ export function SqueezeRadarChart({
       p95Y: p95 !== null ? y(p95) : null,
       trailingY: trailingAprPct !== null ? y(trailingAprPct) : null,
     };
-  }, [points]);
+  }, [points, trailing7dApr, trailing7dSampleCount]);
 
   const indexFromClientX = useCallback(
     (clientX: number): number | null => {

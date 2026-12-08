@@ -2,13 +2,15 @@ import {
   ASSET_REGISTRY,
   getAssetByCoinGeckoBinanceSymbol,
   getAssetByCoinGeckoHyperliquidSymbol,
+  getAssetByCoinGeckoId,
+  getAssetByCoinGeckoPacificaSymbol,
   getAssetByCoinGeckoUnderlyingId,
   getAssetBySolanaMint,
 } from '@/lib/assets';
 import { getServerEnv, requireEnvKey } from '@/lib/env';
 import { coingeckoFundingRateToFraction } from '@/lib/math';
 import { recordApiCall, type RedisLedgerClient } from '@/lib/redis';
-import { ASSETS, type ApiLedgerEntry, type AssetSymbol } from '@/lib/types';
+import { ALL_TRACKED_ASSETS, type ApiLedgerEntry, type AssetSymbol } from '@/lib/types';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -68,8 +70,8 @@ interface RawCoinGeckoOnchainMultiResponse {
 
 export interface CoinGeckoDerivativeTickerSnapshot {
   asset: AssetSymbol;
-  venue: 'hyperliquid' | 'binance';
-  exchangeId: 'hyperliquid' | 'binance_futures';
+  venue: 'hyperliquid' | 'binance' | 'pacifica';
+  exchangeId: 'hyperliquid' | 'binance_futures' | 'pacifica';
   symbol: string;
   base: string | null;
   target: string | null;
@@ -99,8 +101,28 @@ export interface CoinGeckoDerivativeTickerSnapshot {
 export interface CoinGeckoDerivativesResult {
   fetchedAt: number;
   byAsset: Partial<
-    Record<AssetSymbol, Partial<Record<'hyperliquid' | 'binance', CoinGeckoDerivativeTickerSnapshot>>>
+    Record<
+      AssetSymbol,
+      Partial<Record<'hyperliquid' | 'binance' | 'pacifica', CoinGeckoDerivativeTickerSnapshot>>
+    >
   >;
+}
+
+export interface CoinGeckoMegafilterTokenSnapshot {
+  asset: AssetSymbol;
+  coingeckoId: string;
+  symbol: string;
+  name: string;
+  currentPrice: number | null;
+  marketCapUsd: number | null;
+  totalVolume24hUsd: number | null;
+  priceChange24hPct: number | null;
+}
+
+export interface CoinGeckoSolanaMegafilterResult {
+  fetchedAt: number;
+  byAsset: Partial<Record<AssetSymbol, CoinGeckoMegafilterTokenSnapshot>>;
+  totalScreenedCoins: number;
 }
 
 export interface CoinGeckoUnderlyingSnapshot {
@@ -279,8 +301,8 @@ async function fetchCoinGeckoJson<T>(
 
 function parseExchangeTickers(
   rawResponse: unknown,
-  exchangeId: 'hyperliquid' | 'binance_futures',
-  venue: 'hyperliquid' | 'binance',
+  exchangeId: 'hyperliquid' | 'binance_futures' | 'pacifica',
+  venue: 'hyperliquid' | 'binance' | 'pacifica',
 ): CoinGeckoDerivativeTickerSnapshot[] {
   if (!rawResponse || typeof rawResponse !== 'object') {
     throw new Error(`CoinGecko /derivatives/exchanges/${exchangeId} response was not an object`);
@@ -307,7 +329,9 @@ function parseExchangeTickers(
     const assetCfg =
       exchangeId === 'hyperliquid'
         ? getAssetByCoinGeckoHyperliquidSymbol(ticker.symbol)
-        : getAssetByCoinGeckoBinanceSymbol(ticker.symbol);
+        : exchangeId === 'pacifica'
+          ? getAssetByCoinGeckoPacificaSymbol(ticker.symbol)
+          : getAssetByCoinGeckoBinanceSymbol(ticker.symbol);
 
     if (!assetCfg) {
       continue;
@@ -390,6 +414,82 @@ export async function fetchCoinGeckoDerivatives(
 }
 
 /**
+ * Fetch live unexpired perpetual tickers from **Pacifica** (Solana-native perpetual DEX,
+ * 1-hour settlement interval) via CoinGecko Pro `/derivatives/exchanges/pacifica?include_tickers=unexpired`.
+ */
+export async function fetchCoinGeckoPacificaDerivatives(
+  redis?: RedisLedgerClient | null,
+): Promise<Partial<Record<AssetSymbol, CoinGeckoDerivativeTickerSnapshot>>> {
+  const raw = await fetchCoinGeckoJson<unknown>(
+    '/derivatives/exchanges/pacifica?include_tickers=unexpired',
+    redis,
+  );
+  const tickers = parseExchangeTickers(raw, 'pacifica', 'pacifica');
+  const byAsset: Partial<Record<AssetSymbol, CoinGeckoDerivativeTickerSnapshot>> = {};
+  for (const snap of tickers) {
+    byAsset[snap.asset] = snap;
+  }
+  return byAsset;
+}
+
+interface RawMegafilterCoinRow {
+  id?: string;
+  symbol?: string;
+  name?: string;
+  current_price?: number | string | null;
+  market_cap?: number | string | null;
+  total_volume?: number | string | null;
+  price_change_percentage_24h?: number | string | null;
+}
+
+/**
+ * Fetch CoinGecko Pro `/coins/megafilter` scoped to Solana-ecosystem tokens
+ * (`asset_platform_id=solana`, ordered by market cap) to enrich the 27-asset
+ * Long-Tail Scanner with market cap, 24h volume, and 24h price change in 1 call.
+ */
+export async function fetchCoinGeckoSolanaMegafilter(
+  redis?: RedisLedgerClient | null,
+): Promise<CoinGeckoSolanaMegafilterResult> {
+  const raw = await fetchCoinGeckoJson<unknown>(
+    '/coins/megafilter?vs_currency=usd&asset_platform_id=solana&order=market_cap_desc&per_page=100&page=1',
+    redis,
+  );
+
+  const rows: RawMegafilterCoinRow[] = Array.isArray(raw)
+    ? (raw as RawMegafilterCoinRow[])
+    : raw && typeof raw === 'object' && Array.isArray((raw as { data?: unknown }).data)
+      ? ((raw as { data: RawMegafilterCoinRow[] }).data)
+      : [];
+
+  const byAsset: Partial<Record<AssetSymbol, CoinGeckoMegafilterTokenSnapshot>> = {};
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || typeof row.id !== 'string') {
+      continue;
+    }
+    const cfg = getAssetByCoinGeckoId(row.id);
+    if (!cfg) {
+      continue;
+    }
+    byAsset[cfg.symbol] = {
+      asset: cfg.symbol,
+      coingeckoId: row.id,
+      symbol: typeof row.symbol === 'string' ? row.symbol.toUpperCase() : cfg.symbol,
+      name: typeof row.name === 'string' ? row.name : cfg.name,
+      currentPrice: parseFiniteNumber(row.current_price),
+      marketCapUsd: parseFiniteNumber(row.market_cap),
+      totalVolume24hUsd: parseFiniteNumber(row.total_volume),
+      priceChange24hPct: parseFiniteNumber(row.price_change_percentage_24h),
+    };
+  }
+
+  return {
+    fetchedAt: Date.now(),
+    byAsset,
+    totalScreenedCoins: rows.length,
+  };
+}
+
+/**
  * Fetch CoinGecko Pro `/derivatives/underlyings?per_page=250&page=1` (1 call for all 4 assets)
  * and match strictly by exact underlying `id` (`solana`, `jupiter-exchange-solana`, `1000bonk`, `dogwifcoin`).
  */
@@ -457,7 +557,8 @@ export async function fetchCoinGeckoUnderlyings(
 }
 
 /**
- * Fetch live Solana on-chain spot USD mid prices for all 4 assets in a single CoinGecko Pro call:
+ * Fetch live Solana on-chain spot USD mid prices for ALL 27 tracked Solana assets in ONE single
+ * CoinGecko Pro call (`27 <= 30` multi-token address cap):
  * `GET /onchain/networks/solana/tokens/multi/{commaSeparatedMints}`.
  *
  * Matches tokens STRICTLY by `attributes.address` (Solana mint address, NOT symbol or `coingecko_coin_id`)
@@ -466,7 +567,7 @@ export async function fetchCoinGeckoUnderlyings(
 export async function fetchCoinGeckoSolanaMidPrices(
   redis?: RedisLedgerClient | null,
 ): Promise<CoinGeckoSolanaMidPricesResult> {
-  const mints = ASSETS.map((symbol) => ASSET_REGISTRY[symbol].solanaMint).join(',');
+  const mints = ALL_TRACKED_ASSETS.map((symbol) => ASSET_REGISTRY[symbol].solanaMint).join(',');
   const raw = await fetchCoinGeckoJson<unknown>(
     `/onchain/networks/solana/tokens/multi/${mints}`,
     redis,

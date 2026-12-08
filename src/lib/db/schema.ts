@@ -4,6 +4,7 @@ export const TABLE_NAMES = [
   'paper_position',
   'paper_funding',
   'matrix_snapshot',
+  'decision_log',
 ] as const;
 
 export type TableName = (typeof TABLE_NAMES)[number];
@@ -72,4 +73,26 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
     updated_at INTEGER NOT NULL,
     payload_json TEXT NOT NULL
   );`,
+
+  `CREATE TABLE IF NOT EXISTS decision_log (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL DEFAULT 'anonymous',
+    ts INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    size_usd REAL NOT NULL,
+    leverage REAL NOT NULL,
+    horizon_days INTEGER NOT NULL,
+    verdict TEXT NOT NULL,
+    rule_fired TEXT NOT NULL,
+    apr_7d REAL,
+    apr_live REAL,
+    friction_bps REAL,
+    gt_score REAL,
+    top10_ex_lp_pct REAL,
+    liquidation_rise_pct REAL,
+    position_id TEXT
+  );`,
+
+  `CREATE INDEX IF NOT EXISTS idx_decision_log_owner_ts ON decision_log(owner_id, ts DESC);`,
 ];

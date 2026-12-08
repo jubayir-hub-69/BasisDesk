@@ -1,11 +1,14 @@
 import {
   getApiLedger,
   getCacheTelemetryCounts,
+  getJson,
   getRedisClient,
   LEDGER_MAX_ENTRIES,
+  REDIS_KEYS,
+  type RedisJsonClient,
   type RedisLedgerClient,
 } from '@/lib/redis';
-import type { ApiLedgerEntry, ApiSource } from '@/lib/types';
+import type { ApiLedgerEntry, ApiSource, CoinGeckoWsTelemetry } from '@/lib/types';
 import { computeAgeSeconds } from './matrix-service';
 
 export const VALID_API_SOURCES: readonly ApiSource[] = [
@@ -45,6 +48,7 @@ export interface LedgerResponsePayload {
   entries: ApiLedgerEntry[];
   stats: LedgerSummaryStats;
   cacheTelemetry?: LedgerCacheTelemetry;
+  wsTelemetry?: CoinGeckoWsTelemetry | null;
   limit: number;
   source: ApiSource | null;
   totalBuffered: number;
@@ -182,9 +186,16 @@ export async function loadApiLedger(
   const source = options.source ?? null;
   const redisClient = options.redis ?? getRedisClient();
 
-  const [allEntries, telemetryCounts] = await Promise.all([
+  const redisWithGet = redisClient as RedisLedgerClient & Partial<RedisJsonClient>;
+  const [allEntries, telemetryCounts, wsTelemetry] = await Promise.all([
     getApiLedger(redisClient, MAX_LEDGER_LIMIT),
     getCacheTelemetryCounts(redisClient),
+    typeof redisWithGet.get === 'function'
+      ? getJson<CoinGeckoWsTelemetry>(
+          redisWithGet as RedisJsonClient,
+          REDIS_KEYS.CG_WS_TELEMETRY,
+        ).catch(() => null)
+      : Promise.resolve(null),
   ]);
   const matching =
     source !== null
@@ -234,6 +245,7 @@ export async function loadApiLedger(
     entries,
     stats,
     cacheTelemetry,
+    wsTelemetry,
     limit,
     source,
     totalBuffered: allEntries.length,

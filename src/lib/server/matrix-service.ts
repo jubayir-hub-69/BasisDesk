@@ -1,3 +1,12 @@
+import { ASSET_REGISTRY, isDeepAssetSymbol } from '@/lib/assets';
+import {
+  fetchCoinGeckoSpotSafety,
+  fetchHyperliquidFundingHistory,
+  fetchHyperliquidL2Book,
+  fetchHyperliquidMetaAndAssetCtxs,
+  fetchJupiterCarryQuote,
+  type JupiterRedisClient,
+} from '@/lib/clients';
 import {
   getDbClient,
   getFundingRange,
@@ -6,22 +15,40 @@ import {
   type DbClient,
 } from '@/lib/db';
 import {
+  BPS_PER_UNIT,
+  computeCapitalRequiredUsd,
+  computeCarryAnalysis,
+  computeFundingApr,
+  computeJupiterImpliedMidPair,
+  computeShortLiquidationPriceRiseFraction,
   computeSpotRoundTripFromBps,
   computeStressTable,
+  computeTotalFriction,
+  computeTrailingAverageHourlyRate,
+  DEFAULT_PERP_SLIPPAGE,
   DEFAULT_PRICE_SHOCKS,
+  DEFAULT_TRAILING_WINDOW_HOURS,
+  evaluateCarryVerdict,
+  normalizeFundingRate,
   resolveMaintenanceMarginRate,
   type StressTableRow,
 } from '@/lib/math';
 import {
+  cgSafetyKey,
   getJson,
   getRedisClient,
+  jupQuoteKey,
+  onDemandAssetKey,
   pctKey,
   recordCacheTelemetry,
   REDIS_KEYS,
+  REDIS_TTLS_SEC,
+  setJson,
   type RedisJsonClient,
+  type RedisLedgerClient,
 } from '@/lib/redis';
 import {
-  ASSETS,
+  ALL_TRACKED_ASSETS,
   STANDARD_LEVERAGES,
   STANDARD_SIZES_USD,
   type AssetSymbol,
@@ -32,7 +59,9 @@ import {
   type MatrixSnapshotPayload,
   type MatrixVenueSnapshot,
   type MatrixVerdictSnapshot,
+  type PerpSlippageSource,
   type QuoteSnapshotRow,
+  type SpotSafetySnapshot,
   type StandardSizeUsd,
   type VenueId,
 } from '@/lib/types';
@@ -59,6 +88,10 @@ export interface LoadAssetDetailOptions {
   redis?: RedisJsonClient | null;
   db?: DbClient | null;
   nowMs?: number;
+  /** Optional size tier for on-demand Tier-1 long-tail Jupiter quoting (defaults to 10000). */
+  requestedSizeUsd?: StandardSizeUsd;
+  /** When true (API route), allows live on-demand safety gate & Tier-1 long-tail hydration. */
+  allowOnDemandFetch?: boolean;
 }
 
 export interface CachedPercentilePayload {
@@ -84,6 +117,8 @@ export interface AssetDetailPayload {
   dataSource: MatrixDataSource;
   sourceTimestamps?: MatrixSnapshotPayload['sourceTimestamps'];
   percentileCache?: CachedPercentilePayload | null;
+  spotSafety?: SpotSafetySnapshot | null;
+  isOnDemandTier1?: boolean;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -101,12 +136,11 @@ export function computeAgeSeconds(updatedAt: number, nowMs: number = Date.now())
 }
 
 /**
- * Validate raw input against supported canonical assets (`SOL`, `JUP`, `BONK`, `WIF`)
- * case-insensitively.
+ * Validate raw input against all 27 tracked Solana-ecosystem perp assets case-insensitively.
  */
 export function normalizeAssetSymbol(raw: string): AssetSymbol | null {
   const normalized = raw.trim().toUpperCase();
-  return (ASSETS as readonly string[]).includes(normalized)
+  return (ALL_TRACKED_ASSETS as readonly string[]).includes(normalized)
     ? (normalized as AssetSymbol)
     : null;
 }
@@ -355,6 +389,20 @@ export async function loadAssetDetail(
   const redisClient = resolveOptionalRedisClient(options.redis);
   const dbClient = resolveOptionalDbClient(options.db);
 
+  // Tier-1 scanner-only long-tail asset: hydrate live on-demand with Redis caching & rl:jup <= 1 RPS
+  if (!isDeepAssetSymbol(symbol) && !matrix.payload.assets[symbol]) {
+    if (!options.allowOnDemandFetch) {
+      return null;
+    }
+    return loadOnDemandTier1AssetDetail({
+      symbol,
+      matrix,
+      redis: redisClient,
+      nowMs,
+      requestedSizeUsd: options.requestedSizeUsd ?? 10000,
+    });
+  }
+
   const rawAsset = matrix.payload.assets[symbol] ?? null;
   let asset: MatrixAssetSnapshot | null = rawAsset ? { ...rawAsset } : null;
 
@@ -378,7 +426,7 @@ export async function loadAssetDetail(
   const verdicts = matrix.payload.verdicts[symbol] ?? {};
 
   // Parallel read-only enrichment from Turso (30d HL history + missing/stale quotes)
-  // and Redis (`pct:{symbol}`), all safely isolated so secondary failures never break the response.
+  // and Redis (`pct:{symbol}`, `cg:safety:{symbol}`), all safely isolated.
   const fundingHistoryPromise: Promise<FundingSnapshotRow[]> = dbClient
     ? getFundingRange(dbClient, symbol, 'hyperliquid', nowMs - THIRTY_DAYS_MS, nowMs).catch(
         () => [],
@@ -390,6 +438,13 @@ export async function loadAssetDetail(
         .then(parseCachedPercentile)
         .catch(() => null)
     : Promise.resolve(null);
+
+  const cachedSafetyPromise: Promise<SpotSafetySnapshot | null> =
+    matrix.payload.spotSafetyByAsset?.[symbol]
+      ? Promise.resolve(matrix.payload.spotSafetyByAsset[symbol] ?? null)
+      : redisClient
+        ? getJson<SpotSafetySnapshot>(redisClient, cgSafetyKey(symbol)).catch(() => null)
+        : Promise.resolve(null);
 
   const sizesNeedingQuoteCheck = dbClient
     ? STANDARD_SIZES_USD.filter((sizeUsd) => {
@@ -411,9 +466,10 @@ export async function loadAssetDetail(
     }),
   );
 
-  const [fundingHistory30d, percentileCache, tursoQuotePairs] = await Promise.all([
+  const [fundingHistory30d, percentileCache, spotSafety, tursoQuotePairs] = await Promise.all([
     fundingHistoryPromise,
     pctCachePromise,
+    cachedSafetyPromise,
     tursoQuotePairsPromise,
   ]);
 
@@ -487,5 +543,354 @@ export async function loadAssetDetail(
       ? { sourceTimestamps: matrix.payload.sourceTimestamps }
       : {}),
     percentileCache,
+    spotSafety,
+    isOnDemandTier1: false,
   };
+}
+
+/**
+ * On-demand live loader for Tier-1 screened long-tail Solana perps not precomputed
+ * in the 10-asset Tier-2 background Jupiter loop. Strictly rate-limited via `rl:jup`
+ * and cached in Redis (`asset:ondemand:{symbol}`, 180s TTL).
+ */
+async function loadOnDemandTier1AssetDetail(params: {
+  symbol: AssetSymbol;
+  matrix: LoadedMatrixResult;
+  redis: RedisJsonClient | null;
+  nowMs: number;
+  requestedSizeUsd: StandardSizeUsd;
+}): Promise<AssetDetailPayload | null> {
+  const { symbol, matrix, redis, nowMs, requestedSizeUsd } = params;
+  const cfg = ASSET_REGISTRY[symbol];
+  const cacheKey = onDemandAssetKey(symbol);
+
+  if (redis) {
+    const cached = await getJson<AssetDetailPayload>(redis, cacheKey).catch(() => null);
+    if (
+      cached &&
+      cached.symbol === symbol &&
+      cached.quotes[requestedSizeUsd]?.buy &&
+      cached.quotes[requestedSizeUsd]?.sell
+    ) {
+      return {
+        ...cached,
+        ageSeconds: computeAgeSeconds(cached.updatedAt, nowMs),
+      };
+    }
+  }
+
+  const scannerRow = matrix.payload.longTailScanner?.find((row) => row.symbol === symbol) ?? null;
+  const ledgerRedis = redis as (RedisJsonClient & Partial<RedisLedgerClient>) | null;
+
+  const [hlMetaCtx, l2Book, fundingHistory30d, spotSafety] = await Promise.all([
+    fetchHyperliquidMetaAndAssetCtxs(
+      ledgerRedis && typeof ledgerRedis.pipeline === 'function'
+        ? (ledgerRedis as RedisLedgerClient)
+        : null,
+    ).catch(() => null),
+    fetchHyperliquidL2Book(
+      symbol,
+      ledgerRedis && typeof ledgerRedis.pipeline === 'function'
+        ? (ledgerRedis as RedisLedgerClient)
+        : null,
+    ).catch(() => null),
+    fetchHyperliquidFundingHistory(
+      symbol,
+      nowMs - THIRTY_DAYS_MS,
+      nowMs,
+      ledgerRedis && typeof ledgerRedis.pipeline === 'function'
+        ? (ledgerRedis as RedisLedgerClient)
+        : null,
+    ).catch(() => []),
+    fetchCoinGeckoSpotSafety(symbol, ledgerRedis).catch(() => null),
+  ]);
+
+  const hlCtx = hlMetaCtx?.assetCtxs?.[symbol] ?? null;
+  const hlMeta = hlMetaCtx?.meta?.[symbol] ?? null;
+  const spotMidPrice = scannerRow?.spotMidPrice ?? null;
+  const perpMarkPrice = hlCtx?.markPrice ?? scannerRow?.perpMarkPrice ?? null;
+  const perpOraclePrice = hlCtx?.oraclePrice ?? null;
+
+  if (spotMidPrice === null && perpMarkPrice === null) {
+    return null;
+  }
+
+  const basisBps =
+    spotMidPrice !== null && perpMarkPrice !== null
+      ? ((perpMarkPrice - spotMidPrice) / spotMidPrice) * BPS_PER_UNIT
+      : (scannerRow?.basisBps ?? null);
+
+  const marginTiers = hlMeta?.marginTiers ?? hlCtx?.marginTiers ?? [];
+  const currentHourlyRate =
+    hlCtx?.fundingHourlyRate ??
+    (scannerRow?.liveFundingApr != null ? scannerRow.liveFundingApr / (24 * 365) : null);
+
+  const trailing7d = computeTrailingAverageHourlyRate(
+    fundingHistory30d,
+    DEFAULT_TRAILING_WINDOW_HOURS,
+    nowMs,
+  );
+
+  // Compute empirical 30d percentile directly from the 30d history prints
+  let fundingPercentile30d: number | null = null;
+  if (currentHourlyRate !== null && fundingHistory30d.length > 0) {
+    let lte = 0;
+    for (const row of fundingHistory30d) {
+      if (row.hourlyRate <= currentHourlyRate) lte += 1;
+    }
+    fundingPercentile30d = Number(((lte / fundingHistory30d.length) * 100).toFixed(2));
+  }
+
+  const perpSlippageBpsBySize: Partial<Record<StandardSizeUsd, number>> = {};
+  const perpSlippageSourceBySize: Partial<Record<StandardSizeUsd, PerpSlippageSource>> = {};
+  for (const s of STANDARD_SIZES_USD) {
+    const insuff = l2Book?.insufficientDepthBySize[s] ?? false;
+    const rate = insuff
+      ? (l2Book?.conservativeSlippageRateBySize[s] ?? DEFAULT_PERP_SLIPPAGE)
+      : (l2Book?.slippageRateBySize[s] ?? null);
+    if (insuff) {
+      perpSlippageBpsBySize[s] = Math.max(rate ?? DEFAULT_PERP_SLIPPAGE, DEFAULT_PERP_SLIPPAGE) * BPS_PER_UNIT;
+      perpSlippageSourceBySize[s] = 'insufficient_depth';
+    } else if (rate !== null) {
+      perpSlippageBpsBySize[s] = rate * BPS_PER_UNIT;
+      perpSlippageSourceBySize[s] = 'orderbook';
+    } else {
+      perpSlippageBpsBySize[s] = DEFAULT_PERP_SLIPPAGE * BPS_PER_UNIT;
+      perpSlippageSourceBySize[s] = 'assumption_2bps';
+    }
+  }
+
+  const asset: MatrixAssetSnapshot = {
+    symbol,
+    spotMidPrice,
+    perpMarkPrice,
+    perpOraclePrice,
+    basisBps,
+    openInterestUsd: hlCtx?.openInterestUsd ?? scannerRow?.openInterestUsd ?? null,
+    oiChange1hPct: null,
+    oiChange24hPct: scannerRow?.oiChange24hPct ?? null,
+    fundingPercentile30d,
+    marginTiers,
+    perpSlippageBpsBySize,
+    perpSlippageSourceBySize,
+    perpSlippageSource: STANDARD_SIZES_USD.some((s) => perpSlippageSourceBySize[s] === 'insufficient_depth')
+      ? 'insufficient_depth'
+      : STANDARD_SIZES_USD.every((s) => perpSlippageSourceBySize[s] === 'orderbook')
+        ? 'orderbook'
+        : 'assumption_2bps',
+    perpBookDepthUsd: l2Book?.availableDepthUsd ?? null,
+    hyperliquidCoin: cfg.hyperliquidCoin,
+    hyperliquidPriceScale: cfg.hyperliquidPriceScale,
+    updatedAt: nowMs,
+  };
+
+  // On-demand Jupiter V2 quotes strictly through distributed rl:jup for the requested size tier
+  const quotes: Partial<Record<StandardSizeUsd, MatrixQuotePairSnapshot>> = {};
+  const jupRedis = redis as JupiterRedisClient | null;
+  if (spotMidPrice !== null && spotMidPrice > 0 && jupRedis && typeof jupRedis.eval === 'function') {
+    for (const s of STANDARD_SIZES_USD) {
+      const [cachedBuy, cachedSell] = await Promise.all([
+        getJson<QuoteSnapshotRow>(redis!, jupQuoteKey(symbol, s, 'buy')).catch(() => null),
+        getJson<QuoteSnapshotRow>(redis!, jupQuoteKey(symbol, s, 'sell')).catch(() => null),
+      ]);
+      let buy = cachedBuy;
+      let sell = cachedSell;
+
+      if (s === requestedSizeUsd && (!buy || !sell)) {
+        if (!buy) {
+          buy = await fetchJupiterCarryQuote({
+            asset: symbol,
+            sizeUsd: s,
+            side: 'buy',
+            midPrice: spotMidPrice,
+            redis: jupRedis,
+          }).catch(() => null);
+          if (buy) {
+            await setJson(redis!, jupQuoteKey(symbol, s, 'buy'), buy, REDIS_TTLS_SEC.JUP_QUOTE).catch(
+              () => undefined,
+            );
+          }
+        }
+        if (!sell) {
+          sell = await fetchJupiterCarryQuote({
+            asset: symbol,
+            sizeUsd: s,
+            side: 'sell',
+            midPrice: spotMidPrice,
+            redis: jupRedis,
+          }).catch(() => null);
+          if (sell) {
+            await setJson(redis!, jupQuoteKey(symbol, s, 'sell'), sell, REDIS_TTLS_SEC.JUP_QUOTE).catch(
+              () => undefined,
+            );
+          }
+        }
+      }
+
+      if (buy && sell) {
+        const buyInUsdc = Number(buy.inAmount) / 1e6;
+        const buyOutTokens = Number(buy.outAmount) / 10 ** cfg.decimals;
+        const sellInTokens = Number(sell.inAmount) / 10 ** cfg.decimals;
+        const sellOutUsdc = Number(sell.outAmount) / 1e6;
+        if (buyInUsdc > 0 && buyOutTokens > 0 && sellInTokens > 0 && sellOutUsdc > 0) {
+          const imp = computeJupiterImpliedMidPair({
+            notionalUsd: s,
+            buyInUsdc,
+            buyOutTokens,
+            sellInTokens,
+            sellOutUsdc,
+            coingeckoMidPrice: spotMidPrice,
+          });
+          quotes[s] = {
+            sizeUsd: s,
+            buy,
+            sell,
+            roundTripCostBps: imp.roundTripCostBps,
+            roundTripCostUsd: imp.roundTripCostUsd,
+            buyLegCostBps: imp.buyCostBps,
+            sellLegCostBps: imp.sellCostBps,
+            jupiterImpliedMid: imp.jupiterImpliedMid,
+            oracleDivergenceBps: imp.oracleDivergenceBps,
+            updatedAt: Math.max(buy.ts, sell.ts),
+          };
+        }
+      }
+    }
+  }
+
+  const hlCurrent =
+    currentHourlyRate !== null
+      ? normalizeFundingRate({
+          venue: 'hyperliquid',
+          rawRatePerPeriod: currentHourlyRate,
+          intervalHours: 1,
+          ts: nowMs,
+        })
+      : null;
+
+  const venues: Partial<Record<VenueId, MatrixVenueSnapshot>> = {
+    hyperliquid: {
+      venue: 'hyperliquid',
+      current: hlCurrent,
+      trailing7dHourlyRate: trailing7d.averageHourlyRate,
+      trailing7dApr: trailing7d.averageApr,
+      trailing7dSampleCount: trailing7d.count,
+      openInterestUsd: asset.openInterestUsd,
+      oiChange24hPct: asset.oiChange24hPct,
+      fundingPercentile30d,
+      markPrice: perpMarkPrice,
+      oraclePrice: perpOraclePrice,
+    },
+  };
+
+  const verdicts: AssetDetailPayload['verdicts'] = {};
+  for (const s of STANDARD_SIZES_USD) {
+    const pair = quotes[s];
+    const insuff = perpSlippageSourceBySize[s] === 'insufficient_depth';
+    const slipRate =
+      typeof perpSlippageBpsBySize[s] === 'number'
+        ? perpSlippageBpsBySize[s]! / BPS_PER_UNIT
+        : null;
+    const friction =
+      pair?.roundTripCostUsd != null
+        ? computeTotalFriction({
+            notionalUsd: s,
+            spotCostUsd: pair.roundTripCostUsd,
+            orderBookSlippageRate: slipRate,
+            insufficientDepth: insuff,
+          })
+        : null;
+
+    let mmr: number | null = null;
+    if (marginTiers.length > 0) {
+      try {
+        mmr = resolveMaintenanceMarginRate(s, marginTiers);
+      } catch {
+        mmr = null;
+      }
+    }
+
+    const sizeMap: Partial<Record<LeverageTier, MatrixVerdictSnapshot>> = {};
+    for (const lev of STANDARD_LEVERAGES) {
+      const cap = computeCapitalRequiredUsd(s, lev);
+      const liqPct =
+        mmr !== null ? computeShortLiquidationPriceRiseFraction(lev, mmr) * 100 : null;
+      const carry =
+        friction !== null
+          ? computeCarryAnalysis({
+              notionalUsd: s,
+              leverage: lev,
+              totalFrictionUsd: friction.totalFrictionUsd,
+              trailing7dAvgHourlyRate: trailing7d.averageHourlyRate,
+              currentHourlyRate,
+            })
+          : null;
+      const v = evaluateCarryVerdict({
+        trailing7dAvgHourlyRate: trailing7d.averageHourlyRate,
+        breakevenDays: carry?.trailing7d?.breakevenDays ?? null,
+        fundingPercentile30d,
+        oiChange24hPct: asset.oiChange24hPct,
+        currentHourlyRate,
+        insufficientPerpDepth: insuff,
+        availablePerpDepthUsd: asset.perpBookDepthUsd ?? null,
+        notionalUsd: s,
+        spotRiskReasons: spotSafety && !spotSafety.passed ? spotSafety.riskReasons : undefined,
+      });
+      sizeMap[lev] = {
+        sizeUsd: s,
+        leverage: lev,
+        label: v.label,
+        ruleFired: v.ruleFired,
+        breakevenDays: carry?.trailing7d?.breakevenDays ?? null,
+        net30dUsd: carry?.trailing7d?.netCarryUsd ?? null,
+        annualizedRoc: carry?.trailing7d?.annualizedRoc ?? null,
+        dailyFundingUsd: carry?.trailing7d?.dailyFundingUsd ?? null,
+        totalFrictionUsd: friction?.totalFrictionUsd ?? null,
+        liquidationRisePct: liqPct,
+        capitalRequiredUsd: cap,
+        return30d: carry?.trailing7d?.returnOnCapital ?? null,
+        spotCostUsd: friction?.spotCostUsd ?? null,
+        perpFeeUsd: friction?.perpFeeUsd ?? null,
+        perpSlippageUsd: friction?.perpSlippageUsd ?? null,
+        perpSlippageSource: friction?.perpSlippageSource ?? perpSlippageSourceBySize[s],
+        currentFundingApr: currentHourlyRate !== null ? computeFundingApr(currentHourlyRate) : null,
+        trailing7dFundingApr: trailing7d.averageApr,
+        computedBy: v.computedBy,
+        disclaimer: v.disclaimer,
+      };
+    }
+    verdicts[s] = sizeMap;
+  }
+
+  const payload: AssetDetailPayload = {
+    symbol,
+    asset,
+    quotes,
+    venues,
+    verdicts,
+    stressBySize: computeAssetStressBySize(asset),
+    fundingHistory30d,
+    updatedAt: nowMs,
+    ageSeconds: 0,
+    stale: false,
+    dataSource: 'redis',
+    sourceTimestamps: matrix.payload.sourceTimestamps,
+    percentileCache:
+      fundingPercentile30d !== null
+        ? {
+            percentile: fundingPercentile30d,
+            sampleCount: fundingHistory30d.length,
+            windowFromTs: nowMs - THIRTY_DAYS_MS,
+            windowToTs: nowMs,
+          }
+        : null,
+    spotSafety,
+    isOnDemandTier1: true,
+  };
+
+  if (redis) {
+    await setJson(redis, cacheKey, payload, REDIS_TTLS_SEC.ON_DEMAND_ASSET).catch(() => undefined);
+  }
+
+  return payload;
 }

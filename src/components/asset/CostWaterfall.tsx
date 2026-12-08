@@ -8,6 +8,7 @@ import {
   fmtPctFromFraction,
   fmtPrice,
   fmtQty,
+  fmtSignedBps,
   fmtSignedUsd,
   fmtUsd,
   isNum,
@@ -86,20 +87,31 @@ function KV({ k, children }: { k: string; children: ReactNode }) {
   );
 }
 
-function SpotLegBody({ leg }: { leg: SpotLegDetail }) {
+function SpotLegBody({
+  leg,
+  jupiterImpliedMid,
+}: {
+  leg: SpotLegDetail;
+  jupiterImpliedMid: number | null;
+}) {
   return (
     <div className="space-y-0.5">
       <KV k="Quote">
         {fmtQty(leg.inQty)} {leg.inUnit} → {fmtQty(leg.outQty)} {leg.outUnit}
       </KV>
       <KV k="Router">{leg.router ?? DASH}</KV>
-      <KV k="CoinGecko mid">{fmtPrice(leg.midPrice)}</KV>
-      <KV k="Cost vs mid">{fmtBps(leg.costBps)}</KV>
+      <KV k={jupiterImpliedMid !== null ? 'Jupiter implied mid' : 'Reference mid'}>
+        {fmtPrice(jupiterImpliedMid ?? leg.midPrice)}
+      </KV>
+      <KV k={jupiterImpliedMid !== null ? 'Half-spread vs Jup mid' : 'Cost vs mid'}>
+        {fmtBps(leg.costBps)}
+      </KV>
       <KV k="Jupiter feeBps">
         {isNum(leg.feeBps) ? fmtBps(leg.feeBps, 1) : DASH}
       </KV>
       <p className="pt-1 text-[12px] text-[#9aa7b6]">
-        feeBps is already inside the quote — not double-counted.
+        Measured against Jupiter&apos;s own implied mid so buy + sell sum cleanly to 100%. feeBps is
+        already inside the quote — never double-counted.
       </p>
     </div>
   );
@@ -122,11 +134,12 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
   const primary = carry?.trailing7d ?? null;
   const current = carry?.current ?? null;
   const beDays = primary?.breakevenDays ?? null;
+  const effectiveMaxBeDays = Math.min(14, horizonDays);
   const timelineMax = Math.max(horizonDays, 14, beDays !== null ? beDays * 1.08 : 0);
   const bePos = beDays !== null ? Math.min(100, (beDays / timelineMax) * 100) : null;
   const horizonPos = (horizonDays / timelineMax) * 100;
-  const thresholdPos = (14 / timelineMax) * 100;
-  const beWithinHorizon = beDays !== null && beDays <= horizonDays;
+  const thresholdPos = (effectiveMaxBeDays / timelineMax) * 100;
+  const beWithinHorizon = beDays !== null && beDays <= effectiveMaxBeDays;
 
   return (
     <section
@@ -173,14 +186,27 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
                 />
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-[#9aa7b6]">
-              {segments.map((s) => (
-                <span key={s.key} className="inline-flex items-center gap-1.5">
-                  <span className={`h-2 w-2 rounded-full ${s.tone}`} aria-hidden="true" />
-                  <span>{s.label}</span>
-                  <span className="font-medium tabular-nums text-[#e8edf3]">{fmtUsd(s.usd)}</span>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[13px] text-[#9aa7b6]">
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                {segments.map((s) => (
+                  <span key={s.key} className="inline-flex items-center gap-1.5">
+                    <span className={`h-2 w-2 rounded-full ${s.tone}`} aria-hidden="true" />
+                    <span>{s.label}</span>
+                    <span className="font-medium tabular-nums text-[#e8edf3]">{fmtUsd(s.usd)}</span>
+                  </span>
+                ))}
+              </div>
+              {scenario.oracleDivergenceBps !== null ? (
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2733] bg-[#0b0f14] px-2.5 py-0.5 text-[12px] tabular-nums text-[#9aa7b6]"
+                  title="Informational difference between Jupiter's implied mid price and CoinGecko's on-chain spot mid price. Kept separate so it never distorts execution spread legs."
+                >
+                  <span>Spot Oracle Divergence</span>
+                  <strong className="font-semibold text-[#e8edf3]">
+                    {fmtSignedBps(scenario.oracleDivergenceBps)}
+                  </strong>
                 </span>
-              ))}
+              ) : null}
             </div>
           </>
         ) : (
@@ -200,7 +226,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             share={Math.max(0, buyLeg.costUsd) / denom}
             barTone="bg-[#3ea6ff]"
           >
-            <SpotLegBody leg={buyLeg} />
+            <SpotLegBody leg={buyLeg} jupiterImpliedMid={scenario.jupiterImpliedMid} />
           </CostLine>
         ) : (
           <LegDetailRow leg={null} label="Jupiter spot buy leg" />
@@ -214,7 +240,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             share={Math.max(0, sellLeg.costUsd) / denom}
             barTone="bg-[#34d399]"
           >
-            <SpotLegBody leg={sellLeg} />
+            <SpotLegBody leg={sellLeg} jupiterImpliedMid={scenario.jupiterImpliedMid} />
           </CostLine>
         ) : (
           <LegDetailRow leg={null} label="Jupiter spot sell leg" />
@@ -247,7 +273,11 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
                       : 'bg-[#241d0c] text-[#fcd679]'
                   }`}
                 >
-                  {scenario.perpSlippageSource === 'orderbook' ? 'L2 Orderbook' : '2 bps assumption'}
+                  {scenario.perpSlippageSource === 'orderbook'
+                    ? 'L2 Orderbook'
+                    : scenario.perpSlippageSource === 'insufficient_depth'
+                      ? 'Insufficient L2 depth'
+                      : '2 bps assumption'}
                 </span>
               </div>
             </div>
@@ -313,7 +343,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
               <div className="relative mt-2 h-4 text-[12px] tabular-nums text-[#9aa7b6]">
                 <span className="absolute left-0">0d</span>
                 <span className="absolute -translate-x-1/2 text-[#fbbf24]" style={{ left: `${thresholdPos}%` }}>
-                  14d limit
+                  {effectiveMaxBeDays}d limit
                 </span>
                 <span
                   className="absolute -translate-x-full text-[#3ea6ff]"

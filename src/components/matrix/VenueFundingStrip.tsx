@@ -1,8 +1,9 @@
 import type { MatrixVenueSnapshot, VenueId } from '@/lib/types';
 import { formatApr, formatPct, formatTimestampUtc } from '@/components/shell';
 
-const VENUES: ReadonlyArray<{ id: VenueId; short: string; name: string }> = [
+const VENUES: ReadonlyArray<{ id: VenueId; short: string; name: string; optional?: boolean }> = [
   { id: 'hyperliquid', short: 'HL', name: 'Hyperliquid' },
+  { id: 'pacifica', short: 'PAC', name: 'Pacifica (Solana)', optional: true },
   { id: 'binance', short: 'BIN', name: 'Binance' },
   { id: 'bybit', short: 'BYB', name: 'Bybit' },
 ];
@@ -41,9 +42,12 @@ export function VenueFundingStrip({ venues }: VenueFundingStripProps) {
       className="mt-1.5 flex flex-wrap items-center gap-1.5"
       aria-label="Cross-venue normalized current funding APR"
     >
-      {VENUES.map(({ id, short, name }) => {
+      {VENUES.map(({ id, short, name, optional }) => {
         const snapshot = venues?.[id];
         const current = snapshot?.current ?? null;
+        if (optional && !current) {
+          return null;
+        }
         const intervalTag = current ? `${current.intervalHours}h` : null;
         const apr = current ? current.apr : null;
 

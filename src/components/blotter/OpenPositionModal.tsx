@@ -21,6 +21,7 @@ import {
   type AssetSymbol,
   type LeverageTier,
   type MatrixSnapshotPayload,
+  type PerpSlippageSource,
   type QuoteSnapshotRow,
   type StandardSizeUsd,
 } from '@/lib/types';
@@ -52,23 +53,37 @@ function selectClosestBuyQuote(
   matrix: MatrixSnapshotPayload,
   asset: AssetSymbol,
   sizeUsd: number,
-): { matchedSizeUsd: StandardSizeUsd; quote: QuoteSnapshotRow } | null {
+): { matchedSizeUsd: StandardSizeUsd; quote: QuoteSnapshotRow; buyLegCostBps: number } | null {
   const assetQuotes = matrix.quotes[asset];
   if (!assetQuotes) return null;
-  let best: { matchedSizeUsd: StandardSizeUsd; quote: QuoteSnapshotRow; distance: number } | null = null;
+  let best: {
+    matchedSizeUsd: StandardSizeUsd;
+    quote: QuoteSnapshotRow;
+    buyLegCostBps: number;
+    distance: number;
+  } | null = null;
   for (const candidate of STANDARD_SIZES_USD) {
-    const quote = assetQuotes[candidate]?.buy ?? null;
+    const pair = assetQuotes[candidate];
+    const quote = pair?.buy ?? null;
     if (!quote || !isNum(quote.costBps)) continue;
+    const implied =
+      typeof pair?.buyLegCostBps === 'number' && Number.isFinite(pair.buyLegCostBps) && pair.buyLegCostBps >= 0
+        ? pair.buyLegCostBps
+        : quote.costBps < 0 && typeof pair?.roundTripCostBps === 'number' && Number.isFinite(pair.roundTripCostBps)
+          ? Math.max(0, pair.roundTripCostBps) / 2
+          : Math.max(0, quote.costBps);
     const distance = Math.abs(candidate - sizeUsd);
     if (
       best === null ||
       distance < best.distance ||
       (distance === best.distance && candidate > best.matchedSizeUsd)
     ) {
-      best = { matchedSizeUsd: candidate, quote, distance };
+      best = { matchedSizeUsd: candidate, quote, buyLegCostBps: implied, distance };
     }
   }
-  return best ? { matchedSizeUsd: best.matchedSizeUsd, quote: best.quote } : null;
+  return best
+    ? { matchedSizeUsd: best.matchedSizeUsd, quote: best.quote, buyLegCostBps: best.buyLegCostBps }
+    : null;
 }
 
 function closestLeveragePreset(leverage: number): LeverageTier {
@@ -182,12 +197,12 @@ export function OpenPositionModal({
     let perpEntryFeeUsd: number | null = null;
     let perpEntrySlipUsd: number | null = null;
     let entryFrictionUsd: number | null = null;
-    let perpSlipSource: 'orderbook' | 'assumption_2bps' = 'assumption_2bps';
+    let perpSlipSource: PerpSlippageSource = 'assumption_2bps';
     let matchedQuoteSize: StandardSizeUsd | null = null;
 
     if (selectedBuy) {
       matchedQuoteSize = selectedBuy.matchedSizeUsd;
-      spotBuyCostUsd = (selectedBuy.quote.costBps / BPS_PER_UNIT) * effectiveSize;
+      spotBuyCostUsd = (selectedBuy.buyLegCostBps / BPS_PER_UNIT) * effectiveSize;
       const slipBps = snap.perpSlippageBpsBySize?.[selectedBuy.matchedSizeUsd];
       const slipRate =
         isNum(slipBps) && slipBps >= 0 ? slipBps / BPS_PER_UNIT : DEFAULT_PERP_SLIPPAGE;
@@ -246,7 +261,7 @@ export function OpenPositionModal({
       spotMidPrice: snap.spotMidPrice,
       perpMarkPrice: snap.perpMarkPrice,
       spotBuyCostUsd,
-      spotBuyCostBps: selectedBuy?.quote.costBps ?? null,
+      spotBuyCostBps: selectedBuy?.buyLegCostBps ?? null,
       spotBuyRouter: selectedBuy?.quote.router ?? null,
       perpEntryFeeUsd,
       perpEntrySlipUsd,
@@ -621,7 +636,11 @@ export function OpenPositionModal({
                   <span>
                     {preview.matchedQuoteSize !== null
                       ? `Buy quote matched to $${preview.matchedQuoteSize.toLocaleString('en-US')} (${preview.spotBuyRouter ?? 'Jupiter'} · fee inside quote) · HL ${
-                          preview.perpSlipSource === 'orderbook' ? 'L2 book' : '2 bps est.'
+                          preview.perpSlipSource === 'orderbook'
+                          ? 'L2 book'
+                          : preview.perpSlipSource === 'insufficient_depth'
+                            ? 'L2 depth low'
+                            : '2 bps est.'
                         }`
                       : 'Missing Jupiter buy quote — wait for next refresh.'}
                   </span>

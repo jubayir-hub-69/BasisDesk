@@ -10,6 +10,7 @@ import {
   computeDailyFundingUsd,
   computeShortLiquidationPriceRiseFraction,
   computeTotalFriction,
+  DEFAULT_HURDLE_RATE_PCT,
   evaluateCarryVerdict,
   resolveMaintenanceMarginRate,
   type PerpSlippageSource,
@@ -35,8 +36,10 @@ import {
   useFeedStatus,
 } from '@/components/shell';
 import { useBasisWallet, WalletBalanceBar } from '@/components/wallet';
+import { WalletCarryBanner } from '@/components/wallet/WalletCarryBanner';
 import { MatrixControls, type HorizonDays } from './MatrixControls';
 import { MatrixTable, type ComputedMatrixRow } from './MatrixTable';
+import { LongTailScanner } from './LongTailScanner';
 
 const AUTO_REFRESH_MS = 30_000;
 
@@ -66,6 +69,7 @@ function computeMatrixRows(
   leverage: LeverageTier,
   horizonDays: HorizonDays,
   fixedCostUsd: number,
+  hurdleRatePct: number,
 ): ComputedMatrixRow[] {
   return ASSETS.map((symbol: AssetSymbol): ComputedMatrixRow => {
     const asset = payload.assets[symbol] ?? null;
@@ -101,6 +105,8 @@ function computeMatrixRows(
 
     const fundingPercentile30d = asset?.fundingPercentile30d ?? null;
     const oiChange24hPct = asset?.oiChange24hPct ?? null;
+    const spotSafety = payload.spotSafetyByAsset?.[symbol] ?? null;
+    const spotRiskReasons = spotSafety && !spotSafety.passed ? spotSafety.riskReasons : undefined;
 
     if (spotCostUsd !== null) {
       const slippageSourceHint =
@@ -108,8 +114,9 @@ function computeMatrixRows(
         precomputed?.perpSlippageSource ??
         asset?.perpSlippageSource ??
         'assumption_2bps';
+      const isInsufficientDepth = slippageSourceHint === 'insufficient_depth';
       let orderBookSlippageRate: number | null = null;
-      if (slippageSourceHint === 'orderbook') {
+      if (slippageSourceHint === 'orderbook' || isInsufficientDepth) {
         const bps = asset?.perpSlippageBpsBySize?.[sizeUsd];
         if (typeof bps === 'number' && Number.isFinite(bps) && bps >= 0) {
           orderBookSlippageRate = bps / BPS_PER_UNIT;
@@ -126,6 +133,7 @@ function computeMatrixRows(
         notionalUsd: sizeUsd,
         spotCostUsd,
         orderBookSlippageRate,
+        insufficientDepth: isInsufficientDepth,
         fixedCostUsd,
       });
 
@@ -145,6 +153,14 @@ function computeMatrixRows(
         breakevenDays,
         fundingPercentile30d,
         oiChange24hPct,
+        currentHourlyRate,
+        horizonDays,
+        annualizedRoc: primary?.annualizedRoc ?? null,
+        minAnnualizedRocPct: hurdleRatePct,
+        insufficientPerpDepth: isInsufficientDepth,
+        availablePerpDepthUsd: asset?.perpBookDepthUsd ?? null,
+        notionalUsd: sizeUsd,
+        spotRiskReasons,
       });
 
       return {
@@ -179,23 +195,29 @@ function computeMatrixRows(
         ? computeDailyFundingUsd(sizeUsd, trailing7dAvgHourlyRate)
         : null;
 
+    const fallbackSlippageSource: PerpSlippageSource | null =
+      asset?.perpSlippageSourceBySize?.[sizeUsd] ??
+      precomputed?.perpSlippageSource ??
+      asset?.perpSlippageSource ??
+      null;
+
     const verdict = evaluateCarryVerdict({
       trailing7dAvgHourlyRate,
       breakevenDays: null,
       fundingPercentile30d,
       oiChange24hPct,
+      currentHourlyRate,
+      horizonDays,
+      insufficientPerpDepth: fallbackSlippageSource === 'insufficient_depth',
+      availablePerpDepthUsd: asset?.perpBookDepthUsd ?? null,
+      notionalUsd: sizeUsd,
+      spotRiskReasons,
     });
 
     const ruleFired =
       verdict.label === 'HIGH FRICTION'
         ? 'Spot quote unavailable (cannot compute friction or breakeven)'
         : verdict.ruleFired;
-
-    const fallbackSlippageSource: PerpSlippageSource | null =
-      asset?.perpSlippageSourceBySize?.[sizeUsd] ??
-      precomputed?.perpSlippageSource ??
-      asset?.perpSlippageSource ??
-      null;
 
     return {
       symbol,
@@ -247,11 +269,14 @@ function buildUnderHoodSummary(rows: ReadonlyArray<ComputedMatrixRow>, viableCou
 
 export function CarryMatrixView() {
   const { reportFeed, registerRefresh, refreshLedgerCount } = useFeedStatus();
-  const { connected, balances, openSwap } = useBasisWallet();
+  const { connected, balances, openSwap, ownerHeaders } = useBasisWallet();
+  const [decisionSavedKey, setDecisionSavedKey] = useState<string | null>(null);
+  const [savingDecision, setSavingDecision] = useState(false);
 
   const [sizeUsd, setSizeUsd] = useState<StandardSizeUsd>(10_000);
   const [leverage, setLeverage] = useState<LeverageTier>(2);
   const [horizonDays, setHorizonDays] = useState<HorizonDays>(30);
+  const [hurdleRatePct, setHurdleRatePct] = useState<number>(DEFAULT_HURDLE_RATE_PCT);
   const [fixedCostInput, setFixedCostInput] = useState<string>('0');
   const [selectedSymbol, setSelectedSymbol] = useState<AssetSymbol | null>(null);
   const [showAllAssets, setShowAllAssets] = useState(true);
@@ -375,8 +400,9 @@ export function CarryMatrixView() {
       leverage,
       horizonDays,
       fixedCostUsd,
+      hurdleRatePct,
     );
-  }, [state, sizeUsd, leverage, horizonDays, fixedCostUsd]);
+  }, [state, sizeUsd, leverage, horizonDays, fixedCostUsd, hurdleRatePct]);
 
   const { bestViableRow, closestRow, viableCount } = useMemo(() => {
     const viable = rows.filter((r) => r.verdictLabel === 'VIABLE CARRY');
@@ -431,9 +457,10 @@ export function CarryMatrixView() {
         <h1 className="mb-3 mt-2.5 max-w-[760px] text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-[#e8edf3] sm:text-[40px]">
           Is a Solana carry trade worth it right now?
         </h1>
-        <p className="m-0 max-w-[680px] text-[17px] leading-[1.5] text-[#9aa7b6]">
-          Hold spot SOL, JUP, BONK, or WIF on Solana and short the matching perpetual on
-          Hyperliquid to earn the funding rate. Below is your profit after all real trading costs.
+        <p className="m-0 max-w-[740px] text-[17px] leading-[1.5] text-[#9aa7b6]">
+          Hold spot Solana SPL tokens and short the matching perpetual on Hyperliquid to earn the
+          funding rate. BasisDesk screens 27 Solana-ecosystem perps via CoinGecko and computes exact
+          net profit after real Jupiter Swap V2 quotes, Hyperliquid L2 depth, and on-chain safety gates.
         </p>
         <div className="mt-6 flex flex-wrap gap-x-7 gap-y-3">
           <div className="bd-step">
@@ -448,14 +475,15 @@ export function CarryMatrixView() {
         </div>
       </section>
 
-      {/* Connected Solana wallet balance strip (renders null when disconnected) */}
+      {/* Connected Solana wallet balance strip + CoinGecko Wallet Carry Scanner */}
       {connected ? (
-        <div className="bd-wrap mt-6">
+        <div className="bd-wrap mt-6 space-y-3">
           <WalletBalanceBar
             currentSizeUsd={sizeUsd}
             onPrefillSize={setSizeUsd}
             defaultSwapAsset={featuredSymbol}
           />
+          <WalletCarryBanner />
         </div>
       ) : null}
 
@@ -472,6 +500,8 @@ export function CarryMatrixView() {
         fixedCostUsd={fixedCostUsd}
         fixedCostValid={fixedCostValid}
         onFixedCostChange={setFixedCostInput}
+        hurdleRatePct={hurdleRatePct}
+        onHurdleRateChange={setHurdleRatePct}
         walletConnected={connected}
         walletUsdcBalance={balances?.usdcBalance ?? null}
         suggestedWalletTier={balances?.suggestedCarryTierUsd ?? null}
@@ -630,6 +660,49 @@ export function CarryMatrixView() {
                 >
                   See full breakdown
                 </Link>
+                <button
+                  type="button"
+                  className="bd-btn"
+                  disabled={savingDecision}
+                  onClick={() => {
+                    const key = `${resultRow.symbol}:${sizeUsd}:${leverage}:${horizonDays}:${resultRow.verdictLabel}`;
+                    setSavingDecision(true);
+                    const safety = payload?.spotSafetyByAsset?.[resultRow.symbol] ?? null;
+                    void fetch('/api/blotter/decisions', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        ...ownerHeaders,
+                      },
+                      body: JSON.stringify({
+                        action: 'manual_log',
+                        asset: resultRow.symbol,
+                        sizeUsd,
+                        leverage,
+                        horizonDays,
+                        verdict: resultRow.verdictLabel,
+                        ruleFired: resultRow.ruleFired,
+                        apr7d: resultRow.trailing7dFundingApr,
+                        aprLive: resultRow.currentFundingApr,
+                        frictionBps: resultRow.totalFrictionBps,
+                        gtScore: safety?.gtScore ?? null,
+                        top10ExLpPct: safety?.top10ExLpHolderPct ?? null,
+                        liquidationRisePct: resultRow.liquidationRisePct,
+                      }),
+                    })
+                      .then((r) => {
+                        if (r.ok) setDecisionSavedKey(key);
+                      })
+                      .finally(() => setSavingDecision(false));
+                  }}
+                >
+                  {decisionSavedKey ===
+                  `${resultRow.symbol}:${sizeUsd}:${leverage}:${horizonDays}:${resultRow.verdictLabel}`
+                    ? 'Logged to blotter'
+                    : savingDecision
+                      ? 'Logging…'
+                      : 'Log decision'}
+                </button>
               </div>
             </div>
 
@@ -673,7 +746,9 @@ export function CarryMatrixView() {
                       Perp slippage:{' '}
                       {resultRow.perpSlippageSource === 'orderbook'
                         ? 'L2 Orderbook'
-                        : '2 bps assumption'}
+                        : resultRow.perpSlippageSource === 'insufficient_depth'
+                          ? 'Insufficient L2 depth'
+                          : '2 bps assumption'}
                     </span>
                   </div>
                 ) : null}
@@ -729,7 +804,7 @@ export function CarryMatrixView() {
                 className={closestRow ? 'bd-btn' : 'bd-btn bd-btn-primary'}
                 onClick={() => setShowAllAssets(true)}
               >
-                {showAllAssets ? 'View all 4 assets below' : 'Show all 4 assets'}
+                {showAllAssets ? `View all ${ASSETS.length} deep-quoted assets below` : `Show all ${ASSETS.length} assets`}
               </a>
               <Link href="/blotter" className="bd-btn">
                 Open Paper Trading
@@ -809,7 +884,9 @@ export function CarryMatrixView() {
                   horizonDays={horizonDays}
                   featuredSymbol={resultRow?.symbol ?? null}
                   onSelectAsset={(sym) => setSelectedSymbol(sym)}
-                  onSwapSpot={(sym) => openSwap({ asset: sym, side: 'buy', amountUsd: 25 })}
+                  onSwapSpot={(sym) =>
+                    openSwap({ asset: sym, side: 'buy', amountUsd: 25, matrixSizeUsd: sizeUsd })
+                  }
                 />
 
                 {payload?.sourceTimestamps ? (
@@ -825,6 +902,15 @@ export function CarryMatrixView() {
             ) : null}
           </div>
         </section>
+      ) : null}
+
+      {/* Full 27-asset Long-Tail Solana Perp Scanner */}
+      {state.status === 'ready' && payload?.longTailScanner && payload.longTailScanner.length > 0 ? (
+        <LongTailScanner
+          entries={payload.longTailScanner}
+          sizeUsd={sizeUsd}
+          leverage={leverage}
+        />
       ) : null}
     </main>
   );

@@ -7,6 +7,7 @@ import {
   getDbClient,
   getPaperFundingForPosition,
   getPaperPosition,
+  insertDecisionLog,
   insertPaperFundingIdempotent,
   listPaperPositionsByOwner,
   type DbClient,
@@ -27,6 +28,7 @@ import {
 } from '@/lib/redis';
 import { loadMatrixWithFallback } from '@/lib/server/matrix-service';
 import {
+  ALL_TRACKED_ASSETS,
   ASSETS,
   STANDARD_SIZES_USD,
   type AssetSymbol,
@@ -70,10 +72,12 @@ export class BlotterError extends Error {
   }
 }
 
+const TRACKED_ASSET_ENUM = ALL_TRACKED_ASSETS as unknown as readonly [AssetSymbol, ...AssetSymbol[]];
+
 export const openPaperPositionInputSchema = z.object({
   asset: z.preprocess(
     (value) => (typeof value === 'string' ? value.trim().toUpperCase() : value),
-    z.enum(['SOL', 'JUP', 'BONK', 'WIF']),
+    z.enum(TRACKED_ASSET_ENUM),
   ),
   sizeUsd: z.number().finite().min(100).max(1_000_000),
   leverage: z.number().finite().min(1).max(5),
@@ -233,20 +237,43 @@ function selectClosestQuoteForSide(
   asset: AssetSymbol,
   sizeUsd: number,
   side: TradeSide,
-): { matchedSizeUsd: StandardSizeUsd; quote: QuoteSnapshotRow } | null {
+): {
+  matchedSizeUsd: StandardSizeUsd;
+  quote: QuoteSnapshotRow;
+  impliedLegCostBps: number | null;
+} | null {
   const assetQuotes = matrix.quotes[asset];
   if (!assetQuotes) {
     return null;
   }
 
-  let best: { matchedSizeUsd: StandardSizeUsd; quote: QuoteSnapshotRow; distance: number } | null =
-    null;
+  let best: {
+    matchedSizeUsd: StandardSizeUsd;
+    quote: QuoteSnapshotRow;
+    impliedLegCostBps: number | null;
+    distance: number;
+  } | null = null;
 
   for (const candidateSize of STANDARD_SIZES_USD) {
     const pair = assetQuotes[candidateSize];
     const quote = pair ? pair[side] : null;
     if (!quote || typeof quote.costBps !== 'number' || !Number.isFinite(quote.costBps)) {
       continue;
+    }
+
+    const pairImpliedBps = side === 'buy' ? pair?.buyLegCostBps : pair?.sellLegCostBps;
+    let impliedLegCostBps: number | null =
+      typeof pairImpliedBps === 'number' && Number.isFinite(pairImpliedBps) && pairImpliedBps >= 0
+        ? pairImpliedBps
+        : null;
+
+    if (
+      impliedLegCostBps === null &&
+      quote.costBps < 0 &&
+      typeof pair?.roundTripCostBps === 'number' &&
+      Number.isFinite(pair.roundTripCostBps)
+    ) {
+      impliedLegCostBps = normalizeZero(Math.max(0, pair.roundTripCostBps) / 2);
     }
 
     const distance = Math.abs(candidateSize - sizeUsd);
@@ -258,12 +285,19 @@ function selectClosestQuoteForSide(
       best = {
         matchedSizeUsd: candidateSize,
         quote,
+        impliedLegCostBps,
         distance,
       };
     }
   }
 
-  return best ? { matchedSizeUsd: best.matchedSizeUsd, quote: best.quote } : null;
+  return best
+    ? {
+        matchedSizeUsd: best.matchedSizeUsd,
+        quote: best.quote,
+        impliedLegCostBps: best.impliedLegCostBps,
+      }
+    : null;
 }
 
 /**
@@ -335,7 +369,8 @@ export function computeSideFrictionUsd(params: {
     selected.matchedSizeUsd,
   );
 
-  const spotCostBps = normalizeZero(selected.quote.costBps);
+  const rawSpotCostBps = selected.impliedLegCostBps ?? selected.quote.costBps;
+  const spotCostBps = normalizeZero(Math.max(0, rawSpotCostBps));
   const spotCostUsd = normalizeZero((spotCostBps / BPS_PER_UNIT) * sizeUsd);
   const perpFeeRate = HYPERLIQUID_TAKER_FEE;
   const perpFeeUsd = normalizeZero(sizeUsd * perpFeeRate);
@@ -556,7 +591,38 @@ export async function openPaperPosition(
     entryCostUsd: entryFriction.totalCostUsd,
   });
 
-  return enrichPaperPosition(created, [], matrixResult.payload);
+  const enriched = enrichPaperPosition(created, [], matrixResult.payload);
+
+  // Persist auditable decision log snapshot (non-fatal)
+  const matchedVerdict =
+    matrixResult.payload.verdicts[asset]?.[entryFriction.matchedQuoteSizeUsd]?.[
+      leverage <= 2.5 ? 2 : leverage <= 4 ? 3 : 5
+    ] ?? null;
+  const hlVenue = matrixResult.payload.venues[asset]?.hyperliquid ?? null;
+  const safety = matrixResult.payload.spotSafetyByAsset?.[asset] ?? null;
+  await insertDecisionLog(db, {
+    ownerId,
+    ts: nowMs,
+    action: 'open_paper',
+    asset,
+    sizeUsd,
+    leverage,
+    horizonDays: 30,
+    verdict: matchedVerdict?.label ?? 'NO CARRY',
+    ruleFired: matchedVerdict?.ruleFired ?? 'Opened paper carry position from live matrix',
+    apr7d: hlVenue?.trailing7dApr ?? null,
+    aprLive: hlVenue?.current?.apr ?? null,
+    frictionBps:
+      matchedVerdict?.totalFrictionUsd != null && matchedVerdict.sizeUsd > 0
+        ? (matchedVerdict.totalFrictionUsd / matchedVerdict.sizeUsd) * BPS_PER_UNIT
+        : (entryFriction.totalCostUsd / sizeUsd) * BPS_PER_UNIT * 2,
+    gtScore: safety?.gtScore ?? null,
+    top10ExLpPct: safety?.top10ExLpHolderPct ?? null,
+    liquidationRisePct: enriched.liquidationRisePct,
+    positionId: created.id,
+  }).catch(() => undefined);
+
+  return enriched;
 }
 
 /**
@@ -884,6 +950,32 @@ export async function closePaperPositionWithReconciliation(
 
   const fundingRows = await getPaperFundingForPosition(db, closedRow.id);
   const enrichedClosed = enrichPaperPosition(closedRow, fundingRows, matrixResult.payload);
+
+  const matchedVerdict =
+    matrixResult.payload.verdicts[existing.asset]?.[exitFriction.matchedQuoteSizeUsd]?.[
+      existing.leverage <= 2.5 ? 2 : existing.leverage <= 4 ? 3 : 5
+    ] ?? null;
+  const hlVenue = matrixResult.payload.venues[existing.asset]?.hyperliquid ?? null;
+  const safety = matrixResult.payload.spotSafetyByAsset?.[existing.asset] ?? null;
+  await insertDecisionLog(db, {
+    ownerId,
+    ts: closedAt,
+    action: 'close_paper',
+    asset: existing.asset,
+    sizeUsd: existing.sizeUsd,
+    leverage: existing.leverage,
+    horizonDays: 30,
+    verdict: matchedVerdict?.label ?? 'CLOSED',
+    ruleFired: `Closed & reconciled paper trade (${reconciliation.totalSettledPrints} HL prints, realized net ${enrichedClosed.netPnlUsd !== null ? `$${enrichedClosed.netPnlUsd.toFixed(2)}` : 'N/A'})`,
+    apr7d: hlVenue?.trailing7dApr ?? null,
+    aprLive: hlVenue?.current?.apr ?? null,
+    frictionBps:
+      ((existing.entryCostUsd + exitFriction.totalCostUsd) / existing.sizeUsd) * BPS_PER_UNIT,
+    gtScore: safety?.gtScore ?? null,
+    top10ExLpPct: safety?.top10ExLpHolderPct ?? null,
+    liquidationRisePct: enrichedClosed.liquidationRisePct,
+    positionId: existing.id,
+  }).catch(() => undefined);
 
   return {
     position: enrichedClosed,

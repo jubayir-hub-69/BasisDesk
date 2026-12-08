@@ -492,7 +492,7 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
     expect(buildRes.acquired).toBe(true);
     expect(buildRes.result?.populatedAssets).toBe(4);
     expect(buildRes.result?.completeQuotePairs).toBe(1); // Only SOL $10k seeded
-    expect(buildRes.result?.totalVerdicts).toBe(36); // 4 assets * 3 sizes * 3 leverages
+    expect(buildRes.result?.totalVerdicts).toBe(ASSETS.length * 9); // 10 assets * 3 sizes * 3 leverages
 
     // Redis carry:matrix written with 120s TTL
     const redisEntry = redis.store.get(REDIS_KEYS.CARRY_MATRIX);
@@ -558,7 +558,7 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
     // Step 1: Backfill canonicalizes jittered timestamps to exact top-of-hour (ts % HOUR_MS === 0)
     const backfillRes = await runFundingBackfillJob(db, redis, { nowMs: NOW_MS });
     expect(backfillRes.acquired).toBe(true);
-    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    expect(fetchSpy).toHaveBeenCalledTimes(ASSETS.length);
 
     // Step 2: Seed Redis with a DIFFERENT predicted rate (0.0000125) for the next hour and run runTursoSnapshotsJob
     await seedRedisCaches(redis, NOW_MS);
@@ -622,7 +622,7 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
 
     const syncRes = await runHyperliquidSettledSyncJob(db, redis, { nowMs: NOW_MS, lookbackHours: 3 });
     expect(syncRes.acquired).toBe(true);
-    expect(syncRes.result?.totalUpsertedRows).toBe(4);
+    expect(syncRes.result?.totalUpsertedRows).toBe(ASSETS.length);
 
     // Exact same PK replaced -> still 1 row for hourBoundary, now holding authoritative settled rate!
     const afterRows = await getFundingRange(db, 'SOL', 'hyperliquid', hourBoundary - HOUR_MS, NOW_MS);
@@ -818,7 +818,18 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
     expect(secondRunFundingQueries).toHaveLength(0);
   });
 
-  it('covers all 4 canonical assets cleanly', () => {
-    expect(ASSETS).toEqual(['SOL', 'JUP', 'BONK', 'WIF'] as AssetSymbol[]);
+  it('covers all 10 Tier-2 deep-quoted assets cleanly', () => {
+    expect(ASSETS).toEqual([
+      'SOL',
+      'JUP',
+      'BONK',
+      'WIF',
+      'PUMP',
+      'FARTCOIN',
+      'GRASS',
+      'PYTH',
+      'JTO',
+      'MET',
+    ] as AssetSymbol[]);
   });
 });

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeJupiterImpliedMidPair,
   computeSpotLegCostFromQuote,
   computeSpotRoundTripCostUsd,
   computeSpotRoundTripFromBps,
   computeSpotRoundTripFromQuotes,
   computeTotalFriction,
   DEFAULT_PERP_SLIPPAGE,
+  estimateOrderBookDepthAndImpact,
   estimateOrderBookSlippageBps,
   estimateRoundTripAverageSlippageRate,
   HYPERLIQUID_MAKER_FEE,
@@ -199,6 +201,58 @@ describe('Step 2 — Total Friction / Net-Cost Engine (src/lib/math/friction.ts)
       expect(friction.perpTotalUsd).toBeCloseTo(16.0, 10);
       expect(friction.fixedCostUsd).toBeCloseTo(0.25, 10);
       expect(friction.totalFrictionUsd).toBeCloseTo(36.25, 10);
+    });
+
+    it('flags insufficient_depth and preserves conservative upward slippage floor (never drops to 2 bps)', () => {
+      const friction = computeTotalFriction({
+        notionalUsd: 50_000,
+        spotCostUsd: 120,
+        orderBookSlippageRate: 0.00072, // 7.2 bps from filled $10k tier
+        insufficientDepth: true,
+      });
+
+      expect(friction.perpSlippageSource).toBe('insufficient_depth');
+      expect(friction.perpSlippageRate).toBeCloseTo(0.00072, 10);
+      expect(friction.perpSlippageUsd).toBeCloseTo(2 * 50_000 * 0.00072, 10);
+    });
+  });
+
+  describe('computeJupiterImpliedMidPair & estimateOrderBookDepthAndImpact (Sprint 1 fixes)', () => {
+    it('keeps both Jupiter spot legs strictly non-negative and separates CoinGecko oracle divergence', () => {
+      // Simulate stale CoinGecko mid ($85.00) vs live Jupiter ($85.60 buy / $85.50 sell)
+      // Against CoinGecko mid, sell leg would falsely appear negative (-$58) and buy leg > 133% of costs.
+      // Against Jupiter implied mid ($85.55), both legs are strictly positive and sum cleanly to 100%.
+      const res = computeJupiterImpliedMidPair({
+        notionalUsd: 10_000,
+        buyInUsdc: 10_000,
+        buyOutTokens: 10_000 / 85.6,
+        sellInTokens: 10_000 / 85.6,
+        sellOutUsdc: (10_000 / 85.6) * 85.5,
+        coingeckoMidPrice: 85.0,
+      });
+
+      expect(res.jupiterImpliedMid).toBeCloseTo(85.55, 8);
+      expect(res.buyCostBps).toBeGreaterThan(0);
+      expect(res.sellCostBps).toBeGreaterThan(0);
+      expect(res.buyCostUsd).toBeGreaterThan(0);
+      expect(res.sellCostUsd).toBeGreaterThan(0);
+      expect(res.buyCostUsd + res.sellCostUsd).toBeCloseTo(res.roundTripCostUsd, 10);
+      expect(res.oracleDivergenceBps).toBeCloseTo(((85.55 - 85.0) / 85.0) * 10_000, 6);
+    });
+
+    it('reports availableDepthUsd and worstLevelSlippageBps when L2 depth is insufficient', () => {
+      const impact = estimateOrderBookDepthAndImpact(
+        [
+          { price: 100.1, size: 40 },
+          { price: 100.3, size: 50 },
+        ],
+        50_000,
+        100,
+      );
+
+      expect(impact.slippageBps).toBeNull();
+      expect(impact.availableDepthUsd).toBeCloseTo(40 * 100.1 + 50 * 100.3, 6);
+      expect(impact.worstLevelSlippageBps).toBeCloseTo(30, 6);
     });
   });
 });

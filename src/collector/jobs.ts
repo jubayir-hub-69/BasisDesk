@@ -1,14 +1,19 @@
 import { ASSET_REGISTRY } from '@/lib/assets';
 import {
   fetchCoinGeckoDerivatives,
+  fetchCoinGeckoPacificaDerivatives,
+  fetchCoinGeckoSolanaMegafilter,
   fetchCoinGeckoSolanaMidPrices,
+  fetchCoinGeckoSpotSafety,
   fetchCoinGeckoUnderlyings,
   fetchHyperliquidFundingHistory,
   fetchHyperliquidL2Book,
   fetchHyperliquidMetaAndAssetCtxs,
   fetchHyperliquidPredictedFundings,
   fetchJupiterCarryQuote,
+  type CachedWsPricesPayload,
   type CoinGeckoDerivativesResult,
+  type CoinGeckoSolanaMegafilterResult,
   type CoinGeckoSolanaMidPricesResult,
   type CoinGeckoUnderlyingsResult,
   type HyperliquidAssetCtxSnapshot as HlClientAssetCtxSnapshot,
@@ -30,6 +35,7 @@ import {
 } from '@/lib/db';
 import { computeFundingApr } from '@/lib/math';
 import {
+  cgSafetyKey,
   funding7dKey,
   getJson,
   jupQuoteKey,
@@ -44,6 +50,7 @@ import {
   type SingleFlightResult,
 } from '@/lib/redis';
 import {
+  ALL_TRACKED_ASSETS,
   ASSETS,
   STANDARD_SIZES_USD,
   type AssetSymbol,
@@ -52,6 +59,7 @@ import {
   type MatrixSnapshotPayload,
   type PaperFundingRow,
   type QuoteSnapshotRow,
+  type SpotSafetySnapshot,
   type StandardSizeUsd,
   type TradeSide,
   type VenueId,
@@ -81,13 +89,14 @@ export const BACKFILL_MIN_ROWS_30D = 650;
 export const TURSO_QUOTE_FALLBACK_MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes
 
 export const LOCK_TTLS_MS = {
-  FUNDING_BACKFILL: 90_000,
-  HL_SETTLED_SYNC: 30_000,
+  FUNDING_BACKFILL: 120_000,
+  HL_SETTLED_SYNC: 45_000,
   COINGECKO_POLL: 30_000,
-  HYPERLIQUID_POLL: 30_000,
-  JUPITER_QUOTES: 120_000,
-  PERCENTILE_30D: 30_000,
-  TRAILING_7D_FUNDING: 30_000,
+  HYPERLIQUID_POLL: 45_000,
+  JUPITER_QUOTES: 180_000,
+  PERCENTILE_30D: 45_000,
+  TRAILING_7D_FUNDING: 45_000,
+  SPOT_SAFETY: 90_000,
   MATRIX_BUILD: 30_000,
   TURSO_SNAPSHOTS: 30_000,
   PAPER_FUNDING_ACCRUAL: 60_000,
@@ -101,6 +110,7 @@ export const JOB_LOCK_KEYS = {
   JUPITER_QUOTES: 'jupiter-quotes',
   PERCENTILE_30D: 'percentile-30d',
   TRAILING_7D_FUNDING: 'trailing-7d-funding',
+  SPOT_SAFETY: 'spot-safety',
   MATRIX_BUILD: 'matrix-build',
   TURSO_SNAPSHOTS: 'turso-snapshots',
   PAPER_FUNDING_ACCRUAL: 'paper-funding-accrual',
@@ -119,6 +129,17 @@ export interface CachedCoinGeckoUnderlyings {
   underlyings: CoinGeckoUnderlyingsResult;
 }
 
+export interface CachedCoinGeckoMegafilter {
+  updatedAt: number;
+  megafilter: CoinGeckoSolanaMegafilterResult;
+}
+
+export interface SpotSafetyJobResult {
+  fetched: AssetSymbol[];
+  skipped: AssetSymbol[];
+  errors: string[];
+}
+
 export interface CachedHyperliquidL2Summary {
   asset: AssetSymbol;
   bookTime: number;
@@ -126,6 +147,9 @@ export interface CachedHyperliquidL2Summary {
   spreadBps: number | null;
   slippageRateBySize: Record<StandardSizeUsd, number | null>;
   slippageBpsBySize: Record<StandardSizeUsd, number | null>;
+  insufficientDepthBySize?: Record<StandardSizeUsd, boolean>;
+  conservativeSlippageRateBySize?: Record<StandardSizeUsd, number | null>;
+  availableDepthUsd?: number | null;
 }
 
 export interface CachedHyperliquidCtx {
@@ -250,7 +274,7 @@ export interface PaperFundingAccrualJobResult {
 }
 
 const QUOTE_SIDES: readonly TradeSide[] = ['buy', 'sell'];
-const TRACKED_VENUES: readonly VenueId[] = ['hyperliquid', 'binance', 'bybit'];
+const TRACKED_VENUES: readonly VenueId[] = ['hyperliquid', 'binance', 'bybit', 'pacifica'];
 
 function isValidCachedTrailing7dRecord(
   value: CachedTrailing7dRecord | null | undefined,
@@ -282,7 +306,7 @@ async function computeAssetTrailing7dRecord(
   nowMs: number,
 ): Promise<CachedTrailing7dRecord> {
   const windowFromTs = nowMs - SEVEN_DAYS_MS;
-  const [hlAvg, binAvg, bybitAvg] = await Promise.all(
+  const [hlAvg, binAvg, bybitAvg, pacificaAvg] = await Promise.all(
     TRACKED_VENUES.map((venue) =>
       computeTrailingFundingAverage(db, asset, venue, windowFromTs, nowMs),
     ),
@@ -303,6 +327,7 @@ async function computeAssetTrailing7dRecord(
       hyperliquid: toEntry(hlAvg!),
       binance: toEntry(binAvg!),
       bybit: toEntry(bybitAvg!),
+      pacifica: toEntry(pacificaAvg!),
     },
     windowFromTs,
     windowToTs: nowMs,
@@ -549,11 +574,21 @@ export async function runCoinGeckoPollJob(
       const nowMs = options?.nowMs ?? Date.now();
       const errors: string[] = [];
 
-      const [derivativesRes, underlyingsRes, midPricesRes] = await Promise.allSettled([
-        fetchCoinGeckoDerivatives(redis),
-        fetchCoinGeckoUnderlyings(redis),
-        fetchCoinGeckoSolanaMidPrices(redis),
-      ]);
+      const existingMegafilter = await getJson<CachedCoinGeckoMegafilter>(
+        redis,
+        REDIS_KEYS.CG_MEGAFILTER,
+      ).catch(() => null);
+
+      const [derivativesRes, underlyingsRes, midPricesRes, pacificaRes, megafilterRes] =
+        await Promise.allSettled([
+          fetchCoinGeckoDerivatives(redis),
+          fetchCoinGeckoUnderlyings(redis),
+          fetchCoinGeckoSolanaMidPrices(redis),
+          fetchCoinGeckoPacificaDerivatives(redis),
+          existingMegafilter === null
+            ? fetchCoinGeckoSolanaMegafilter(redis)
+            : Promise.resolve(null),
+        ]);
 
       let derivatives: CoinGeckoDerivativesResult | null = null;
       let underlyings: CoinGeckoUnderlyingsResult | null = null;
@@ -563,6 +598,33 @@ export async function runCoinGeckoPollJob(
         derivatives = derivativesRes.value;
       } else {
         errors.push(`derivatives: ${formatError(derivativesRes.reason)}`);
+      }
+
+      if (pacificaRes.status === 'fulfilled' && pacificaRes.value) {
+        const pacByAsset = pacificaRes.value;
+        if (!derivatives) {
+          derivatives = { fetchedAt: nowMs, byAsset: {} };
+        }
+        for (const [assetKey, snap] of Object.entries(pacByAsset)) {
+          if (!snap) continue;
+          const sym = assetKey as AssetSymbol;
+          const entry = derivatives.byAsset[sym] ?? {};
+          entry.pacifica = snap;
+          derivatives.byAsset[sym] = entry;
+        }
+      }
+
+      if (megafilterRes.status === 'fulfilled' && megafilterRes.value) {
+        const megaPayload: CachedCoinGeckoMegafilter = {
+          updatedAt: megafilterRes.value.fetchedAt || nowMs,
+          megafilter: megafilterRes.value,
+        };
+        await setJson(
+          redis,
+          REDIS_KEYS.CG_MEGAFILTER,
+          megaPayload,
+          REDIS_TTLS_SEC.CG_MEGAFILTER,
+        ).catch(() => undefined);
       }
 
       if (underlyingsRes.status === 'fulfilled') {
@@ -669,6 +731,9 @@ export async function runHyperliquidPollJob(
             spreadBps: snap.spreadBps,
             slippageRateBySize: snap.slippageRateBySize,
             slippageBpsBySize: snap.slippageBpsBySize,
+            insufficientDepthBySize: snap.insufficientDepthBySize,
+            conservativeSlippageRateBySize: snap.conservativeSlippageRateBySize,
+            availableDepthUsd: snap.availableDepthUsd,
           };
           l2UpdatedAt = maxValidTimestamp([l2UpdatedAt, snap.fetchedAt]);
         } else {
@@ -958,9 +1023,12 @@ export async function runTrailing7dFundingJob(
           }
 
           const record = await computeAssetTrailing7dRecord(db, asset, nowMs);
-          if (hasAnyTrailing7dSamples(record)) {
-            await setJson(redis, funding7dKey(asset), record, REDIS_TTLS_SEC.FUNDING_7D);
-          }
+          await setJson(
+            redis,
+            funding7dKey(asset),
+            record,
+            hasAnyTrailing7dSamples(record) ? REDIS_TTLS_SEC.FUNDING_7D : 600,
+          );
 
           computed[asset] = {
             hyperliquid: {
@@ -975,6 +1043,10 @@ export async function runTrailing7dFundingJob(
               averageHourlyRate: record.venues.bybit.averageHourlyRate,
               sampleCount: record.venues.bybit.sampleCount,
             },
+            pacifica: {
+              averageHourlyRate: record.venues.pacifica.averageHourlyRate,
+              sampleCount: record.venues.pacifica.sampleCount,
+            },
           };
         } catch (err) {
           errors.push(`${asset}: ${formatError(err)}`);
@@ -988,6 +1060,57 @@ export async function runTrailing7dFundingJob(
       };
     },
     LOCK_TTLS_MS.TRAILING_7D_FUNDING,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5c. CoinGecko On-Chain Spot Safety Gate Job (6h cached per Tier-2 asset)
+// ---------------------------------------------------------------------------
+
+/**
+ * Populates CoinGecko On-Chain Spot Safety Gate + Smart-Money Flow snapshots
+ * (`cg:safety:{asset}`, 6-hour Redis TTL) for all Tier-2 deep-quoted assets.
+ */
+export async function runSpotSafetyJob(
+  redis: CollectorRedisClient,
+  options?: { onlyIfMissing?: boolean },
+): Promise<SingleFlightResult<SpotSafetyJobResult>> {
+  return withSingleFlightLock(
+    redis,
+    JOB_LOCK_KEYS.SPOT_SAFETY,
+    async () => {
+      const fetched: AssetSymbol[] = [];
+      const skipped: AssetSymbol[] = [];
+      const errors: string[] = [];
+
+      for (const asset of ASSETS) {
+        try {
+          if (options?.onlyIfMissing) {
+            const existing = await getJson<SpotSafetySnapshot>(redis, cgSafetyKey(asset)).catch(
+              () => null,
+            );
+            if (existing && existing.asset === asset) {
+              skipped.push(asset);
+              continue;
+            }
+          }
+
+          const snap = await fetchCoinGeckoSpotSafety(asset, redis, {
+            forceRefresh: !options?.onlyIfMissing,
+          });
+          if (snap) {
+            fetched.push(asset);
+          } else {
+            skipped.push(asset);
+          }
+        } catch (err) {
+          errors.push(`${asset}: ${formatError(err)}`);
+        }
+      }
+
+      return { fetched, skipped, errors };
+    },
+    LOCK_TTLS_MS.SPOT_SAFETY,
   );
 }
 
@@ -1029,14 +1152,19 @@ export async function runMatrixBuildJob(
       const [
         cgDerivativesCache,
         cgUnderlyingsCache,
+        cgMegafilterCache,
+        cgWsPricesCache,
         hlCtxCache,
         hlMetaCache,
         rawQuotes,
         rawPercentiles,
         rawTrailing7d,
+        rawSpotSafety,
       ] = await Promise.all([
         getJson<CachedCoinGeckoDerivatives>(redis, REDIS_KEYS.CG_DERIVATIVES).catch(() => null),
         getJson<CachedCoinGeckoUnderlyings>(redis, REDIS_KEYS.CG_UNDERLYINGS).catch(() => null),
+        getJson<CachedCoinGeckoMegafilter>(redis, REDIS_KEYS.CG_MEGAFILTER).catch(() => null),
+        getJson<CachedWsPricesPayload>(redis, REDIS_KEYS.CG_WS_PRICES).catch(() => null),
         getJson<CachedHyperliquidCtx>(redis, REDIS_KEYS.HL_CTX).catch(() => null),
         getJson<CachedHyperliquidMeta>(redis, REDIS_KEYS.HL_META).catch(() => null),
         Promise.all(
@@ -1054,34 +1182,53 @@ export async function runMatrixBuildJob(
             getJson<CachedTrailing7dRecord>(redis, funding7dKey(asset)).catch(() => null),
           ),
         ),
+        Promise.all(
+          ASSETS.map((asset) =>
+            getJson<SpotSafetySnapshot>(redis, cgSafetyKey(asset)).catch(() => null),
+          ),
+        ),
       ]);
 
-      // Map cached CoinGecko mid prices
+      // Map cached CoinGecko mid prices across ALL 27 tracked assets, overlaid with live WS G1 ticks
       const spotMidPrices: BuildCarryMatrixInput['spotMidPrices'] = {};
       const cgMidPricesObj = cgDerivativesCache?.midPrices;
       const cgMidTs = cgDerivativesCache?.midPricesUpdatedAt ?? cgMidPricesObj?.fetchedAt ?? null;
       if (cgMidPricesObj?.prices) {
-        for (const asset of ASSETS) {
+        for (const asset of ALL_TRACKED_ASSETS) {
           const priceUsd = cgMidPricesObj.prices[asset];
           if (typeof priceUsd === 'number' && Number.isFinite(priceUsd) && priceUsd > 0) {
             spotMidPrices[asset] = { priceUsd, updatedAt: cgMidTs };
           }
         }
       }
+      if (cgWsPricesCache?.prices) {
+        for (const asset of ALL_TRACKED_ASSETS) {
+          const wsEntry = cgWsPricesCache.prices[asset];
+          if (
+            wsEntry &&
+            typeof wsEntry.priceUsd === 'number' &&
+            Number.isFinite(wsEntry.priceUsd) &&
+            wsEntry.priceUsd > 0 &&
+            nowMs - wsEntry.updatedAt <= 90_000
+          ) {
+            spotMidPrices[asset] = { priceUsd: wsEntry.priceUsd, updatedAt: wsEntry.updatedAt };
+          }
+        }
+      }
 
-      // Map cached CoinGecko derivatives
+      // Map cached CoinGecko derivatives (Hyperliquid, Binance, Pacifica)
       const cgDerivatives: BuildCarryMatrixInput['cgDerivatives'] = {};
       const cgDerivByAsset = cgDerivativesCache?.derivatives?.byAsset;
       if (cgDerivByAsset) {
-        for (const asset of ASSETS) {
+        for (const asset of ALL_TRACKED_ASSETS) {
           const entry = cgDerivByAsset[asset];
           if (!entry) {
             continue;
           }
           const assetMap: Partial<
-            Record<'hyperliquid' | 'binance', CoinGeckoDerivativeVenueSnapshot>
+            Record<'hyperliquid' | 'binance' | 'pacifica', CoinGeckoDerivativeVenueSnapshot>
           > = {};
-          for (const venue of ['hyperliquid', 'binance'] as const) {
+          for (const venue of ['hyperliquid', 'binance', 'pacifica'] as const) {
             const ticker = entry[venue];
             if (!ticker) {
               continue;
@@ -1102,11 +1249,11 @@ export async function runMatrixBuildJob(
         }
       }
 
-      // Map cached CoinGecko underlyings
+      // Map cached CoinGecko underlyings across ALL 27 tracked assets
       const cgUnderlyings: BuildCarryMatrixInput['cgUnderlyings'] = {};
       const cgUnderlyingByAsset = cgUnderlyingsCache?.underlyings?.byAsset;
       if (cgUnderlyingByAsset) {
-        for (const asset of ASSETS) {
+        for (const asset of ALL_TRACKED_ASSETS) {
           const row = cgUnderlyingByAsset[asset];
           if (!row) {
             continue;
@@ -1121,6 +1268,31 @@ export async function runMatrixBuildJob(
             totalVolumeUsd: row.totalVolumeUsd,
           };
           cgUnderlyings[asset] = mapped;
+        }
+      }
+
+      // Map cached CoinGecko Megafilter Solana metrics across ALL 27 tracked assets
+      const cgMegafilter: BuildCarryMatrixInput['cgMegafilter'] = {};
+      const cgMegaByAsset = cgMegafilterCache?.megafilter?.byAsset;
+      if (cgMegaByAsset) {
+        for (const asset of ALL_TRACKED_ASSETS) {
+          const m = cgMegaByAsset[asset];
+          if (m) {
+            cgMegafilter[asset] = {
+              marketCapUsd: m.marketCapUsd,
+              priceChange24hPct: m.priceChange24hPct,
+            };
+          }
+        }
+      }
+
+      // Map cached CoinGecko On-Chain Spot Safety Gate snapshots
+      const spotSafetyByAsset: BuildCarryMatrixInput['spotSafetyByAsset'] = {};
+      for (let i = 0; i < ASSETS.length; i += 1) {
+        const asset = ASSETS[i]!;
+        const snap = rawSpotSafety[i] ?? null;
+        if (snap) {
+          spotSafetyByAsset[asset] = snap;
         }
       }
 
@@ -1156,10 +1328,10 @@ export async function runMatrixBuildJob(
         }
       }
 
-      // Map Hyperliquid assetCtxs
+      // Map Hyperliquid assetCtxs across ALL 27 tracked assets
       const hlAssetCtxs: BuildCarryMatrixInput['hlAssetCtxs'] = {};
       if (hlCtxCache?.assetCtxs) {
-        for (const asset of ASSETS) {
+        for (const asset of ALL_TRACKED_ASSETS) {
           const ctx = hlCtxCache.assetCtxs[asset];
           if (!ctx) {
             continue;
@@ -1179,13 +1351,26 @@ export async function runMatrixBuildJob(
         }
       }
 
-      // Map Hyperliquid L2 slippage rates
+      // Map Hyperliquid L2 slippage rates, insufficient-depth flags, and total depth
       const hlL2SlippageRates: BuildCarryMatrixInput['hlL2SlippageRates'] = {};
+      const hlL2InsufficientDepth: BuildCarryMatrixInput['hlL2InsufficientDepth'] = {};
+      const hlL2ConservativeSlippageRates: BuildCarryMatrixInput['hlL2ConservativeSlippageRates'] =
+        {};
+      const hlBookDepthUsd: BuildCarryMatrixInput['hlBookDepthUsd'] = {};
       if (hlCtxCache?.l2ByAsset) {
         for (const asset of ASSETS) {
           const l2 = hlCtxCache.l2ByAsset[asset];
           if (l2?.slippageRateBySize) {
             hlL2SlippageRates[asset] = l2.slippageRateBySize;
+          }
+          if (l2?.insufficientDepthBySize) {
+            hlL2InsufficientDepth[asset] = l2.insufficientDepthBySize;
+          }
+          if (l2?.conservativeSlippageRateBySize) {
+            hlL2ConservativeSlippageRates[asset] = l2.conservativeSlippageRateBySize;
+          }
+          if (typeof l2?.availableDepthUsd === 'number' && Number.isFinite(l2.availableDepthUsd)) {
+            hlBookDepthUsd[asset] = l2.availableDepthUsd;
           }
         }
       }
@@ -1308,11 +1493,16 @@ export async function runMatrixBuildJob(
         nowMs,
         spotMidPrices,
         cgDerivatives,
+        cgMegafilter,
         cgUnderlyings,
+        spotSafetyByAsset,
         hlMeta,
         hlAssetCtxs,
         hlPredictedFundings: hlCtxCache?.predictedFundings,
         hlL2SlippageRates,
+        hlL2InsufficientDepth,
+        hlL2ConservativeSlippageRates,
+        hlBookDepthUsd,
         jupiterQuotes,
         trailing7dAveragesByVenue,
         percentiles30d,
@@ -1499,6 +1689,25 @@ export async function runTursoSnapshotsJob(
             intervalHours: bybitPred.intervalHours,
             hourlyRate: bybitPred.hourlyRate,
             openInterestUsd: null,
+          });
+        }
+
+        // 4. Pacifica (Solana-native perp DEX, 1h interval via CoinGecko Pro)
+        const cgPac = cgDerivCache?.derivatives?.byAsset?.[asset]?.pacifica;
+        if (cgPac && typeof cgPac.fundingRatePerPeriod === 'number' && Number.isFinite(cgPac.fundingRatePerPeriod)) {
+          fundingRows.push({
+            asset,
+            venue: 'pacifica',
+            ts:
+              typeof cgPac.lastTradedAtMs === 'number' &&
+              Number.isFinite(cgPac.lastTradedAtMs) &&
+              cgPac.lastTradedAtMs > 0
+                ? cgPac.lastTradedAtMs
+                : nowMs,
+            ratePerPeriod: cgPac.fundingRatePerPeriod,
+            intervalHours: 1,
+            hourlyRate: cgPac.fundingRatePerPeriod,
+            openInterestUsd: cgPac.openInterestUsd ?? null,
           });
         }
       }

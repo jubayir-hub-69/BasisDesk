@@ -7,10 +7,12 @@ import {
   runMatrixBuildJob,
   runPaperFundingAccrualJob,
   runPercentile30dJob,
+  runSpotSafetyJob,
   runTrailing7dFundingJob,
   runTursoSnapshotsJob,
   type CollectorRedisClient,
 } from '@/collector/jobs';
+import { ASSETS } from '@/lib/types';
 import { getDbClient, runMigrations, type DbClient } from '@/lib/db';
 import {
   funding7dKey,
@@ -22,7 +24,7 @@ import {
 } from '@/lib/redis';
 
 export const CLOUD_COLLECT_LOCK_KEY = 'cloud-collect';
-export const CLOUD_COLLECT_LOCK_TTL_MS = 240_000;
+export const CLOUD_COLLECT_LOCK_TTL_MS = 270_000;
 
 export const SCHED_EXEC_KEY_PREFIX = 'sched:exec:';
 export const SCHED_EXEC_TTL_SEC = 3600;
@@ -37,7 +39,7 @@ export const BG_TS_KEYS = {
 export const BG_THRESHOLDS_MS = {
   TRIGGER_AGE_SEC: 75,
   COOLDOWN_MS: 60_000,
-  JUPITER_MIN_INTERVAL_MS: 120_000,
+  JUPITER_MIN_INTERVAL_MS: 180_000,
   TURSO_SNAP_MIN_INTERVAL_MS: 5 * 60 * 1000,
   HOURLY_MIN_INTERVAL_MS: 55 * 60 * 1000,
   CACHE_REFRESH_GUARD_MS: 35_000,
@@ -84,6 +86,7 @@ export interface BackgroundCollectorJobs {
   runHyperliquidSettledSyncJob: typeof runHyperliquidSettledSyncJob;
   runPercentile30dJob: typeof runPercentile30dJob;
   runTrailing7dFundingJob: typeof runTrailing7dFundingJob;
+  runSpotSafetyJob: typeof runSpotSafetyJob;
   runPaperFundingAccrualJob: typeof runPaperFundingAccrualJob;
   runFundingBackfillJob: typeof runFundingBackfillJob;
 }
@@ -124,6 +127,7 @@ const DEFAULT_JOBS: BackgroundCollectorJobs = {
   runHyperliquidSettledSyncJob,
   runPercentile30dJob,
   runTrailing7dFundingJob,
+  runSpotSafetyJob,
   runPaperFundingAccrualJob,
   runFundingBackfillJob,
 };
@@ -341,6 +345,15 @@ async function runConditionalTursoAndHourly(
     }
 
     try {
+      const safetyRes = await jobs.runSpotSafetyJob(redis, { onlyIfMissing: true });
+      if (safetyRes.acquired && safetyRes.result?.errors.length) {
+        errors.push(...safetyRes.result.errors.slice(0, 3).map((e) => `spot-safety: ${e}`));
+      }
+    } catch (err) {
+      errors.push(`spot-safety: ${formatError(err)}`);
+    }
+
+    try {
       const paperRes = await jobs.runPaperFundingAccrualJob(db, redis, { nowMs: now() });
       if (paperRes.acquired && paperRes.result?.errors.length) {
         errors.push(...paperRes.result.errors.map((e) => `paper-accrual: ${e}`));
@@ -489,7 +502,7 @@ export async function runScheduledCollectorCycle(
     const scheduledAtIso = meta?.scheduledAt ? meta.scheduledAt.toISOString() : 'manual';
     logInfo(
       'schedule',
-      `Completed executionId=${executionId ?? 'none'} scheduledAt=${scheduledAtIso} durationMs=${durationMs} jupQuotes=${lockRes.result.jupiterQuotesSucceeded}/24 tursoSnap=${lockRes.result.tursoSnapshotsRan} hourly=${lockRes.result.hourlyMaintenanceRan} errors=${errors.length}`,
+      `Completed executionId=${executionId ?? 'none'} scheduledAt=${scheduledAtIso} durationMs=${durationMs} jupQuotes=${lockRes.result.jupiterQuotesSucceeded}/${ASSETS.length * 6} tursoSnap=${lockRes.result.tursoSnapshotsRan} hourly=${lockRes.result.hourlyMaintenanceRan} errors=${errors.length}`,
     );
 
     return {
@@ -686,7 +699,7 @@ export async function triggerBackgroundRefreshIfNeeded(
     const durationMs = Math.max(0, now() - startedAt);
     logInfo(
       'swr',
-      `Completed stale=${opts.stale} ageSec=${opts.ageSeconds} durationMs=${durationMs} phaseB=${lockRes.result.phaseBRan} jupQuotes=${lockRes.result.jupiterQuotesSucceeded}/24 tursoSnap=${lockRes.result.tursoSnapshotsRan} hourly=${lockRes.result.hourlyMaintenanceRan} errors=${errors.length}`,
+      `Completed stale=${opts.stale} ageSec=${opts.ageSeconds} durationMs=${durationMs} phaseB=${lockRes.result.phaseBRan} jupQuotes=${lockRes.result.jupiterQuotesSucceeded}/${ASSETS.length * 6} tursoSnap=${lockRes.result.tursoSnapshotsRan} hourly=${lockRes.result.hourlyMaintenanceRan} errors=${errors.length}`,
     );
 
     return {

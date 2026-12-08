@@ -30,6 +30,8 @@ export interface SwapRequest {
   asset: AssetSymbol;
   side: SwapSide;
   amountUsd: number;
+  /** Optional matrix notional tier for the secondary "Sync matrix size" quick-fill button (modal always opens at safe $25 default). */
+  matrixSizeUsd?: number;
 }
 
 export const DEFAULT_SWAP_REQUEST: SwapRequest = { asset: 'SOL', side: 'buy', amountUsd: 25 };

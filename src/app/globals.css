@@ -157,10 +157,10 @@ body {
 /* ------------------------------------------------------------- components */
 
 @layer components {
-  /* Page container: max-width 1120px, 32px desktop side padding */
+  /* Page container: max-width 1240px, 32px desktop side padding */
   .bd-wrap {
     width: 100%;
-    max-width: 1120px;
+    max-width: 1240px;
     margin-inline: auto;
     padding-inline: 16px;
   }
@@ -434,20 +434,24 @@ body {
     animation: bd-skel 1.5s ease-in-out infinite;
   }
 
-  /* Simple table styles used by expanded asset list & sibling views */
+  /* Responsive data table wrapper with inline-size container queries & sticky headers */
   .bd-table-wrap {
+    container-type: inline-size;
     overflow-x: auto;
   }
   .bd-table {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 14px;
+    font-size: 13.5px;
   }
   .bd-table thead th {
-    padding: 12px 10px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 10px 8px;
     text-align: left;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     color: #9aa7b6;
     background: #121821;
@@ -462,7 +466,7 @@ body {
   }
   .bd-table tbody th,
   .bd-table tbody td {
-    padding: 13px 10px;
+    padding: 11px 8px;
     text-align: left;
     vertical-align: middle;
     border-bottom: 1px solid #1f2733;

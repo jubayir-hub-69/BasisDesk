@@ -14,6 +14,7 @@ import { formatLeverage, formatSizeLabel, formatUsd } from '@/components/shell';
 export type HorizonDays = 7 | 14 | 30 | 90;
 
 export const HORIZON_OPTIONS: readonly HorizonDays[] = [7, 14, 30, 90] as const;
+export const HURDLE_RATE_OPTIONS: readonly number[] = [0, 4, 6, 8] as const;
 
 export interface MatrixControlsProps {
   featuredSymbol: AssetSymbol;
@@ -27,6 +28,8 @@ export interface MatrixControlsProps {
   fixedCostUsd: number;
   fixedCostValid: boolean;
   onFixedCostChange: (raw: string) => void;
+  hurdleRatePct?: number;
+  onHurdleRateChange?: (next: number) => void;
   walletConnected?: boolean;
   walletUsdcBalance?: number | null;
   suggestedWalletTier?: StandardSizeUsd | null;
@@ -49,6 +52,8 @@ export function MatrixControls({
   fixedCostUsd,
   fixedCostValid,
   onFixedCostChange,
+  hurdleRatePct = 4,
+  onHurdleRateChange,
   walletConnected = false,
   walletUsdcBalance = null,
   suggestedWalletTier = null,
@@ -152,14 +157,30 @@ export function MatrixControls({
             className="inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-medium text-[#3ea6ff] hover:underline"
           >
             {showAdvanced
-              ? 'Hide fixed or bridge cost'
-              : fixedCostUsd > 0
-                ? `Advanced: fixed or bridge cost (${formatUsd(fixedCostUsd)})`
-                : 'Advanced: add a fixed or bridge cost'}
+              ? 'Hide advanced controls'
+              : `Advanced: ${hurdleRatePct > 0 ? `${hurdleRatePct.toFixed(1)}% USDC hurdle` : 'no hurdle'}${fixedCostUsd > 0 ? ` · ${formatUsd(fixedCostUsd)} fixed cost` : ' · fixed / bridge cost'}`}
           </button>
 
           {showAdvanced ? (
-            <div className="mt-2 flex flex-wrap items-end gap-3 border-t border-[#1f2733] pt-4">
+            <div className="mt-2 flex flex-wrap items-end gap-5 border-t border-[#1f2733] pt-4">
+              {onHurdleRateChange ? (
+                <div className="flex flex-col gap-1.5">
+                  <div className="bd-lbl">Minimum annualized RoC hurdle (USDC benchmark)</div>
+                  <div className="bd-seg" role="group" aria-label="Risk-free USDC hurdle rate">
+                    {HURDLE_RATE_OPTIONS.map((rate) => (
+                      <button
+                        key={rate}
+                        type="button"
+                        aria-pressed={hurdleRatePct === rate}
+                        onClick={() => onHurdleRateChange(rate)}
+                      >
+                        {rate === 0 ? 'Off (0%)' : `${rate}%`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={fixedInputId} className="bd-lbl">
                   Fixed or bridge cost (USD, one-off)
@@ -202,7 +223,8 @@ export function MatrixControls({
                 </p>
               ) : (
                 <p className="bd-lbl m-0 max-w-[46ch]">
-                  Added to one-off trading costs immediately to recompute breakeven, profit, and verdict.
+                  Trades below the USDC hurdle or that fail to break even inside your {horizonDays}-day
+                  hold horizon are gated out of VIABLE CARRY.
                 </p>
               )}
             </div>

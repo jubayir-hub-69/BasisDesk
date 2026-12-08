@@ -196,6 +196,10 @@ function createTrackedJobs(callOrder: string[]): {
         },
       };
     }),
+    runSpotSafetyJob: vi.fn(async () => {
+      callOrder.push('spot-safety');
+      return { acquired: true, result: { fetched: [], skipped: [], errors: [] } };
+    }),
     runFundingBackfillJob: vi.fn(async () => {
       callOrder.push('backfill');
       return { acquired: true, result: { assets: [], totalUpsertedRows: 0, errors: [] } };
@@ -260,6 +264,7 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
       'hyperliquid:meta',
       'percentile30d',
       'trailing7d',
+      'spot-safety',
       'paper-accrual',
     ]);
 
@@ -403,8 +408,8 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
     expect(tracked1.spies.runMatrixBuildJob).toHaveBeenCalledTimes(1);
     expect(tracked1.spies.runJupiterQuotesJob).not.toHaveBeenCalled();
 
-    // Advance clock past 60s cooldown AND past 120s Jupiter threshold -> Phase A + Phase B!
-    const laterNowMs = baseNowMs + 90_000; // last_jup is now 150s old >= 120s; last_run is 90s old >= 60s
+    // Advance clock past 60s cooldown AND past 180s Jupiter threshold -> Phase A + Phase B!
+    const laterNowMs = baseNowMs + 130_000; // last_jup is now 190s old >= 180s; last_run is 130s old >= 60s
     const callOrder2: string[] = [];
     const tracked2 = createTrackedJobs(callOrder2);
 
@@ -529,10 +534,17 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
     expect(buildRes.acquired).toBe(true);
 
     // Recent <= 30m Turso quotes hydrated cleanly with exact original timestamp
+    // Implied-mid spread: buy $10,000 -> 160.482498 SOL, sell 160.482498 SOL -> $9,993.50 => 6.5021 bps RT
     const sol10k = buildRes.result?.payload.quotes.SOL?.[10000];
     expect(sol10k?.buy?.ts).toBe(recentTs);
     expect(sol10k?.sell?.ts).toBe(recentTs);
-    expect(sol10k?.roundTripCostBps).toBeCloseTo(6.3, 10);
+    expect(sol10k?.roundTripCostBps).toBeCloseTo(6.5021131868, 6);
+    expect(sol10k?.buyLegCostBps).toBeGreaterThanOrEqual(0);
+    expect(sol10k?.sellLegCostBps).toBeGreaterThanOrEqual(0);
+    expect((sol10k?.buyLegCostBps ?? 0) + (sol10k?.sellLegCostBps ?? 0)).toBeCloseTo(
+      sol10k?.roundTripCostBps ?? 0,
+      10,
+    );
     expect(buildRes.result?.payload.sourceTimestamps?.jupiter).toBe(recentTs);
 
     // Stale > 30m Turso quotes MUST NOT be hydrated (preserved as null)

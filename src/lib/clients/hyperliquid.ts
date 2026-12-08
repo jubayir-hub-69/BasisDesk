@@ -5,7 +5,7 @@ import {
 import { getServerEnv } from '@/lib/env';
 import {
   BPS_PER_UNIT,
-  estimateRoundTripAverageSlippageRate,
+  estimateOrderBookDepthAndImpact,
   normalizeFundingRate,
   parseHyperliquidMarginTables,
   resolveHyperliquidAssetMarginTiers,
@@ -14,7 +14,7 @@ import {
 } from '@/lib/math';
 import { recordApiCall, type RedisLedgerClient } from '@/lib/redis';
 import {
-  ASSETS,
+  ALL_TRACKED_ASSETS,
   STANDARD_SIZES_USD,
   type ApiLedgerEntry,
   type AssetSymbol,
@@ -166,6 +166,12 @@ export interface HyperliquidL2BookSnapshot {
   slippageRateBySize: Record<StandardSizeUsd, number | null>;
   /** Average one-way slippage in basis points per standard notional, or `null` if depth is insufficient. */
   slippageBpsBySize: Record<StandardSizeUsd, number | null>;
+  /** True when the live L2 book lacked cumulative USD depth to fill that notional size. */
+  insufficientDepthBySize: Record<StandardSizeUsd, boolean>;
+  /** Conservative upward one-way slippage floor (decimal fraction) when depth is insufficient. */
+  conservativeSlippageRateBySize: Record<StandardSizeUsd, number | null>;
+  /** Minimum cumulative USD depth across bids and asks in the 20-level L2 book. */
+  availableDepthUsd: number;
 }
 
 function formatError(err: unknown): string {
@@ -327,7 +333,7 @@ export async function fetchHyperliquidMetaAndAssetCtxs(
   const ctxByAsset: Partial<Record<AssetSymbol, HyperliquidAssetCtxSnapshot>> = {};
   const fetchedAt = Date.now();
 
-  for (const symbol of ASSETS) {
+  for (const symbol of ALL_TRACKED_ASSETS) {
     const cfg = getAssetConfig(symbol);
     const universeIndex = rawMeta.universe.findIndex(
       (entry) => entry && entry.name === cfg.hyperliquidCoin && !entry.isDelisted,
@@ -486,7 +492,15 @@ export async function fetchHyperliquidPredictedFundings(
         ts: fetchedAt,
       });
 
-      const nextFundingTime = parseFiniteNumber(entry.nextFundingTime);
+      const rawNextFundingTime = parseFiniteNumber(entry.nextFundingTime);
+      // Hyperliquid returns the prior hour boundary for HlPerp; normalize past timestamps
+      // forward to the next upcoming UTC settlement hour boundary.
+      const nextFundingTime =
+        rawNextFundingTime !== null &&
+        venueId === 'hyperliquid' &&
+        rawNextFundingTime <= fetchedAt
+          ? Math.ceil((fetchedAt + 1) / 3_600_000) * 3_600_000
+          : rawNextFundingTime;
       assetVenues[venueId] = {
         ...normalized,
         nextFundingTime,
@@ -670,19 +684,47 @@ export async function fetchHyperliquidL2Book(
 
   const slippageRateBySize = {} as Record<StandardSizeUsd, number | null>;
   const slippageBpsBySize = {} as Record<StandardSizeUsd, number | null>;
+  const insufficientDepthBySize = {} as Record<StandardSizeUsd, boolean>;
+  const conservativeSlippageRateBySize = {} as Record<StandardSizeUsd, number | null>;
+
+  let availableDepthUsd = 0;
+  let maxFilledSlippageRate = 0;
 
   for (const sizeUsd of STANDARD_SIZES_USD) {
-    const rate =
-      midPrice !== null
-        ? estimateRoundTripAverageSlippageRate({
-            bids,
-            asks,
-            notionalUsd: sizeUsd,
-            midPrice,
-          })
-        : null;
-    slippageRateBySize[sizeUsd] = rate;
-    slippageBpsBySize[sizeUsd] = rate !== null ? rate * BPS_PER_UNIT : null;
+    if (midPrice === null) {
+      slippageRateBySize[sizeUsd] = null;
+      slippageBpsBySize[sizeUsd] = null;
+      insufficientDepthBySize[sizeUsd] = true;
+      conservativeSlippageRateBySize[sizeUsd] = null;
+      continue;
+    }
+
+    const bidImpact = estimateOrderBookDepthAndImpact(bids, sizeUsd, midPrice);
+    const askImpact = estimateOrderBookDepthAndImpact(asks, sizeUsd, midPrice);
+    availableDepthUsd = Math.min(bidImpact.availableDepthUsd, askImpact.availableDepthUsd);
+
+    if (bidImpact.slippageBps !== null && askImpact.slippageBps !== null) {
+      const avgBps = (bidImpact.slippageBps + askImpact.slippageBps) / 2;
+      const rate = avgBps / BPS_PER_UNIT;
+      slippageRateBySize[sizeUsd] = rate;
+      slippageBpsBySize[sizeUsd] = avgBps;
+      insufficientDepthBySize[sizeUsd] = false;
+      conservativeSlippageRateBySize[sizeUsd] = rate;
+      if (rate > maxFilledSlippageRate) {
+        maxFilledSlippageRate = rate;
+      }
+    } else {
+      // L2 book exists but lacks cumulative depth to fill `sizeUsd`:
+      // bound slippage conservatively upward (>= smaller filled tiers and worst-level impact).
+      const worstBidBps = bidImpact.slippageBps ?? bidImpact.worstLevelSlippageBps ?? 0;
+      const worstAskBps = askImpact.slippageBps ?? askImpact.worstLevelSlippageBps ?? 0;
+      const worstAvgRate = (worstBidBps + worstAskBps) / 2 / BPS_PER_UNIT;
+      const conservativeRate = Math.max(maxFilledSlippageRate, worstAvgRate);
+      slippageRateBySize[sizeUsd] = null;
+      slippageBpsBySize[sizeUsd] = null;
+      insufficientDepthBySize[sizeUsd] = true;
+      conservativeSlippageRateBySize[sizeUsd] = conservativeRate > 0 ? conservativeRate : null;
+    }
   }
 
   const fetchedAt = Date.now();
@@ -702,5 +744,8 @@ export async function fetchHyperliquidL2Book(
     spreadBps,
     slippageRateBySize,
     slippageBpsBySize,
+    insufficientDepthBySize,
+    conservativeSlippageRateBySize,
+    availableDepthUsd,
   };
 }

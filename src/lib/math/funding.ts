@@ -16,6 +16,7 @@ export const DEFAULT_VENUE_FUNDING_INTERVAL_HOURS: Readonly<Record<VenueId, numb
   hyperliquid: 1,
   binance: 8,
   bybit: 8,
+  pacifica: 1,
 };
 
 export interface NormalizeFundingInput {

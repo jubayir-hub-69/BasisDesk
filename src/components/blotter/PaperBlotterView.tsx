@@ -8,6 +8,7 @@ import {
   useFeedStatus,
 } from '@/components/shell';
 import { shortAddress, useBasisWallet, useIsClient } from '@/components/wallet';
+import { WalletCarryBanner } from '@/components/wallet/WalletCarryBanner';
 import type {
   EnrichedPaperPosition,
   FundingReconciliationReport,
@@ -19,6 +20,7 @@ import {
   fmtUsd,
   signTone,
 } from '@/components/asset/format';
+import { DecisionLogPanel } from './DecisionLogPanel';
 import { OpenPositionModal } from './OpenPositionModal';
 import { PositionCard } from './PositionCard';
 import { ReconciliationModal } from './ReconciliationModal';
@@ -35,7 +37,7 @@ export interface PaperBlotterViewProps {
   initialPrefill?: BlotterPrefill | null;
 }
 
-type BlotterTab = 'open' | 'closed';
+type BlotterTab = 'open' | 'closed' | 'decisions';
 
 type LoadState =
   | { kind: 'loading' }
@@ -97,6 +99,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
   const abortRef = useRef<AbortController | null>(null);
   const openTabRef = useRef<HTMLButtonElement | null>(null);
   const closedTabRef = useRef<HTMLButtonElement | null>(null);
+  const decisionsTabRef = useRef<HTMLButtonElement | null>(null);
 
   const requestKey = `${walletAddress ?? 'session'}:${requestTick}`;
 
@@ -205,9 +208,14 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
-      const next: BlotterTab = activeTab === 'open' ? 'closed' : 'open';
+      const order: BlotterTab[] = ['open', 'closed', 'decisions'];
+      const curIdx = order.indexOf(activeTab);
+      const nextIdx = (curIdx + (event.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length;
+      const next = order[nextIdx]!;
       setActiveTab(next);
-      (next === 'open' ? openTabRef.current : closedTabRef.current)?.focus();
+      if (next === 'open') openTabRef.current?.focus();
+      else if (next === 'closed') closedTabRef.current?.focus();
+      else decisionsTabRef.current?.focus();
     }
   };
 
@@ -233,7 +241,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
 
   return (
     <>
-      <main className="mx-auto max-w-[1120px] px-4 sm:px-8">
+      <main className="mx-auto max-w-[1240px] px-4 sm:px-8">
         {/* Header row */}
         <section className="flex flex-wrap items-end justify-between gap-6 pt-12">
           <div className="min-w-0">
@@ -254,6 +262,11 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
             + New paper position
           </button>
         </section>
+
+        {/* Connected wallet spot-inventory carry scanner */}
+        <div className="mt-6">
+          <WalletCarryBanner />
+        </div>
 
         {/* 4-Stat Summary Card */}
         <section aria-label="Portfolio summary" className="mt-8">
@@ -342,6 +355,24 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
               >
                 Closed ({closedPositions.length})
               </button>
+              <button
+                ref={decisionsTabRef}
+                id={`${tabBaseId}-tab-decisions`}
+                role="tab"
+                type="button"
+                aria-selected={activeTab === 'decisions'}
+                aria-controls={`${tabBaseId}-panel-decisions`}
+                tabIndex={activeTab === 'decisions' ? 0 : -1}
+                onClick={() => setActiveTab('decisions')}
+                onKeyDown={handleTabKeyDown}
+                className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
+                  activeTab === 'decisions'
+                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                    : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                }`}
+              >
+                Decision Log
+              </button>
             </div>
 
             <span
@@ -363,7 +394,9 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
             aria-labelledby={`${tabBaseId}-tab-${activeTab}`}
             className="space-y-4"
           >
-            {state.kind === 'loading' ? (
+            {activeTab === 'decisions' ? (
+              <DecisionLogPanel />
+            ) : state.kind === 'loading' ? (
               <div className="space-y-4" aria-busy="true">
                 <div className="bd-skeleton h-64 w-full rounded-[14px]" />
               </div>

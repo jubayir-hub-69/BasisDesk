@@ -235,12 +235,12 @@ describe('Redis key builders, TTLs, and Lua script contracts', () => {
     expect(funding7dKey('SOL')).toBe('funding:7d:SOL');
     expect(lockKey('collect-matrix')).toBe('lock:collect-matrix');
 
-    expect(REDIS_TTLS_SEC.CARRY_MATRIX).toBe(120);
+    expect(REDIS_TTLS_SEC.CARRY_MATRIX).toBe(1200);
     expect(REDIS_TTLS_SEC.CG_DERIVATIVES).toBe(60);
     expect(REDIS_TTLS_SEC.CG_UNDERLYINGS).toBe(60);
     expect(REDIS_TTLS_SEC.HL_CTX).toBe(60);
     expect(REDIS_TTLS_SEC.HL_META).toBe(3600);
-    expect(REDIS_TTLS_SEC.JUP_QUOTE).toBe(180);
+    expect(REDIS_TTLS_SEC.JUP_QUOTE).toBe(420);
     expect(REDIS_TTLS_SEC.PCT).toBe(3600);
     expect(REDIS_TTLS_SEC.FUNDING_7D).toBe(3600);
     expect(REDIS_TTLS_SEC.LOCK).toBe(30);

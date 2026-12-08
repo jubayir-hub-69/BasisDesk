@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CoinGeckoSpotWsClient } from '@/lib/clients';
 import { closeDbClient, getDbClient, runMigrations, type DbClient } from '@/lib/db';
 import { getServerEnv, requireEnvKey } from '@/lib/env';
 import { closeRedisClient, getRedisClient, pingRedis } from '@/lib/redis';
@@ -14,6 +15,7 @@ import {
   runMatrixBuildJob,
   runPaperFundingAccrualJob,
   runPercentile30dJob,
+  runSpotSafetyJob,
   runTrailing7dFundingJob,
   runTursoSnapshotsJob,
   type CollectorRedisClient,
@@ -23,7 +25,7 @@ export const COLLECTOR_INTERVALS_MS = {
   COINGECKO_POLL: 60_000,
   HYPERLIQUID_POLL: 60_000,
   MATRIX_BUILD: 60_000,
-  JUPITER_QUOTES: 120_000,
+  JUPITER_QUOTES: 180_000,
   TURSO_SNAPSHOTS: 300_000,
   HOURLY_MAINTENANCE: 3_600_000,
 } as const;
@@ -178,7 +180,7 @@ export async function runFullCollectorCycle(
     if (r.acquired && r.result) {
       logInfo(
         'coingecko',
-        `Cached midPrices=${r.result.midPricesAssets}/4, derivatives=${r.result.derivativesAssets}/4, underlyings=${r.result.underlyingsAssets}/4`,
+        `Cached midPrices=${r.result.midPricesAssets}/27, derivatives=${r.result.derivativesAssets}, underlyings=${r.result.underlyingsAssets}`,
       );
       if (r.result.errors.length > 0) {
         logError('coingecko', r.result.errors.join(' | '));
@@ -193,7 +195,7 @@ export async function runFullCollectorCycle(
     if (r.acquired && r.result) {
       logInfo(
         'hyperliquid',
-        `Cached assetCtxs=${r.result.assetCtxCount}/4, predictedFundings=${r.result.predictedFundingAssets}/4, l2Books=${r.result.l2BookAssets}/4, metaRefreshed=${r.result.metaRefreshed}`,
+        `Cached assetCtxs=${r.result.assetCtxCount}, predictedFundings=${r.result.predictedFundingAssets}, l2Books=${r.result.l2BookAssets}/${ASSETS.length}, metaRefreshed=${r.result.metaRefreshed}`,
       );
       if (r.result.errors.length > 0) {
         logError('hyperliquid', r.result.errors.join(' | '));
@@ -284,6 +286,22 @@ export async function runFullCollectorCycle(
     logError('trailing7d', 'Job failed', err);
   }
 
+  // Step 4c: CoinGecko On-Chain Spot Safety Gate + Smart-Money Flow (6h TTL)
+  try {
+    const safetyRes = await runSpotSafetyJob(redis, { onlyIfMissing: true });
+    if (safetyRes.acquired && safetyRes.result) {
+      logInfo(
+        'spot-safety',
+        `Completed: fetched=${safetyRes.result.fetched.length}, cached=${safetyRes.result.skipped.length}`,
+      );
+      if (safetyRes.result.errors.length > 0) {
+        logError('spot-safety', safetyRes.result.errors.slice(0, 5).join(' | '));
+      }
+    }
+  } catch (err) {
+    logError('spot-safety', 'Job failed', err);
+  }
+
   // Step 5: Build Carry Matrix -> Redis `carry:matrix` + Turso `matrix_snapshot`
   let populatedAssets = 0;
   let completeQuotePairs = 0;
@@ -298,7 +316,7 @@ export async function runFullCollectorCycle(
       matrixPayload = matrixRes.result.payload;
       logInfo(
         'matrix',
-        `Published carry:matrix + Turso snapshot (assets=${populatedAssets}/4, quotePairs=${completeQuotePairs}/12, verdicts=${totalVerdicts})`,
+        `Published carry:matrix + Turso snapshot (assets=${populatedAssets}/${ASSETS.length}, quotePairs=${completeQuotePairs}/${ASSETS.length * 3}, verdicts=${totalVerdicts}, scanner=${matrixPayload.longTailScanner?.length ?? 0})`,
       );
       printMatrixSummary(matrixPayload);
     }
@@ -438,6 +456,12 @@ export async function runCollectorCli(argv: readonly string[] = process.argv.sli
   // Continuous daemon mode
   let shuttingDown = false;
   const timers: Array<ReturnType<typeof setInterval>> = [];
+  const cgWs = new CoinGeckoSpotWsClient({
+    redis,
+    onLog: (msg) => logInfo('coingecko-ws', msg),
+    onError: (msg) => logError('coingecko-ws', msg),
+  });
+  cgWs.start();
 
   const handleShutdownSignal = (signal: string) => {
     if (shuttingDown) {
@@ -448,7 +472,10 @@ export async function runCollectorCli(argv: readonly string[] = process.argv.sli
     for (const timer of timers) {
       clearInterval(timer);
     }
-    void shutdownRuntime()
+    void cgWs
+      .stop()
+      .catch(() => undefined)
+      .then(() => shutdownRuntime())
       .then(() => {
         logInfo('shutdown', 'Clean shutdown complete.');
         process.exit(0);
@@ -507,7 +534,7 @@ export async function runCollectorCli(argv: readonly string[] = process.argv.sli
         if (res.acquired && res.result) {
           logInfo(
             'matrix',
-            `Rebuilt carry:matrix (assets=${res.result.populatedAssets}/4, quotePairs=${res.result.completeQuotePairs}/12)`,
+            `Rebuilt carry:matrix (assets=${res.result.populatedAssets}/${ASSETS.length}, quotePairs=${res.result.completeQuotePairs}/${ASSETS.length * 3})`,
           );
         }
       },
@@ -605,6 +632,15 @@ export async function runCollectorCli(argv: readonly string[] = process.argv.sli
         }
 
         try {
+          const safetyRes = await runSpotSafetyJob(redis, { onlyIfMissing: true });
+          if (safetyRes.acquired && safetyRes.result && safetyRes.result.errors.length > 0) {
+            logError('hourly-maintenance', `spot-safety: ${safetyRes.result.errors.join(' | ')}`);
+          }
+        } catch (err) {
+          logError('hourly-maintenance', 'Spot safety job failed', err);
+        }
+
+        try {
           const paperRes = await runPaperFundingAccrualJob(db, redis);
           if (paperRes.acquired && paperRes.result) {
             logInfo(
@@ -622,7 +658,7 @@ export async function runCollectorCli(argv: readonly string[] = process.argv.sli
 
   logInfo(
     'daemon',
-    `Collector daemon active (CG/HL/Matrix=60s, Jupiter=120s, TursoSnapshots=300s, HourlyMaintenance=3600s).`,
+    `Collector daemon active (CG/HL/Matrix=60s, Jupiter=180s, TursoSnapshots=300s, HourlyMaintenance=3600s, CoinGecko WS G1 active).`,
   );
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowLeftRight, RefreshCw, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, BookmarkCheck, Check, Link2, RefreshCw, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -15,13 +15,16 @@ import {
   useBasisWallet,
   useIsClient,
 } from '@/components/wallet';
-import { ASSET_REGISTRY, normalizeAssetSymbol } from '@/lib/assets';
-import { resolveMaintenanceMarginRate } from '@/lib/math';
+import { ASSET_REGISTRY, isDeepAssetSymbol, normalizeAssetSymbol } from '@/lib/assets';
+import type { WalletTokenSymbol } from '@/lib/clients/solana-rpc';
+import { DEFAULT_HURDLE_RATE_PCT, resolveMaintenanceMarginRate } from '@/lib/math';
 import type { AssetDetailPayload } from '@/lib/server/matrix-service';
-import { ASSETS, STANDARD_LEVERAGES, STANDARD_SIZES_USD } from '@/lib/types';
+import { ALL_TRACKED_ASSETS, ASSETS, STANDARD_LEVERAGES, STANDARD_SIZES_USD } from '@/lib/types';
 import type { LeverageTier, StandardSizeUsd } from '@/lib/types';
+import { BacktestPanel } from './BacktestPanel';
 import { CostWaterfall } from './CostWaterfall';
 import { CrossVenueTable } from './CrossVenueTable';
+import { SpotSafetyCard } from './SpotSafetyCard';
 import { SqueezeRadarChart } from './SqueezeRadarChart';
 import { StressPanel } from './StressPanel';
 import {
@@ -193,22 +196,28 @@ export function AssetDetailView({
     balances: walletBalances,
     balanceStatus: walletBalanceStatus,
     openSwap,
+    ownerHeaders,
   } = useBasisWallet();
   const now = useNow(1000);
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [sizeUsd, setSizeUsd] = useState<StandardSizeUsd>(initialSizeUsd);
   const [leverage, setLeverage] = useState<LeverageTier>(initialLeverage);
   const [horizon, setHorizon] = useState<HorizonDays>(30);
+  const [hurdleRatePct, setHurdleRatePct] = useState<number>(DEFAULT_HURDLE_RATE_PCT);
   const [fixedCostInput, setFixedCostInput] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [requestTick, setRequestTick] = useState(0);
+  const [blinkCopied, setBlinkCopied] = useState(false);
+  const [decisionLogged, setDecisionLogged] = useState(false);
+  const [loggingDecision, setLoggingDecision] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  const requestKey = `${symbol ?? 'invalid'}:${requestTick}`;
+  const isTier1OnDemand = symbol !== null && !isDeepAssetSymbol(symbol);
+  const requestKey = `${symbol ?? 'invalid'}:${isTier1OnDemand ? sizeUsd : 'all'}:${requestTick}`;
 
   const triggerRefresh = useCallback(() => {
     setRequestTick((n) => n + 1);
-  }, []);
+  }, [setRequestTick]);
 
   useEffect(() => {
     return registerRefresh(triggerRefresh);
@@ -220,7 +229,7 @@ export function AssetDetailView({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    fetch(`/api/assets/${symbol}`, {
+    fetch(`/api/assets/${symbol}?size=${sizeUsd}`, {
       cache: 'no-store',
       signal: controller.signal,
       headers: { Accept: 'application/json' },
@@ -282,7 +291,7 @@ export function AssetDetailView({
     return () => {
       controller.abort();
     };
-  }, [reportFeed, requestKey, symbol, triggerRefresh]);
+  }, [reportFeed, requestKey, symbol, sizeUsd, triggerRefresh]);
 
   useEffect(() => {
     if (!symbol) return;
@@ -300,8 +309,17 @@ export function AssetDetailView({
   const data = state.kind === 'ok' ? state.data : null;
   const scenario = useMemo(
     () =>
-      data ? buildScenario({ detail: data, sizeUsd, leverage, horizonDays: horizon, fixedCostUsd }) : null,
-    [data, sizeUsd, leverage, horizon, fixedCostUsd],
+      data
+        ? buildScenario({
+            detail: data,
+            sizeUsd,
+            leverage,
+            horizonDays: horizon,
+            fixedCostUsd,
+            hurdleRatePct,
+          })
+        : null,
+    [data, sizeUsd, leverage, horizon, fixedCostUsd, hurdleRatePct],
   );
 
   if (!symbol) {
@@ -309,7 +327,7 @@ export function AssetDetailView({
       <ErrorPanel
         title="Unsupported asset"
         message={`“${rawSymbol}” is not tracked by BasisDesk.`}
-        hint={`Supported assets: ${ASSETS.join(', ')}`}
+        hint={`Supported assets (${ALL_TRACKED_ASSETS.length}): ${ALL_TRACKED_ASSETS.join(', ')}`}
       />
     );
   }
@@ -372,12 +390,15 @@ export function AssetDetailView({
   const trailingApr = typeof hl?.trailing7dApr === 'number' ? hl.trailing7dApr * 100 : null;
   const liveAgeSeconds = Math.max(detail.ageSeconds, Math.floor((now - detail.updatedAt) / 1000));
   const blotterHref = `/blotter?asset=${symbol}&size=${sizeUsd}&leverage=${leverage}`;
-  const assetWalletToken = walletBalances?.tokens[symbol] ?? null;
+  const assetWalletToken =
+    walletBalances && symbol in walletBalances.tokens
+      ? walletBalances.tokens[symbol as WalletTokenSymbol]
+      : null;
   const wsolWalletAmount = symbol === 'SOL' ? (walletBalances?.tokens.WSOL.amount ?? 0) : 0;
   const walletUsdcAmount = walletBalances?.usdcBalance ?? null;
 
   return (
-    <main className="mx-auto max-w-[1120px] space-y-6 px-4 pt-8 sm:px-8">
+    <main className="mx-auto max-w-[1240px] space-y-6 px-4 pt-8 sm:px-8">
       {/* Top breadcrumb & asset quick-switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
@@ -445,11 +466,71 @@ export function AssetDetailView({
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-3">
-            <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-4 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
-                onClick={() => openSwap({ asset: symbol, side: 'buy', amountUsd: 25 })}
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#2a3647] bg-transparent px-3.5 text-[13.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+                onClick={() => {
+                  const actionUrl = `${window.location.origin}/api/actions/spot-leg?asset=${symbol}&amount=25`;
+                  const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}`;
+                  void navigator.clipboard?.writeText(blinkUrl).then(() => {
+                    setBlinkCopied(true);
+                    window.setTimeout(() => setBlinkCopied(false), 2500);
+                  });
+                }}
+                title="Copy shareable Solana Action / Blink URL for this spot leg"
+              >
+                {blinkCopied ? (
+                  <Check size={14} className="text-[#34d399]" aria-hidden="true" />
+                ) : (
+                  <Link2 size={14} className="text-[#3ea6ff]" aria-hidden="true" />
+                )}
+                {blinkCopied ? 'Blink copied' : 'Copy Blink'}
+              </button>
+              <button
+                type="button"
+                disabled={loggingDecision}
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#2a3647] bg-transparent px-3.5 text-[13.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
+                onClick={() => {
+                  setLoggingDecision(true);
+                  void fetch('/api/blotter/decisions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...ownerHeaders },
+                    body: JSON.stringify({
+                      action: 'manual_log',
+                      asset: symbol,
+                      sizeUsd,
+                      leverage,
+                      horizonDays: horizon,
+                      verdict: scenario.verdict.label,
+                      ruleFired: scenario.ruleFired,
+                      apr7d: hl?.trailing7dApr ?? null,
+                      aprLive: hl?.current?.apr ?? null,
+                      frictionBps: scenario.friction?.totalFrictionBps ?? null,
+                      gtScore: detail.spotSafety?.gtScore ?? null,
+                      top10ExLpPct: detail.spotSafety?.top10ExLpHolderPct ?? null,
+                      liquidationRisePct:
+                        detail.verdicts[sizeUsd]?.[leverage]?.liquidationRisePct ?? null,
+                    }),
+                  })
+                    .then((r) => {
+                      if (r.ok) {
+                        setDecisionLogged(true);
+                        window.setTimeout(() => setDecisionLogged(false), 3000);
+                      }
+                    })
+                    .finally(() => setLoggingDecision(false));
+                }}
+              >
+                <BookmarkCheck size={14} className="text-[#34d399]" aria-hidden="true" />
+                {decisionLogged ? 'Logged' : loggingDecision ? 'Logging…' : 'Log decision'}
+              </button>
+              <button
+                type="button"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-4 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+                onClick={() =>
+                  openSwap({ asset: symbol, side: 'buy', amountUsd: 25, matrixSizeUsd: sizeUsd })
+                }
               >
                 <ArrowLeftRight size={14} className="text-[#3ea6ff]" aria-hidden="true" />
                 Swap spot
@@ -571,40 +652,70 @@ export function AssetDetailView({
               className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-[#3ea6ff] transition-opacity hover:opacity-85"
             >
               {showAdvanced
-                ? 'Hide fixed or bridge cost'
-                : fixedCostUsd > 0
-                  ? `Advanced: fixed / bridge cost (${fmtUsd(fixedCostUsd)})`
-                  : 'Advanced: add a fixed or bridge cost'}
+                ? 'Hide advanced controls'
+                : `Advanced: ${hurdleRatePct > 0 ? `${hurdleRatePct.toFixed(1)}% USDC hurdle` : 'no hurdle'}${fixedCostUsd > 0 ? ` · ${fmtUsd(fixedCostUsd)} fixed cost` : ' · fixed / bridge cost'}`}
             </button>
 
             {showAdvanced && (
-              <div className="mt-2 max-w-xs">
-                <label htmlFor="fixed-cost" className="mb-1.5 block text-[13px] font-medium text-[#9aa7b6]">
-                  Fixed / bridge cost (USD)
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#9aa7b6]">
-                    $
-                  </span>
-                  <input
-                    id="fixed-cost"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.01"
-                    placeholder="0.00"
-                    value={fixedCostInput}
-                    onChange={(e) => setFixedCostInput(e.target.value)}
-                    aria-invalid={fixedCostInvalid || undefined}
-                    aria-describedby={fixedCostInvalid ? 'fixed-cost-err' : undefined}
-                    className="min-h-[44px] w-full rounded-[10px] border border-[#1f2733] bg-[#0b0f14] pl-7 pr-3.5 text-[15px] tabular-nums text-[#e8edf3] focus-visible:border-[#3ea6ff] focus-visible:outline-none"
-                  />
+              <div className="mt-3 flex flex-wrap items-end gap-6 border-t border-[#1f2733] pt-4">
+                <div>
+                  <div className="mb-1.5 text-[13px] font-medium text-[#9aa7b6]">
+                    Minimum annualized RoC hurdle (USDC benchmark)
+                  </div>
+                  <div
+                    className="inline-flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+                    role="group"
+                    aria-label="Minimum annualized RoC hurdle"
+                  >
+                    {[0, 4, 6, 8].map((rate) => {
+                      const active = hurdleRatePct === rate;
+                      return (
+                        <button
+                          key={rate}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setHurdleRatePct(rate)}
+                          className={`min-h-[44px] rounded-[7px] px-3 text-[13px] font-semibold tabular-nums transition-colors ${
+                            active
+                              ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
+                              : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                          }`}
+                        >
+                          {rate === 0 ? 'Off (0%)' : `${rate}%`}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                {fixedCostInvalid && (
-                  <p id="fixed-cost-err" className="mt-1 text-[12px] text-[#fbbf24]">
-                    Enter a non-negative amount
-                  </p>
-                )}
+
+                <div className="max-w-xs">
+                  <label htmlFor="fixed-cost" className="mb-1.5 block text-[13px] font-medium text-[#9aa7b6]">
+                    Fixed / bridge cost (USD)
+                  </label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#9aa7b6]">
+                      $
+                    </span>
+                    <input
+                      id="fixed-cost"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      placeholder="0.00"
+                      value={fixedCostInput}
+                      onChange={(e) => setFixedCostInput(e.target.value)}
+                      aria-invalid={fixedCostInvalid || undefined}
+                      aria-describedby={fixedCostInvalid ? 'fixed-cost-err' : undefined}
+                      className="min-h-[44px] w-full rounded-[10px] border border-[#1f2733] bg-[#0b0f14] pl-7 pr-3.5 text-[15px] tabular-nums text-[#e8edf3] focus-visible:border-[#3ea6ff] focus-visible:outline-none"
+                    />
+                  </div>
+                  {fixedCostInvalid && (
+                    <p id="fixed-cost-err" className="mt-1 text-[12px] text-[#fbbf24]">
+                      Enter a non-negative amount
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -613,12 +724,20 @@ export function AssetDetailView({
 
       <CostWaterfall scenario={scenario} />
 
+      <SpotSafetyCard symbol={symbol} safety={detail.spotSafety ?? null} />
+
       <StressPanel
         symbol={symbol}
         sizeUsd={sizeUsd}
         marginTiers={asset.marginTiers}
         entryPerp={asset.perpMarkPrice}
         selectedLeverage={leverage}
+      />
+
+      <BacktestPanel
+        symbol={symbol}
+        scenario={scenario}
+        history={detail.fundingHistory30d}
       />
 
       <SqueezeRadarChart
@@ -629,6 +748,8 @@ export function AssetDetailView({
         oiChange1hPct={asset.oiChange1hPct ?? null}
         openInterestUsd={asset.openInterestUsd}
         openInterestSource={typeof hl?.openInterestUsd === 'number' ? 'hyperliquid' : 'coingecko'}
+        trailing7dApr={hl?.trailing7dApr ?? null}
+        trailing7dSampleCount={hl?.trailing7dSampleCount ?? null}
       />
 
       <CrossVenueTable symbol={symbol} venues={detail.venues} />
