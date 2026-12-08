@@ -429,7 +429,7 @@ describe('Solana RPC balance proxy & Jupiter Swap V2 API', () => {
     expect(rpcEntries.every((e) => e.status === 200 && e.cacheStatus === 'MISS')).toBe(true);
     expect(JSON.stringify(rpcEntries)).not.toContain('super-secret-rpc-token');
 
-    // Second call (default refresh=0): Redis cache HIT -> ZERO additional RPC calls
+    // Second call (default refresh=0): Redis cache HIT -> ZERO additional RPC calls + records HIT in ledger
     const res2 = await balancesRoute.GET(
       new Request(`http://localhost/api/solana/balances?wallet=${SAMPLE_WALLET}&refresh=0`),
     );
@@ -438,6 +438,13 @@ describe('Solana RPC balance proxy & Jupiter Swap V2 API', () => {
     expect(body2.cached).toBe(true);
     expect(body2.usdcBalance).toBeCloseTo(11500.75, 6);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    const hitEntries = redis.ledgerEntries.filter(
+      (e) => e.source === 'solana_rpc' && e.cacheStatus === 'HIT',
+    );
+    expect(hitEntries).toHaveLength(1);
+    expect(hitEntries[0]?.status).toBe(200);
+    expect(hitEntries[0]?.endpoint).toContain('cachedBalances');
 
     // Third call (?refresh=1): bypasses Redis cache -> executes 2 fresh RPC calls
     const res3 = await balancesRoute.GET(
@@ -857,6 +864,54 @@ describe('Solana RPC balance proxy & Jupiter Swap V2 API', () => {
         rateLimitOptions: { maxWaitMs: 0, sleep: async () => {} },
       }),
     ).rejects.toThrow(JupiterRateLimitTimeoutError);
+  });
+
+  it('rejects /api/swap/order and /api/swap/execute with HTTP 403 MAINNET_ONLY when NEXT_PUBLIC_SOLANA_CLUSTER is not mainnet-beta', async () => {
+    const originalCluster = process.env.NEXT_PUBLIC_SOLANA_CLUSTER;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    try {
+      process.env.NEXT_PUBLIC_SOLANA_CLUSTER = 'devnet';
+
+      const orderRes = await swapOrderRoute.POST(
+        new Request('http://localhost/api/swap/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            asset: 'SOL',
+            side: 'buy',
+            amountUsd: 25,
+            taker: SAMPLE_WALLET,
+          }),
+        }),
+      );
+      expect(orderRes.status).toBe(403);
+      expect(orderRes.headers.get('cache-control')).toBe('no-store');
+      expect((await orderRes.json()).code).toBe('MAINNET_ONLY');
+
+      process.env.NEXT_PUBLIC_SOLANA_CLUSTER = 'testnet';
+      const execRes = await swapExecuteRoute.POST(
+        new Request('http://localhost/api/swap/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            signedTransaction: SAMPLE_SIGNED_TX_B64,
+            requestId: 'req-testnet-guard',
+          }),
+        }),
+      );
+      expect(execRes.status).toBe(403);
+      expect(execRes.headers.get('cache-control')).toBe('no-store');
+      expect((await execRes.json()).code).toBe('MAINNET_ONLY');
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      if (originalCluster === undefined) {
+        delete process.env.NEXT_PUBLIC_SOLANA_CLUSTER;
+      } else {
+        process.env.NEXT_PUBLIC_SOLANA_CLUSTER = originalCluster;
+      }
+    }
   });
 
   it(

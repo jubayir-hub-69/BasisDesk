@@ -186,11 +186,17 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
   const refreshing = open && result?.key !== requestKey;
   const initialLoading = !sourceMatches;
   const stats = payload?.stats;
+  const cacheTelemetry = payload?.cacheTelemetry;
   const entries = payload?.entries ?? [];
   const hitRate =
-    stats && stats.hitCount + stats.missCount > 0
-      ? stats.hitCount / (stats.hitCount + stats.missCount)
-      : null;
+    cacheTelemetry?.effectiveHitRate !== undefined
+      ? cacheTelemetry.effectiveHitRate
+      : stats && stats.hitCount + stats.missCount > 0
+        ? stats.hitCount / (stats.hitCount + stats.missCount)
+        : null;
+  const cacheHitTooltip = cacheTelemetry
+    ? `${(cacheTelemetry.entryHits + cacheTelemetry.redisReadHits).toLocaleString('en-US')} Redis cache hits (${cacheTelemetry.redisReadHits.toLocaleString('en-US')} read-cache + ${cacheTelemetry.entryHits.toLocaleString('en-US')} balance-cache) vs ${cacheTelemetry.upstreamMisses.toLocaleString('en-US')} upstream calls${cacheTelemetry.tursoFallbacks > 0 ? ` + ${cacheTelemetry.tursoFallbacks.toLocaleString('en-US')} Turso fallbacks` : ''}`
+    : undefined;
 
   const isOutsideDialog = useCallback(
     (clientX: number, clientY: number, dialog: HTMLDialogElement): boolean => {
@@ -297,7 +303,10 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
           </span>
         </SummaryCell>
         <SummaryCell label="Cache hit rate">
-          <span className="bd-num text-[20px] font-bold text-[#e8edf3]">
+          <span
+            className="bd-num text-[20px] font-bold text-[#e8edf3]"
+            title={cacheHitTooltip}
+          >
             {formatPct(hitRate, { digits: 0 })}
           </span>
         </SummaryCell>

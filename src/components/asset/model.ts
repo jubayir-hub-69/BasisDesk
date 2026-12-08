@@ -105,10 +105,18 @@ export function buildScenario(input: ScenarioInput): Scenario {
 
   const slipBps = asset?.perpSlippageBpsBySize?.[sizeUsd];
   const perpSlippageBps = isNum(slipBps) ? slipBps : null;
-  // The collector stores 2 bps when no L2 depth was available; any other value is a real order-book estimate.
+  const verdictForSize =
+    detail.verdicts[sizeUsd]?.[2] ??
+    detail.verdicts[sizeUsd]?.[3] ??
+    detail.verdicts[sizeUsd]?.[5];
+  const explicitSizeSource =
+    asset?.perpSlippageSourceBySize?.[sizeUsd] ?? verdictForSize?.perpSlippageSource;
+  // Prefer exact per-size slippage source; fall back to asset-level flag or non-2bps check for legacy snapshots.
   const isOrderbook =
-    asset?.perpSlippageSource === 'orderbook' ||
-    (perpSlippageBps !== null && Math.abs(perpSlippageBps - 2) > 1e-9);
+    explicitSizeSource !== undefined
+      ? explicitSizeSource === 'orderbook'
+      : asset?.perpSlippageSource === 'orderbook' ||
+        (perpSlippageBps !== null && Math.abs(perpSlippageBps - 2) > 1e-9);
   const orderBookSlippageRate =
     isOrderbook && perpSlippageBps !== null ? perpSlippageBps / BPS_PER_UNIT : null;
 

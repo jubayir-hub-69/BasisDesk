@@ -7,6 +7,7 @@ import {
   feedFromMatrix,
   useFeedStatus,
   useNow,
+  VerdictBadge,
 } from '@/components/shell';
 import {
   formatTokenAmount,
@@ -18,7 +19,7 @@ import { ASSET_REGISTRY, normalizeAssetSymbol } from '@/lib/assets';
 import { resolveMaintenanceMarginRate } from '@/lib/math';
 import type { AssetDetailPayload } from '@/lib/server/matrix-service';
 import { ASSETS, STANDARD_LEVERAGES, STANDARD_SIZES_USD } from '@/lib/types';
-import type { LeverageTier, StandardSizeUsd, VerdictLabel } from '@/lib/types';
+import type { LeverageTier, StandardSizeUsd } from '@/lib/types';
 import { CostWaterfall } from './CostWaterfall';
 import { CrossVenueTable } from './CrossVenueTable';
 import { SqueezeRadarChart } from './SqueezeRadarChart';
@@ -47,19 +48,6 @@ interface ErrorBody {
   error?: string;
   code?: string;
   supportedAssets?: string[];
-}
-
-function verdictPill(label: VerdictLabel): { className: string; text: string } {
-  switch (label) {
-    case 'VIABLE CARRY':
-      return { className: 'bg-[#0f2a22] text-[#34d399]', text: 'Viable carry' };
-    case 'HIGH FRICTION':
-      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'High friction' };
-    case 'SQUEEZE DANGER':
-      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'Squeeze danger' };
-    default:
-      return { className: 'bg-[#1b2a3d] text-[#9aa7b6]', text: 'No carry' };
-  }
 }
 
 function Skeleton() {
@@ -387,7 +375,6 @@ export function AssetDetailView({
   const assetWalletToken = walletBalances?.tokens[symbol] ?? null;
   const wsolWalletAmount = symbol === 'SOL' ? (walletBalances?.tokens.WSOL.amount ?? 0) : 0;
   const walletUsdcAmount = walletBalances?.usdcBalance ?? null;
-  const pill = verdictPill(scenario.verdict.label);
 
   return (
     <main className="mx-auto max-w-[1120px] space-y-6 px-4 pt-8 sm:px-8">
@@ -436,9 +423,6 @@ export function AssetDetailView({
               <span className="text-[16px] text-[#9aa7b6]">
                 {cfg.name} · Spot / {hlCoin}-PERP
               </span>
-              <span className={`inline-flex items-center rounded-full px-3 py-0.5 text-[13px] font-semibold ${pill.className}`}>
-                {pill.text}
-              </span>
               {priceScale > 1 && (
                 <span className="inline-flex items-center rounded-full bg-[#241d0c] px-3 py-0.5 text-[12px] font-semibold tabular-nums text-[#fcd679]">
                   {hlCoin} {priceScale.toLocaleString('en-US')}x scaled
@@ -451,9 +435,13 @@ export function AssetDetailView({
               )}
             </div>
 
-            <p className="mt-3 text-[14px] tabular-nums text-[#9aa7b6]">
-              {scenario.ruleFired}
-            </p>
+            <div className="mt-3">
+              <VerdictBadge
+                label={scenario.verdict.label}
+                ruleFired={scenario.ruleFired}
+                showRule
+              />
+            </div>
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-3">
@@ -640,6 +628,7 @@ export function AssetDetailView({
         oiChange24hPct={asset.oiChange24hPct}
         oiChange1hPct={asset.oiChange1hPct ?? null}
         openInterestUsd={asset.openInterestUsd}
+        openInterestSource={typeof hl?.openInterestUsd === 'number' ? 'hyperliquid' : 'coingecko'}
       />
 
       <CrossVenueTable symbol={symbol} venues={detail.venues} />

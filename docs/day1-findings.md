@@ -97,6 +97,19 @@ Observed tuple shape: `[tableId, { description: string, marginTiers: Array<{ low
 - **`fundingHistory`:** Exact **168 rows** for 7 days; element keys `["coin", "fundingRate", "premium", "time"]`; spacing `3,599,897–3,600,115 ms` (`1.0000h`); trailing 7d avg hourly `6.107346e-6` (`5.35% APR`).
 - **`l2Book`:** Keys `["coin", "time", "levels"]`; `levels = [bids(20), asks(20)]` of `{ px: string, sz: string, n: number }`; live spread `0.162 bps`; walk-book slippage at `$1k / $10k / $50k` (`16:48:50Z`): buy `0.080 / 0.938 / 1.834 bps`, sell `0.080 / 0.080 / 0.080 bps`.
 
+### 1e. Published API Rate Limits & Continuous Polling Verification (`2026-12-08T06:55:49Z`)
+
+- **Published Hyperliquid REST `/info` Rate Limit:** **1,200 weight per minute per IP** (Hyperliquid official API docs):
+  - Weight `2`: `l2Book`, `allMids`, `clearinghouseState`, `orderStatus`, `spotClearinghouseState`, `exchangeStatus`.
+  - Weight `20` (default): `metaAndAssetCtxs`, `predictedFundings`, `fundingHistory` (plus `+1` additional weight per `20` items returned on `fundingHistory`).
+  - Weight `60`: `userRole`.
+- **BasisDesk Steady-State Budget (6 calls/min):** `metaAndAssetCtxs` (`20`) + `predictedFundings` (`20`) + 4 × `l2Book` (`4 × 2 = 8`) = **48 weight/min**, consuming **4.0%** of the 1,200 weight/min per-IP limit (even with hourly `fundingHistory` lookbacks adding ~`20–24` weight/asset once per hour).
+- **Live Burst Polling Check (`2026-12-08T06:55:49Z`):** Executed 3 back-to-back full 6-call collector cycles (18 requests / `144` weight in `~1.47s`):
+  - Cycle 1: **6/6 HTTP 200** (`304–635 ms`, `48` weight)
+  - Cycle 2: **6/6 HTTP 200** (`158–329 ms`, `48` weight)
+  - Cycle 3: **6/6 HTTP 200** (`225–508 ms`, `48` weight)
+  - **Result:** 18/18 HTTP 200, `0` HTTP 429s, confirming safe continuous polling margin under both standalone 60s daemon and Vercel 15-minute schedule + SWR modes.
+
 ---
 
 ## 2. CoinGecko Pro API (`https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`) — **VERIFIED LIVE (HTTP 200)**
@@ -250,3 +263,13 @@ USDC (Solana mainnet): `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` (`6` decim
 ## 5. Pending `.env` Keys
 
 **None.** All 6 credentials/endpoints (`COINGECKO_API_KEY`, `JUPITER_API_KEY`, `REDIS_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `SOLANA_RPC_URL`) are configured in `.env` and verified live via `npm run verify:sources`.
+
+---
+
+## 6. Hackathon Track Compliance Record (*Trading & Financial Markets*)
+
+Verified directly against the **Long Tail: A Solana Hackathon** Superteam Earn listing (`https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data`), main hackathon page (`https://superteam.fun/earn/hackathon/long-tail`), official Builder Kit (`https://faint-thicket-5vqq.here.now/resources/index.html`), and CoinGecko Attribution Guide (`https://brand.coingecko.com/resources/attribution-guide`) on `2026-12-06T15:43Z`:
+
+1. **Paper-Traded Perpetual Leg Explicitly Permitted:** The *Trading & Financial Markets* track specification explicitly states: *"Tools for traders, LPs, and treasuries (trading bots, backtesters, risk dashboards, LP planners, execution tools) across crypto and tokenized stocks/ETFs/commodities. **Profits do not need to be shown; paper trading is allowed.**"* Track judging lens: *"Are the numbers right, and is the risk handled?"*
+2. **Multi-API Architecture Permitted:** Builder Kit FAQ explicitly confirms: *"Can I use other APIs and data? Yes. Use any data, AI models or infrastructure you like, as long as CoinGecko API data is a core part of the product."* BasisDesk uses CoinGecko Pro API for Solana on-chain spot mid prices, cross-exchange perpetual tickers, and derivatives underlyings OI surges, alongside Hyperliquid Info API, Jupiter Swap V2, and Solana Mainnet RPC.
+3. **App-Computed Analytics & Brand Attribution:** Builder Kit `KIT.md` requires: *"Any scores, labels or trading decisions you compute are yours, not CoinGecko fields. Say so in the UI."* Every BasisDesk verdict badge (`VerdictBadge`) carries `Computed by BasisDesk · not CoinGecko`, and the footer displays the official unaltered CoinGecko API and GeckoTerminal dark-mode lockups from `brand.coingecko.com` (`public/brands/`).

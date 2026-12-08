@@ -38,6 +38,9 @@ export {
 export {
   recordApiCall,
   getApiLedger,
+  recordCacheTelemetry,
+  getCacheTelemetryCounts,
   type RedisLedgerPipeline,
   type RedisLedgerClient,
+  type RedisCacheTelemetryCounts,
 } from './ledger';

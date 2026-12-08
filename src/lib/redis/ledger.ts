@@ -10,6 +10,72 @@ export interface RedisLedgerPipeline {
 export interface RedisLedgerClient {
   pipeline(): RedisLedgerPipeline;
   lrange(key: string, start: number, stop: number): Promise<string[]>;
+  hincrby?(key: string, field: string, increment: number): Promise<number>;
+  hgetall?(key: string): Promise<Record<string, string>>;
+}
+
+export interface RedisCacheTelemetryCounts {
+  redisReadHits: number;
+  tursoFallbacks: number;
+}
+
+/**
+ * Best-effort O(1) Redis counter increment tracking server-side Redis read-cache hits
+ * (`carry:matrix`, `pct:{symbol}`) and Turso fallback reads without evicting upstream
+ * collector entries from the 500-entry `ledger` list.
+ */
+export async function recordCacheTelemetry(
+  redis: unknown,
+  field: 'redis_read_hits' | 'turso_fallbacks',
+  key: string = REDIS_KEYS.CACHE_STATS,
+): Promise<void> {
+  if (
+    typeof redis !== 'object' ||
+    redis === null ||
+    typeof (redis as { hincrby?: unknown }).hincrby !== 'function'
+  ) {
+    return;
+  }
+  try {
+    await (redis as { hincrby: (k: string, f: string, inc: number) => Promise<number> }).hincrby(
+      key,
+      field,
+      1,
+    );
+  } catch {
+    // Telemetry counters are strictly best-effort and never fail read routes.
+  }
+}
+
+/**
+ * Read cumulative Redis read-cache hit and Turso fallback counters when supported.
+ */
+export async function getCacheTelemetryCounts(
+  redis: unknown,
+  key: string = REDIS_KEYS.CACHE_STATS,
+): Promise<RedisCacheTelemetryCounts> {
+  if (
+    typeof redis !== 'object' ||
+    redis === null ||
+    typeof (redis as { hgetall?: unknown }).hgetall !== 'function'
+  ) {
+    return { redisReadHits: 0, tursoFallbacks: 0 };
+  }
+  try {
+    const raw = await (
+      redis as { hgetall: (k: string) => Promise<Record<string, string> | null> }
+    ).hgetall(key);
+    const parseCount = (val: string | undefined): number => {
+      const parsed = Number(val);
+      return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+    };
+    return {
+      redisReadHits: parseCount(raw?.redis_read_hits),
+      tursoFallbacks: parseCount(raw?.turso_fallbacks),
+    };
+  } catch {
+    return { redisReadHits: 0, tursoFallbacks: 0 };
+  }
 }
 
 /**

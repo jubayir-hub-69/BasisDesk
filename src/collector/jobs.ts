@@ -870,7 +870,9 @@ export async function runMatrixBuildJob(
         hlMetaCache,
         rawQuotes,
         rawPercentiles,
-        fundingRanges,
+        hlFundingRanges,
+        binFundingRanges,
+        bybitFundingRanges,
       ] = await Promise.all([
         getJson<CachedCoinGeckoDerivatives>(redis, REDIS_KEYS.CG_DERIVATIVES).catch(() => null),
         getJson<CachedCoinGeckoUnderlyings>(redis, REDIS_KEYS.CG_UNDERLYINGS).catch(() => null),
@@ -889,6 +891,16 @@ export async function runMatrixBuildJob(
         Promise.all(
           ASSETS.map((asset) =>
             getFundingRange(db, asset, 'hyperliquid', sevenDaysAgoMs, nowMs).catch(() => []),
+          ),
+        ),
+        Promise.all(
+          ASSETS.map((asset) =>
+            getFundingRange(db, asset, 'binance', sevenDaysAgoMs, nowMs).catch(() => []),
+          ),
+        ),
+        Promise.all(
+          ASSETS.map((asset) =>
+            getFundingRange(db, asset, 'bybit', sevenDaysAgoMs, nowMs).catch(() => []),
           ),
         ),
       ]);
@@ -1076,9 +1088,11 @@ export async function runMatrixBuildJob(
         }
       }
 
-      // Map 30d percentiles & 7d funding history
+      // Map 30d percentiles & 7d cross-venue funding history (HL, Binance, Bybit)
       const percentiles30d: BuildCarryMatrixInput['percentiles30d'] = {};
       const trailing7dFundingHistory: BuildCarryMatrixInput['trailing7dFundingHistory'] = {};
+      const trailing7dFundingHistoryByVenue: BuildCarryMatrixInput['trailing7dFundingHistoryByVenue'] =
+        {};
       let latestPctTs: number | null = null;
 
       for (let i = 0; i < ASSETS.length; i += 1) {
@@ -1088,7 +1102,13 @@ export async function runMatrixBuildJob(
         if (pct) {
           latestPctTs = maxValidTimestamp([latestPctTs, pct.updatedAt, pct.windowToTs]);
         }
-        trailing7dFundingHistory[asset] = fundingRanges[i] ?? [];
+        const hlHistory = hlFundingRanges[i] ?? [];
+        trailing7dFundingHistory[asset] = hlHistory;
+        trailing7dFundingHistoryByVenue[asset] = {
+          hyperliquid: hlHistory,
+          binance: binFundingRanges[i] ?? [],
+          bybit: bybitFundingRanges[i] ?? [],
+        };
       }
 
       const coingeckoTs = maxValidTimestamp([
@@ -1113,6 +1133,7 @@ export async function runMatrixBuildJob(
         hlL2SlippageRates,
         jupiterQuotes,
         trailing7dFundingHistory,
+        trailing7dFundingHistoryByVenue,
         percentiles30d,
         assetMetaBySymbol: buildAssetIdentityMap(),
         sourceTimestamps: {

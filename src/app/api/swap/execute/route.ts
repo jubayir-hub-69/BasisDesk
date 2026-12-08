@@ -5,6 +5,7 @@ import {
   isValidBase64String,
   JupiterSwapError,
 } from '@/lib/clients/jupiter-swap';
+import { getServerEnv } from '@/lib/env';
 import { getRedisClient, JupiterRateLimitTimeoutError } from '@/lib/redis';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,17 @@ function safeGetRedisClient() {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  const cluster = getServerEnv().NEXT_PUBLIC_SOLANA_CLUSTER;
+  if (cluster !== 'mainnet-beta') {
+    return NextResponse.json(
+      {
+        error: `Spot swap execution is restricted to Solana mainnet-beta (current cluster: ${cluster})`,
+        code: 'MAINNET_ONLY',
+      },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();

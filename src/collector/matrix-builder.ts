@@ -362,11 +362,13 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
     };
 
     const perpSlippageBpsBySize: Partial<Record<StandardSizeUsd, number>> = {};
+    const perpSlippageSourceBySize: Partial<Record<StandardSizeUsd, PerpSlippageSource>> = {};
     for (const sizeUsd of STANDARD_SIZES_USD) {
       const rate = orderbookSlippageBySize[sizeUsd];
       perpSlippageBpsBySize[sizeUsd] = normalizeZero(
         (rate ?? DEFAULT_PERP_SLIPPAGE) * BPS_PER_UNIT,
       );
+      perpSlippageSourceBySize[sizeUsd] = rate !== null ? 'orderbook' : 'assumption_2bps';
     }
 
     const assetPerpSlippageSource: PerpSlippageSource = STANDARD_SIZES_USD.every(
@@ -525,6 +527,7 @@ export function buildCarryMatrixPayload(input: BuildCarryMatrixInput): MatrixSna
       fundingPercentile30d,
       marginTiers,
       perpSlippageBpsBySize,
+      perpSlippageSourceBySize,
       perpSlippageSource: assetPerpSlippageSource,
       ...(hyperliquidCoin !== undefined ? { hyperliquidCoin } : {}),
       ...(hyperliquidPriceScale !== undefined ? { hyperliquidPriceScale } : {}),

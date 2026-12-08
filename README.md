@@ -79,10 +79,10 @@ flowchart LR
 
 ### Why Multi-User Web Traffic Never Hits Upstream Rate Limits
 
-- **Zero upstream calls on read routes:** `GET /api/matrix`, `GET /api/assets/[symbol]`, `GET /api/health`, and `GET /api/ledger` read exclusively from Redis (`carry:matrix`, `pct:*`, `ledger`) and indexed Turso primary-key lookups. Whether 1 user or 1,000 concurrent users load the dashboard, upstream API call volume stays flat.
+- **Non-blocking read path with single-flight stale-while-revalidate:** `GET /api/matrix`, `GET /api/assets/[symbol]`, `GET /api/health`, and `GET /api/ledger` return immediately from Redis (`carry:matrix`, `pct:*`, `ledger`) and indexed Turso primary-key lookups without blocking on upstream APIs. On Vercel serverless deployments, `GET /api/matrix` (`src/app/api/matrix/route.ts`) optionally schedules a **non-blocking** Next.js `after()` stale-while-revalidate refresh (`src/lib/server/background-collector.ts`) only when the snapshot is stale or `>= 75s` old — strictly gated by a `60s` Redis cooldown (`bg:ts:last_run`), a `120s` Jupiter batch cooldown (`bg:ts:last_jup`), and a distributed single-flight lock (`lock:cloud-collect`) so 1 or 1,000 concurrent users trigger at most one background refresh. A 15-minute **Vercel Schedule** (`POST /api/schedules/collect` configured in `vercel.json`, deduplicated via `sched:exec:*`) also keeps caches fresh 24/7 even with zero active traffic.
 - **Distributed `rl:jup` Lua token bucket:** Both the background collector (24 quotes per 120s cycle) and interactive Mainnet spot swap routes (`POST /api/swap/order`, `POST /api/swap/execute`) acquire a token from the same atomic Redis Lua script (`rl:jup`, using Redis server `TIME` to eliminate cross-process clock drift) enforcing `<= 1 RPS`.
 - **Single-flight collector locks:** Every collector job acquires a `lock:{job}` (`SET NX PX`) lease with token-verified Lua release so concurrent instances never duplicate upstream polls.
-- **Graceful Turso stale fallback:** Every matrix build writes both Redis `carry:matrix` (120s TTL) and single-row Turso `matrix_snapshot (id = 1)`. If Redis is cold or temporarily unreachable, `GET /api/matrix` and `GET /api/assets/[symbol]` seamlessly fall back to Turso, set `stale: true` and `dataSource: "turso_fallback"`, and display a clear amber fallback banner in the UI instead of failing.
+- **Graceful Turso stale fallback:** Every matrix build writes both Redis `carry:matrix` (120s TTL) and single-row Turso `matrix_snapshot (id = 1)`. If Redis is cold or temporarily unreachable, `GET /api/matrix` and `GET /api/assets/[symbol]` seamlessly fall back to Turso, set `stale: true` and `dataSource: "turso_fallback"`, and display both the amber **Stale data · Turso fallback** banner (`StaleBanner`) and the all-viewport header freshness chip (`Data is X min old` / `Stale · Xm` on mobile) with the saved UTC snapshot timestamp instead of failing.
 
 ### Redis Key Map & Turso Schema
 
@@ -95,9 +95,12 @@ flowchart LR
 | **Redis** | `hl:meta` | `3600s` | Cached Hyperliquid `universe` metadata and live `marginTables` tiers |
 | **Redis** | `jup:quote:{asset}:{sizeUsd}:{side}` | `180s` | Real Jupiter Swap V2 quotes (`4 assets × 3 sizes × 2 sides = 24 keys`) |
 | **Redis** | `pct:{asset}` | `3600s` | Hourly empirical 30-day Hyperliquid funding percentile cache |
-| **Redis** | `lock:{job}` | `30–120s` | Single-flight job execution locks (`SET NX PX` + Lua compare-and-delete) |
+| **Redis** | `lock:{job}` / `lock:cloud-collect` | `30–240s` | Single-flight job and cloud-collector execution locks (`SET NX PX` + Lua compare-and-delete) |
+| **Redis** | `bg:ts:{last_run,last_jup,turso_snap,hourly}` | `24h` | Cooldown timestamps throttling non-blocking `after()` SWR refreshes on Vercel |
+| **Redis** | `sched:exec:{executionId}` | `3600s` | Idempotency deduplication keys for Vercel Schedule `POST /api/schedules/collect` runs |
 | **Redis** | `rl:jup` | No TTL | Atomic Lua token bucket hash (`tokens`, `last_refill_ms`) enforcing Jupiter `<= 1 RPS` |
-| **Redis** | `ledger` | Capped `500` | Atomic `LPUSH` + `LTRIM 0 499` observability feed of live upstream API calls |
+| **Redis** | `ledger` | Capped `500` | Atomic `LPUSH` + `LTRIM 0 499` observability feed of live upstream & cached balance calls |
+| **Redis** | `ledger:cache_stats` | No TTL | Atomic `HINCRBY` read-cache telemetry counters (`redis_read_hits`, `turso_fallbacks`) |
 | **Redis** | `sol:bal:{wallet}` | `15s` | Short-lived server-proxied Solana Mainnet wallet balance cache |
 | **Turso** | `funding_snapshot` | `PK (asset, venue, ts)` `WITHOUT ROWID` | 30-day Hyperliquid settled hourly funding backfill + cross-venue 5m snapshots |
 | **Turso** | `quote_snapshot` | `PK (asset, size_usd, side, ts)` `WITHOUT ROWID` | Historical Jupiter Swap V2 quote friction snapshots |
@@ -189,10 +192,13 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
 
 ### API Budget, Key Hygiene & Attribution Discipline
 
-- **Low-footprint budget:** The collector polls the 4 CoinGecko Pro endpoints once every 60 seconds (**~4 calls/min**, ~173k calls/month — under **1%** of the CoinGecko Pro Analyst 500 RPM / 500k monthly credit allowance), independent of user traffic.
+- **Low-footprint budget:**
+  - **CoinGecko Pro:** The continuous 60s standalone collector polls the 4 CoinGecko Pro endpoints once every 60 seconds (**~4 calls/min** = **0.8%** of the 500 RPM rate limit, **~173k calls/month** = **~34.6%** of the 500k monthly credit allowance), independent of user traffic. On Vercel's 15-minute cloud schedule + on-demand SWR (`>= 60s` cooldown), monthly usage is even lower.
+  - **Hyperliquid:** **6 calls/min** (`metaAndAssetCtxs` [20w] + `predictedFundings` [20w] + 4 `l2Book` calls [2w each] = **48 weight/min**, or **4.0%** of Hyperliquid's published 1,200 weight/min per-IP REST limit).
+  - **Turso row scans:** `runMatrixBuildJob` 7-day primary-key range scans (`~29M` row scans/month for Hyperliquid hourly history on a 60s daemon, plus cross-venue 5m snapshot scans) alongside `~2.1M`/month hourly 30d percentile scans stay comfortably under Turso's **500M row-read free tier** (~6–10% on continuous 60s daemon, <2% on the 15-min cloud schedule).
 - **Server-only key protection:** `COINGECKO_API_KEY` is never exposed to the browser (zero `NEXT_PUBLIC_*` secret keys; `src/lib/env.ts` and `src/lib/clients/coingecko.ts` both assert server-only runtime execution and redact secrets from error logs).
-- **Live Redis API Ledger transparency:** Every CoinGecko Pro, Hyperliquid, Jupiter, and Solana RPC request is logged to the 500-entry Redis `ledger` list and inspectable live in the UI via the **API Ledger** drawer (`GET /api/ledger`).
-- **App-computed analytics boundary:** CoinGecko provides market and on-chain price/derivatives inputs only. All carry yields, friction waterfalls, liquidation stress tables, squeeze alerts, and verdicts are computed exclusively by BasisDesk.
+- **Live Redis API Ledger transparency:** Every CoinGecko Pro, Hyperliquid, Jupiter, and Solana RPC request (plus cached `sol:bal:*` balance `HIT`s and server-side Redis read-cache hit telemetry via `ledger:cache_stats`) is tracked in Redis and inspectable live in the UI via the **API Ledger** drawer (`GET /api/ledger`).
+- **Official brand attribution & app-computed analytics boundary:** Footer attribution uses the official, unaltered **CoinGecko API** and **GeckoTerminal** dark-mode brand-kit SVGs (`public/brands/`). CoinGecko provides market and on-chain price/derivatives inputs only — all carry yields, friction waterfalls, liquidation stress tables, squeeze alerts, and verdicts carry explicit `Computed by BasisDesk · not CoinGecko` attribution.
 
 ---
 
@@ -209,9 +215,10 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
    - Every 120 seconds, the collector fetches 24 live `GET /swap/v2/order` quotes across `$1,000`, `$10,000`, and `$50,000` (buy `USDC → token` and sell `token → USDC`) through the distributed Redis Lua `rl:jup` token bucket (`<= 1 RPS`), measuring real Solana aggregator (`metis`) and RFQ (`jupiterz`) execution costs without double-counting `feeBps`.
 3. **Non-Custodial Solana Mainnet Wallet Connect & Server-Proxied Balances (`src/components/wallet/`, `src/app/api/solana/balances/route.ts`)**
    - Uses lean **Wallet Standard** discovery via `@solana/wallet-adapter-react` (auto-detecting **Phantom**, **Solflare**, **Backpack**, and other Wallet Standard extensions without shipping bloated multi-chain adapter bundles).
-   - Read-only balances (`SOL`, `WSOL`, `USDC`, `JUP`, `BONK`, `WIF`) are fetched through the server-side proxy `GET /api/solana/balances?wallet=<pubkey>` (cached 15s in Redis at `sol:bal:{wallet}`, keeping `SOLANA_RPC_URL` server-only). Connected balances automatically suggest realistic carry notional tiers and bind isolated multi-user Paper Blotter portfolios to `wallet:<pubkey>` (via `x-basisdesk-wallet`, falling back seamlessly to an `HttpOnly` `basisdesk_uid` session cookie when disconnected).
+   - Read-only balances (`SOL`, `WSOL`, `USDC`, `JUP`, `BONK`, `WIF`) are fetched through the server-side proxy `GET /api/solana/balances?wallet=<pubkey>` (cached 15s in Redis at `sol:bal:{wallet}`, keeping `SOLANA_RPC_URL` server-only). Connected balances automatically suggest realistic carry notional tiers and bind isolated multi-user Paper Blotter portfolios to `wallet:<pubkey>` (via `x-basisdesk-wallet`, falling back seamlessly to an `HttpOnly` `basisdesk_uid` session cookie when disconnected). *Note:* Wallet-scoped paper blotters are intentionally non-authenticated, paper-only simulation portfolios keyed by public Solana address — zero custody or real funds are ever at risk.
 4. **Safety-First Non-Custodial Mainnet Spot Leg Execution (`src/app/api/swap/order/route.ts`, `src/app/api/swap/execute/route.ts`)**
    - Traders can optionally execute the **Solana Mainnet spot leg** directly through Jupiter Swap V2 from the **Spot Swap** modal:
+     - **Server-enforced Mainnet-only guard:** Both `POST /api/swap/order` and `POST /api/swap/execute` verify `NEXT_PUBLIC_SOLANA_CLUSTER === 'mainnet-beta'` server-side (returning HTTP `403 MAINNET_ONLY` on non-mainnet clusters).
      - **`$25` USDC safe default** with explicit high-notional confirmation required for swaps `>= $500`.
      - Live quote preview (`POST /api/swap/order`, gated by `rl:jup`) displaying exact expected output, router (`metis` / `jupiterz`), price impact, and mid-price execution cost in bps before signing.
      - **100% non-custodial client signing:** The browser deserializes the unsigned base64 `VersionedTransaction` locally and signs inside the user's wallet extension (`signTransaction`) — BasisDesk never touches private keys.
@@ -233,7 +240,7 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
 ### 1. Clone, Install & Configure Environment
 
 ```bash
-git clone <your-repo-url> BasisDesk
+git clone https://github.com/jubayir-hub-69/BasisDesk.git
 cd BasisDesk
 npm install
 cp .env.example .env
@@ -311,7 +318,7 @@ npm run lint      # ESLint checks
 ### Verifying Redis Hot Path & Turso Stale Fallback
 
 - **Hot path (`stale: false`):** With Redis populated by the collector, `GET /api/matrix` returns `dataSource: "redis"`, `stale: false`, and `GET /api/health` returns HTTP `200` with `status: "healthy"`.
-- **Stale fallback (`stale: true`):** Stop Redis or let the 120s `carry:matrix` TTL expire while keeping Turso configured. `GET /api/matrix` and `GET /api/assets/SOL` continue returning HTTP `200` from Turso `matrix_snapshot` with `dataSource: "turso_fallback"` and `stale: true`, surfacing the amber `Stale · Turso Fallback` badge and banner in the UI with zero errors.
+- **Stale fallback (`stale: true`):** Stop Redis or let the 120s `carry:matrix` TTL expire while keeping Turso configured. `GET /api/matrix` and `GET /api/assets/SOL` continue returning HTTP `200` from Turso `matrix_snapshot` with `dataSource: "turso_fallback"` and `stale: true`, surfacing both the amber **Stale data · Turso fallback** banner (`StaleBanner`) with the saved UTC snapshot timestamp and the all-viewport header freshness chip (`Data is X min old` / `Stale · Xm` on mobile) with zero errors.
 
 ---
 
@@ -319,7 +326,8 @@ npm run lint      # ESLint checks
 
 | Route | Method | Upstream Calls | Description |
 | --- | :---: | :---: | --- |
-| `/api/matrix` | `GET` | 0 | Precomputed carry matrix from Redis `carry:matrix` with automatic Turso fallback |
+| `/api/matrix` | `GET` | 0 blocking (`after()` SWR) | Returns immediately from Redis `carry:matrix` (or Turso fallback), scheduling a single-flight `after()` background refresh when stale or `>= 75s` old |
+| `/api/schedules/collect` | `POST` | Collector cycle | 15-minute Vercel Schedule (`vercel.json`) running the full cloud collector cycle (`sched:exec:*` deduplicated, `lock:cloud-collect` guarded) |
 | `/api/assets/[symbol]` | `GET` | 0 | Asset detail (`SOL`, `JUP`, `BONK`, `WIF`): 30d HL funding history, stress tables, quotes, verdicts |
 | `/api/blotter/positions` | `GET` / `POST` | 0 | List or open isolated multi-user (`wallet:<pubkey>` or `basisdesk_uid` cookie) paper carry positions |
 | `/api/blotter/positions/[id]/close` | `POST` | HL `fundingHistory` | Reconcile settled Hyperliquid hourly funding prints, then atomically close an open paper position at live spot/perp mark with estimated Jupiter + HL exit friction |
@@ -334,9 +342,9 @@ npm run lint      # ESLint checks
 
 ## Demo Video
 
-> **[Demo Video — Coming Soon (`<= 3 minutes`)](https://example.com/basisdesk-demo-video)**
+> **Demo Video (`<= 3 minutes`) — TBD (link to be added upon upload prior to submission)**
 >
-> *Planned walkthrough:*
+> *Walkthrough plan:*
 > 1. Live Carry Matrix (`/`) — switching size (`$1k / $10k / $50k`) and leverage (`2x / 3x / 5x`), reading trailing 7-day vs. current funding, net friction, and BasisDesk verdicts.
 > 2. Asset Detail (`/asset/SOL` & `/asset/WIF`) — Cost Waterfall (Jupiter V2 quotes without fee double-counting), cross-venue 1h vs. 4h/8h funding table, 30-day Squeeze Radar, and live `marginTables` liquidation stress.
 > 3. API Ledger Drawer & Turso Fallback — verifying live CoinGecko Pro, Hyperliquid, and Jupiter calls in Redis `ledger`.

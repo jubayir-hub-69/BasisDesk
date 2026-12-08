@@ -344,7 +344,14 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
               </button>
             </div>
 
-            <span className="text-[13px] font-medium tabular-nums text-[#9aa7b6]">
+            <span
+              className="text-[13px] font-medium tabular-nums text-[#9aa7b6]"
+              title={
+                resolvedWalletPubkey
+                  ? 'Paper-only portfolio scoped by public Solana address (non-authenticated display view; no custody or funds at risk).'
+                  : 'Paper-only portfolio scoped to this browser session cookie.'
+              }
+            >
               {scopeLabel}
             </span>
           </div>
@@ -515,9 +522,9 @@ function EmptyBlotterState({
           <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1b2a3d] text-[14px] font-bold text-[#3ea6ff]">
             1
           </b>
-          <div className="font-semibold text-[#e8edf3]">Pick a size</div>
+          <div className="font-semibold text-[#e8edf3]">Pick an asset and size</div>
           <div className="mt-0.5 text-[13px] font-medium text-[#9aa7b6]">
-            Choose how much SOL to hold and how much to short.
+            Choose SOL, JUP, BONK, or WIF and how much spot to hold against the matching short perp.
           </div>
         </div>
         <div>

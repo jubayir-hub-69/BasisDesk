@@ -78,6 +78,7 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
                     {cur && (
                       <div className="mt-0.5 text-[12px] font-normal tabular-nums text-[#9aa7b6]">
                         {fmtUtcMinute(cur.ts)}
+                        {id === 'bybit' ? ' · Funding-only (HL feed)' : ''}
                       </div>
                     )}
                   </th>
@@ -97,10 +98,14 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
                     {trailingApr !== null && sampleCount > 0 ? (
                       <div>
                         <span className={`font-semibold ${signTone(trailingApr)}`}>{fmtPct(trailingApr, 2)}</span>
-                        <div className="text-[12px] text-[#9aa7b6]">{sampleCount} prints</div>
+                        <div className="text-[12px] text-[#9aa7b6]">
+                          {sampleCount} {id === 'hyperliquid' ? 'hourly prints' : 'snapshots'}
+                        </div>
                       </div>
                     ) : (
-                      <span className="text-[13px] text-[#9aa7b6]">{cur ? 'Not tracked' : DASH}</span>
+                      <span className="text-[13px] text-[#9aa7b6]">
+                        {cur ? 'Accumulating snapshots' : DASH}
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -114,7 +119,10 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
         {anyNonHourly
           ? 'Amber intervals settle less often than hourly: a raw 8h rate is one-eighth as large per hour, so comparing raw period rates across venues overstates them. '
           : 'All reporting venues currently settle hourly. '}
-        Venues without stored history show “Not tracked” — no average is extrapolated.
+        Hyperliquid 7d averages come from settled 1h history; Binance and Bybit 7d averages
+        aggregate stored 5-minute Turso snapshots as history accumulates (never extrapolated). Bybit
+        is tracked as a funding-only comparison benchmark via Hyperliquid predictedFundings (no
+        Bybit OI or mark prices are polled).
       </footer>
     </section>
   );

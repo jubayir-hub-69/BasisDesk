@@ -22,6 +22,7 @@ import type {
 interface FakeRedisController {
   status: string;
   kv: Map<string, string>;
+  hashes: Map<string, Map<string, number>>;
   ledger: string[];
   failGet: boolean;
   failPing: boolean;
@@ -30,6 +31,8 @@ interface FakeRedisController {
   set(key: string, value: string): Promise<string>;
   ping(): Promise<string>;
   lrange(key: string, start: number, stop: number): Promise<string[]>;
+  hincrby(key: string, field: string, increment: number): Promise<number>;
+  hgetall(key: string): Promise<Record<string, string>>;
   pipeline(): {
     lpush: () => unknown;
     ltrim: () => unknown;
@@ -51,6 +54,7 @@ function createFakeRedis(): FakeRedisController {
   const controller: FakeRedisController = {
     status: 'ready',
     kv: new Map<string, string>(),
+    hashes: new Map<string, Map<string, number>>(),
     ledger: [],
     failGet: false,
     failPing: false,
@@ -77,6 +81,25 @@ function createFakeRedis(): FakeRedisController {
       }
       const end = stop < 0 ? controller.ledger.length + stop + 1 : stop + 1;
       return controller.ledger.slice(start, end);
+    },
+    async hincrby(key: string, field: string, increment: number): Promise<number> {
+      let hash = controller.hashes.get(key);
+      if (!hash) {
+        hash = new Map<string, number>();
+        controller.hashes.set(key, hash);
+      }
+      const next = (hash.get(field) ?? 0) + increment;
+      hash.set(field, next);
+      return next;
+    },
+    async hgetall(key: string): Promise<Record<string, string>> {
+      const hash = controller.hashes.get(key);
+      if (!hash) return {};
+      const out: Record<string, string> = {};
+      for (const [k, v] of hash.entries()) {
+        out[k] = String(v);
+      }
+      return out;
     },
     pipeline() {
       return {
@@ -474,6 +497,39 @@ describe('Phase 2 read-only Next.js API routes', () => {
         new Request('http://localhost:3000/api/ledger?source=binance'),
       );
       expect(invalidRes.status).toBe(400);
+    });
+
+    it('tracks server-side Redis read-cache hits from GET /api/matrix in ledger cacheTelemetry', async () => {
+      const updatedAt = Date.now() - 10_000;
+      mockState.redis.kv.set(
+        REDIS_KEYS.CARRY_MATRIX,
+        JSON.stringify(makeMatrixPayload(updatedAt)),
+      );
+      mockState.redis.ledger = [
+        JSON.stringify({
+          ts: updatedAt,
+          source: 'coingecko',
+          endpoint: '/derivatives/underlyings',
+          status: 200,
+          latencyMs: 320,
+          cacheStatus: 'MISS',
+        }),
+      ];
+
+      // Serve two hot Redis reads via GET /api/matrix
+      expect((await matrixRoute.GET()).status).toBe(200);
+      expect((await matrixRoute.GET()).status).toBe(200);
+
+      const ledgerRes = await ledgerRoute.GET(new Request('http://localhost:3000/api/ledger'));
+      const ledgerBody = await ledgerRes.json();
+      expect(ledgerRes.status).toBe(200);
+      expect(ledgerBody.cacheTelemetry).toEqual({
+        entryHits: 0,
+        redisReadHits: 2,
+        tursoFallbacks: 0,
+        upstreamMisses: 1,
+        effectiveHitRate: Number((2 / 3).toFixed(4)),
+      });
     });
 
     it('returns HTTP 503 cleanly without crashing when Redis is unreachable', async () => {

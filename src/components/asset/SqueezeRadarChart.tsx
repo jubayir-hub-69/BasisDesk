@@ -27,6 +27,8 @@ interface SqueezeRadarChartProps {
   oiChange24hPct: number | null;
   oiChange1hPct: number | null;
   openInterestUsd: number | null;
+  /** Identifies whether `openInterestUsd` came from Hyperliquid single-venue OI or CoinGecko aggregate fallback. */
+  openInterestSource?: 'hyperliquid' | 'coingecko';
 }
 
 const VB_W = 920;
@@ -72,6 +74,7 @@ export function SqueezeRadarChart({
   oiChange24hPct,
   oiChange1hPct,
   openInterestUsd,
+  openInterestSource = 'hyperliquid',
 }: SqueezeRadarChartProps) {
   const uid = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -295,34 +298,42 @@ export function SqueezeRadarChart({
 
         <div className="bg-[#121821] p-5">
           <dt className="text-[13px] font-medium text-[#9aa7b6]">
-            24h open interest change
+            24h open interest change (cross-exchange)
           </dt>
           <dd className={`mt-2 text-[22px] font-bold tabular-nums ${oiTone(oiChange24hPct, oi24Danger)}`}>
             {fmtSignedPct(oiChange24hPct, 2)}
           </dd>
           <p className="mt-1 text-[12px] text-[#9aa7b6]">
-            Squeeze flag &gt; +{DEFAULT_OI_CHANGE_24H_THRESHOLD_PCT}%
+            CoinGecko /derivatives/underlyings · squeeze flag &gt; +{DEFAULT_OI_CHANGE_24H_THRESHOLD_PCT}%
           </p>
         </div>
 
         <div className="bg-[#121821] p-5">
           <dt className="text-[13px] font-medium text-[#9aa7b6]">
-            1h open interest change
+            1h open interest change (cross-exchange)
           </dt>
           <dd className={`mt-2 text-[22px] font-bold tabular-nums ${oiTone(oiChange1hPct, false)}`}>
             {fmtSignedPct(oiChange1hPct, 2)}
           </dd>
-          <p className="mt-1 text-[12px] text-[#9aa7b6]">CoinGecko derivatives</p>
+          <p className="mt-1 text-[12px] text-[#9aa7b6]">
+            Aggregate CoinGecko /derivatives/underlyings
+          </p>
         </div>
 
         <div className="bg-[#121821] p-5">
           <dt className="text-[13px] font-medium text-[#9aa7b6]">
-            Total open interest
+            {openInterestSource === 'hyperliquid'
+              ? 'Hyperliquid open interest'
+              : 'Aggregate open interest'}
           </dt>
           <dd className="mt-2 text-[22px] font-bold tabular-nums text-[#e8edf3]">
             {fmtUsdCompact(openInterestUsd)}
           </dd>
-          <p className="mt-1 text-[12px] text-[#9aa7b6]">Hyperliquid perp OI</p>
+          <p className="mt-1 text-[12px] text-[#9aa7b6]">
+            {openInterestSource === 'hyperliquid'
+              ? 'Single-venue Hyperliquid perp OI (not cross-exchange)'
+              : 'Cross-exchange CoinGecko OI (HL feed unavailable)'}
+          </p>
         </div>
       </dl>
 

@@ -398,6 +398,11 @@ describe('Collector Matrix Builder (src/collector/matrix-builder.ts)', () => {
     expect(solAsset.oiChange1hPct).toBe(1.26);
     expect(solAsset.oiChange24hPct).toBe(11.37);
     expect(solAsset.perpSlippageSource).toBe('orderbook');
+    expect(solAsset.perpSlippageSourceBySize).toEqual({
+      1000: 'orderbook',
+      10000: 'orderbook',
+      50000: 'orderbook',
+    });
     expect(solAsset.perpSlippageBpsBySize?.[10000]).toBeCloseTo(0.51, 8);
     expect(solAsset.hyperliquidCoin).toBe('SOL');
     expect(solAsset.hyperliquidPriceScale).toBe(1);
@@ -450,6 +455,11 @@ describe('Collector Matrix Builder (src/collector/matrix-builder.ts)', () => {
 
     // JUP: HIGH FRICTION + mixed L2 orderbook vs 2bps assumption per size
     expect(payload.assets.JUP!.perpSlippageSource).toBe('assumption_2bps');
+    expect(payload.assets.JUP!.perpSlippageSourceBySize).toEqual({
+      1000: 'orderbook',
+      10000: 'orderbook',
+      50000: 'assumption_2bps',
+    });
     expect(payload.verdicts.JUP![10000]![2]!.perpSlippageSource).toBe('orderbook');
     expect(payload.verdicts.JUP![50000]![2]!.perpSlippageSource).toBe('assumption_2bps');
     expect(payload.verdicts.JUP![10000]![2]!.label).toBe('HIGH FRICTION');

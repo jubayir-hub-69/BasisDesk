@@ -2,6 +2,7 @@
 
 import { AlertCircle, Loader2, ShieldAlert, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { VerdictBadge } from '@/components/shell';
 import { formatTokenAmount, shortAddress, useBasisWallet } from '@/components/wallet';
 import { ASSET_REGISTRY } from '@/lib/assets';
 import {
@@ -22,7 +23,6 @@ import {
   type MatrixSnapshotPayload,
   type QuoteSnapshotRow,
   type StandardSizeUsd,
-  type VerdictLabel,
 } from '@/lib/types';
 import {
   DASH,
@@ -79,19 +79,6 @@ function closestLeveragePreset(leverage: number): LeverageTier {
     }
   }
   return best;
-}
-
-function verdictPillStyle(label: VerdictLabel): { className: string; text: string } {
-  switch (label) {
-    case 'VIABLE CARRY':
-      return { className: 'bg-[#0f2a22] text-[#34d399]', text: 'Viable carry' };
-    case 'HIGH FRICTION':
-      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'High friction' };
-    case 'SQUEEZE DANGER':
-      return { className: 'bg-[#241d0c] text-[#fcd679]', text: 'Squeeze danger' };
-    default:
-      return { className: 'bg-[#1b2a3d] text-[#9aa7b6]', text: 'No carry' };
-  }
 }
 
 export function OpenPositionModal({
@@ -204,10 +191,21 @@ export function OpenPositionModal({
       const slipBps = snap.perpSlippageBpsBySize?.[selectedBuy.matchedSizeUsd];
       const slipRate =
         isNum(slipBps) && slipBps >= 0 ? slipBps / BPS_PER_UNIT : DEFAULT_PERP_SLIPPAGE;
+      const verdictForSize =
+        matrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[2] ??
+        matrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[3] ??
+        matrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[5];
+      const perSizeSlipSource =
+        snap.perpSlippageSourceBySize?.[selectedBuy.matchedSizeUsd] ??
+        verdictForSize?.perpSlippageSource;
       perpSlipSource =
-        isNum(slipBps) && slipBps >= 0
-          ? (snap.perpSlippageSource ?? 'orderbook')
-          : 'assumption_2bps';
+        perSizeSlipSource ??
+        (isNum(slipBps) &&
+        slipBps >= 0 &&
+        (snap.perpSlippageSource === 'orderbook' ||
+          Math.abs(slipBps - DEFAULT_PERP_SLIPPAGE * BPS_PER_UNIT) > 1e-9)
+          ? 'orderbook'
+          : 'assumption_2bps');
       perpEntryFeeUsd = effectiveSize * HYPERLIQUID_TAKER_FEE;
       perpEntrySlipUsd = effectiveSize * slipRate;
       entryFrictionUsd = spotBuyCostUsd + perpEntryFeeUsd + perpEntrySlipUsd;
@@ -532,21 +530,18 @@ export function OpenPositionModal({
 
           {/* Live execution preview box */}
           <div className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#0b0f14]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f2733] px-4 py-3">
-              <span className="text-[13px] font-semibold text-[#e8edf3]">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#1f2733] px-4 py-3">
+              <span className="pt-0.5 text-[13px] font-semibold text-[#e8edf3]">
                 Live preview · {asset} / {cfg.hyperliquidCoin}-PERP
               </span>
-              {preview?.verdict && (() => {
-                const pill = verdictPillStyle(preview.verdict.label);
-                return (
-                  <span
-                    className={`inline-flex items-center rounded-full px-3 py-0.5 text-[12px] font-semibold ${pill.className}`}
-                    title={preview.verdict.ruleFired}
-                  >
-                    {pill.text}
-                  </span>
-                );
-              })()}
+              {preview?.verdict ? (
+                <VerdictBadge
+                  label={preview.verdict.label}
+                  ruleFired={preview.verdict.ruleFired}
+                  showRule
+                  className="items-end text-right"
+                />
+              ) : null}
             </div>
 
             {matrixLoading ? (

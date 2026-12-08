@@ -685,6 +685,58 @@ describe('Collector Jobs (src/collector/jobs.ts)', () => {
     expect(await getPaperFundingForPosition(db, position.id)).toHaveLength(2);
   });
 
+  it('loads stored 7-day Binance and Bybit funding snapshots in runMatrixBuildJob alongside Hyperliquid', async () => {
+    await seedRedisCaches(redis, NOW_MS);
+
+    await upsertFundingSnapshots(db, [
+      {
+        asset: 'SOL',
+        venue: 'hyperliquid',
+        ts: NOW_MS - HOUR_MS,
+        ratePerPeriod: 0.00001,
+        intervalHours: 1,
+        hourlyRate: 0.00001,
+        openInterestUsd: 270_000_000,
+      },
+      {
+        asset: 'SOL',
+        venue: 'binance',
+        ts: NOW_MS - 2 * HOUR_MS,
+        ratePerPeriod: 0.00008,
+        intervalHours: 8,
+        hourlyRate: 0.00001,
+        openInterestUsd: 641_000_000,
+      },
+      {
+        asset: 'SOL',
+        venue: 'binance',
+        ts: NOW_MS - HOUR_MS,
+        ratePerPeriod: 0.00016,
+        intervalHours: 8,
+        hourlyRate: 0.00002,
+        openInterestUsd: 641_000_000,
+      },
+      {
+        asset: 'JUP',
+        venue: 'bybit',
+        ts: NOW_MS - HOUR_MS,
+        ratePerPeriod: 0.00004,
+        intervalHours: 4,
+        hourlyRate: 0.00001,
+        openInterestUsd: null,
+      },
+    ]);
+
+    const buildRes = await runMatrixBuildJob(db, redis, { nowMs: NOW_MS });
+    expect(buildRes.acquired).toBe(true);
+    const payload = buildRes.result!.payload;
+
+    expect(payload.venues.SOL?.binance?.trailing7dSampleCount).toBe(2);
+    expect(payload.venues.SOL?.binance?.trailing7dHourlyRate).toBeCloseTo(0.000015, 10);
+    expect(payload.venues.JUP?.bybit?.trailing7dSampleCount).toBe(1);
+    expect(payload.venues.JUP?.bybit?.trailing7dHourlyRate).toBeCloseTo(0.00001, 10);
+  });
+
   it('covers all 4 canonical assets cleanly', () => {
     expect(ASSETS).toEqual(['SOL', 'JUP', 'BONK', 'WIF'] as AssetSymbol[]);
   });

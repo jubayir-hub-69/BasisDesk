@@ -1004,5 +1004,73 @@ describe('Multi-User Paper Blotter API & Service', () => {
       expect(notFound.status).toBe(404);
       expect((await notFound.json()).code).toBe('POSITION_NOT_FOUND');
     });
+
+    it('resolves perpSlippageSource per matchedSizeUsd instead of asset-wide fallback flag', () => {
+      const nowMs = Date.now();
+      const matrix = makeMatrixPayload(nowMs);
+      // Simulate JUP/SOL where $10k has real L2 depth (0.8 bps), $50k lacks depth (2 bps),
+      // so asset-wide perpSlippageSource is 'assumption_2bps' while per-size map is exact.
+      matrix.assets.SOL!.perpSlippageSource = 'assumption_2bps';
+      matrix.assets.SOL!.perpSlippageBpsBySize = {
+        1000: 0.4,
+        10000: 0.8,
+        50000: 2.0,
+      };
+      matrix.assets.SOL!.perpSlippageSourceBySize = {
+        1000: 'orderbook',
+        10000: 'orderbook',
+        50000: 'assumption_2bps',
+      };
+      matrix.quotes.SOL![50000] = {
+        sizeUsd: 50000,
+        buy: {
+          asset: 'SOL',
+          sizeUsd: 50000,
+          side: 'buy',
+          ts: nowMs,
+          inAmount: '50000000000',
+          outAmount: '332500000000',
+          feeBps: 2,
+          router: 'jupiterz',
+          midPrice: 150,
+          costBps: 14,
+        },
+        sell: {
+          asset: 'SOL',
+          sizeUsd: 50000,
+          side: 'sell',
+          ts: nowMs,
+          inAmount: '332500000000',
+          outAmount: '49930000000',
+          feeBps: 2,
+          router: 'jupiterz',
+          midPrice: 150,
+          costBps: 14,
+        },
+        roundTripCostBps: 28,
+        roundTripCostUsd: 140,
+        updatedAt: nowMs,
+      };
+
+      const friction10k = computeSideFrictionUsd({
+        matrix,
+        asset: 'SOL',
+        sizeUsd: 10_000,
+        side: 'buy',
+      });
+      expect(friction10k?.matchedQuoteSizeUsd).toBe(10000);
+      expect(friction10k?.perpSlippageSource).toBe('orderbook');
+      expect(friction10k?.perpSlippageRate).toBeCloseTo(0.00008, 10);
+
+      const friction50k = computeSideFrictionUsd({
+        matrix,
+        asset: 'SOL',
+        sizeUsd: 50_000,
+        side: 'buy',
+      });
+      expect(friction50k?.matchedQuoteSizeUsd).toBe(50000);
+      expect(friction50k?.perpSlippageSource).toBe('assumption_2bps');
+      expect(friction50k?.perpSlippageRate).toBeCloseTo(DEFAULT_PERP_SLIPPAGE, 10);
+    });
   });
 });

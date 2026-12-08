@@ -632,9 +632,19 @@ export async function fetchWalletBalances(
   const cacheKey = solanaBalanceCacheKey(wallet);
 
   if (!forceRefresh && hasJsonMethods(input.redis)) {
+    const cacheStartMs = Date.now();
     try {
       const cached = await getJson<unknown>(input.redis, cacheKey);
       if (isValidCachedWalletBalances(cached, wallet)) {
+        const latencyMs = Math.max(0, Date.now() - cacheStartMs);
+        await safeRecordLedger(input.redis, {
+          ts: Date.now(),
+          source: 'solana_rpc',
+          endpoint: `GET /solana-rpc#cachedBalances?wallet=${shortenSolanaAddress(wallet)}`,
+          status: 200,
+          latencyMs,
+          cacheStatus: 'HIT',
+        });
         return {
           ...cached,
           cached: true,

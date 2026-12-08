@@ -16,6 +16,7 @@ import {
   getJson,
   getRedisClient,
   pctKey,
+  recordCacheTelemetry,
   REDIS_KEYS,
   type RedisJsonClient,
 } from '@/lib/redis';
@@ -235,6 +236,7 @@ export async function loadMatrixWithFallback(
     try {
       const cached = await getJson<unknown>(redisClient, REDIS_KEYS.CARRY_MATRIX);
       if (isValidMatrixSnapshotPayload(cached)) {
+        void recordCacheTelemetry(redisClient, 'redis_read_hits');
         const ageSeconds = computeAgeSeconds(cached.updatedAt, nowMs);
         const payload: MatrixSnapshotPayload & { dataSource: 'redis' } = {
           ...cached,
@@ -263,6 +265,8 @@ export async function loadMatrixWithFallback(
   if (!snapshot || !isValidMatrixSnapshotPayload(snapshot.payload)) {
     return null;
   }
+
+  void recordCacheTelemetry(redisClient, 'turso_fallbacks');
 
   const updatedAt =
     Number.isFinite(snapshot.updatedAt) && snapshot.updatedAt > 0

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import type { FeedStatus } from './FeedStatus';
 import { formatTimestampUtc } from './formatters';
 
@@ -11,6 +12,7 @@ export const BASISDESK_COMPUTED_DISCLAIMER =
 
 export interface ComplianceFooterProps {
   feed?: FeedStatus;
+  ledgerCount?: number | null;
   refreshing?: boolean;
   onRefresh?: () => void;
   onOpenLedger?: () => void;
@@ -18,11 +20,12 @@ export interface ComplianceFooterProps {
 
 /**
  * Global footer matching the clean reference layout:
- *  - Row 1: live/saved feed status + UTC timestamp + Refresh button on left; API Ledger button on right.
- *  - Row 2: quiet CoinGecko API & GeckoTerminal attribution + BasisDesk disclaimer.
+ *  - Row 1: live/saved feed status + UTC timestamp + Refresh button on left; API Ledger button (+ live count) on right.
+ *  - Row 2: official unaltered CoinGecko API & GeckoTerminal brand kit attribution + BasisDesk disclaimer.
  */
 export function ComplianceFooter({
   feed,
+  ledgerCount = null,
   refreshing = false,
   onRefresh,
   onOpenLedger,
@@ -67,38 +70,55 @@ export function ComplianceFooter({
             type="button"
             onClick={onOpenLedger}
             aria-haspopup="dialog"
-            className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+            className="bd-num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-1 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
           >
-            API Ledger
+            <span>API Ledger</span>
+            {typeof ledgerCount === 'number' && ledgerCount > 0 ? (
+              <span className="rounded-full border border-[#1f2733] bg-[#121821] px-2 py-0.5 text-[11px] font-semibold text-[#e8edf3]">
+                {ledgerCount.toLocaleString('en-US')}
+              </span>
+            ) : null}
           </button>
         ) : null}
       </div>
 
-      <p className="mt-1 text-[12px] leading-relaxed text-[#9aa7b6]">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#1f2733] pt-3 text-[12px] leading-relaxed text-[#9aa7b6]">
         <a
-          href={COINGECKO_ATTRIBUTION_URL}
+          href={`${COINGECKO_ATTRIBUTION_URL}?utm_source=basisdesk&utm_medium=referral`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#9aa7b6] underline underline-offset-2 transition-colors hover:text-[#e8edf3]"
+          className="inline-flex min-h-[28px] items-center gap-2 text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
         >
-          Market &amp; on-chain data provided by CoinGecko API
+          <span>Data provided by</span>
+          <Image
+            src="/brands/coingecko-api-dark.svg"
+            alt="CoinGecko API"
+            width={99}
+            height={18}
+            unoptimized
+            className="h-[18px] w-auto shrink-0"
+          />
         </a>
-        <span className="mx-1.5" aria-hidden="true">
-          ·
-        </span>
+        <span aria-hidden="true">·</span>
         <a
-          href={GECKOTERMINAL_URL}
+          href={`${GECKOTERMINAL_URL}?utm_source=basisdesk&utm_medium=referral`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#9aa7b6] underline underline-offset-2 transition-colors hover:text-[#e8edf3]"
+          className="inline-flex min-h-[28px] items-center gap-2 text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
         >
-          On-chain data provided by GeckoTerminal
+          <span>On-chain data provided by</span>
+          <Image
+            src="/brands/geckoterminal-dark.svg"
+            alt="GeckoTerminal"
+            width={94}
+            height={18}
+            unoptimized
+            className="h-[18px] w-auto shrink-0"
+          />
         </a>
-        <span className="mx-1.5" aria-hidden="true">
-          ·
-        </span>
+        <span aria-hidden="true">·</span>
         <span>{BASISDESK_COMPUTED_DISCLAIMER}</span>
-      </p>
+      </div>
     </footer>
   );
 }

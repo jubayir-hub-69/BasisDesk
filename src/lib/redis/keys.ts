@@ -11,6 +11,7 @@ export const REDIS_KEYS = {
   HL_META: 'hl:meta',
   RL_JUP: 'rl:jup',
   LEDGER: 'ledger',
+  CACHE_STATS: 'ledger:cache_stats',
 } as const;
 
 /**

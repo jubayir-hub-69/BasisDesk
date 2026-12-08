@@ -167,6 +167,7 @@ export interface MatrixAssetSnapshot {
   fundingPercentile30d: number | null;
   marginTiers: MarginTier[];
   perpSlippageBpsBySize?: Partial<Record<StandardSizeUsd, number>>;
+  perpSlippageSourceBySize?: Partial<Record<StandardSizeUsd, 'orderbook' | 'assumption_2bps'>>;
   perpSlippageSource?: 'orderbook' | 'assumption_2bps';
   hyperliquidCoin?: string;
   hyperliquidPriceScale?: number;

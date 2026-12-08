@@ -94,13 +94,22 @@ export function TopNav({ feed, walletSlot }: TopNavProps) {
   );
 }
 
+function formatStaleAgeCompact(ageSeconds: number): string {
+  const totalMin = Math.max(1, Math.round(ageSeconds / 60));
+  if (totalMin >= 120) {
+    const hours = Math.round(totalMin / 60);
+    return `${hours}h`;
+  }
+  return `${totalMin}m`;
+}
+
 function FeedIndicator({ feed }: { feed: FeedStatus }) {
   const now = useNow(1000);
 
   if (feed.state === 'connecting') {
     return (
       <span
-        className="hidden items-center gap-2 text-[13px] text-[#9aa7b6] md:inline-flex"
+        className="inline-flex items-center gap-1.5 text-[12px] text-[#9aa7b6] sm:gap-2 sm:text-[13px]"
         role="status"
       >
         Loading…
@@ -111,12 +120,13 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
   if (feed.state === 'cold') {
     return (
       <span
-        className="hidden items-center gap-2 text-[13px] text-[#9aa7b6] sm:inline-flex"
+        className="inline-flex items-center gap-1.5 text-[12px] text-[#9aa7b6] sm:gap-2 sm:text-[13px]"
         role="status"
         title="The collector has not populated the carry matrix yet"
       >
-        <span className="h-2 w-2 rounded-full bg-[#9aa7b6]" aria-hidden="true" />
-        Waiting for data
+        <span className="h-2 w-2 shrink-0 rounded-full bg-[#9aa7b6]" aria-hidden="true" />
+        <span className="sm:hidden">Waiting</span>
+        <span className="hidden sm:inline">Waiting for data</span>
       </span>
     );
   }
@@ -124,12 +134,13 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
   if (feed.state === 'error') {
     return (
       <span
-        className="hidden items-center gap-2 text-[13px] text-[#fbbf24] sm:inline-flex"
+        className="inline-flex items-center gap-1.5 text-[12px] text-[#fbbf24] sm:gap-2 sm:text-[13px]"
         role="status"
         title="Could not reach the BasisDesk API"
       >
-        <span className="h-2 w-2 rounded-full bg-[#fbbf24]" aria-hidden="true" />
-        Feed unavailable
+        <span className="h-2 w-2 shrink-0 rounded-full bg-[#fbbf24]" aria-hidden="true" />
+        <span className="sm:hidden">Offline</span>
+        <span className="hidden sm:inline">Feed unavailable</span>
       </span>
     );
   }
@@ -141,27 +152,31 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
       now > 0 && feed.updatedAt !== null ? Math.max(0, (now - feed.updatedAt) / 1000) : null;
     const label =
       ageSeconds !== null ? `Data is ${formatStaleAge(ageSeconds)} old` : 'Using saved data';
+    const compactLabel =
+      ageSeconds !== null ? `Stale · ${formatStaleAgeCompact(ageSeconds)}` : 'Stale';
 
     return (
       <span
-        className="bd-num hidden items-center gap-2 text-[13px] text-[#fbbf24] sm:inline-flex"
+        className="bd-num inline-flex items-center gap-1.5 text-[12px] font-medium text-[#fbbf24] sm:gap-2 sm:text-[13px]"
         role="status"
-        title={`Last saved snapshot: ${exact}`}
+        title={`Turso fallback snapshot · ${exact}`}
       >
         <span className="h-2 w-2 shrink-0 rounded-full bg-[#fbbf24]" aria-hidden="true" />
-        {label}
+        <span className="sm:hidden">{compactLabel}</span>
+        <span className="hidden sm:inline">{label}</span>
       </span>
     );
   }
 
   return (
     <span
-      className="hidden items-center gap-2 text-[13px] text-[#34d399] sm:inline-flex"
+      className="inline-flex items-center gap-1.5 text-[12px] text-[#34d399] sm:gap-2 sm:text-[13px]"
       role="status"
       title={`Live from Redis · updated ${exact}`}
     >
       <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d399]" aria-hidden="true" />
-      Live data
+      <span className="sm:hidden">Live</span>
+      <span className="hidden sm:inline">Live data</span>
     </span>
   );
 }

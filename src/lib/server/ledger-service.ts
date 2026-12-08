@@ -1,5 +1,6 @@
 import {
   getApiLedger,
+  getCacheTelemetryCounts,
   getRedisClient,
   LEDGER_MAX_ENTRIES,
   type RedisLedgerClient,
@@ -27,9 +28,23 @@ export interface LedgerSummaryStats {
   avgLatencyMs: number | null;
 }
 
+export interface LedgerCacheTelemetry {
+  /** Direct `cacheStatus === 'HIT'` entries inside the current ledger slice (e.g. `sol:bal:*`). */
+  entryHits: number;
+  /** Server-side Redis hot-cache read hits (`carry:matrix`) tracked via `ledger:cache_stats`. */
+  redisReadHits: number;
+  /** Durable Turso `matrix_snapshot` stale-fallback reads tracked via `ledger:cache_stats`. */
+  tursoFallbacks: number;
+  /** Live upstream API calls (`cacheStatus === 'MISS'`) inside the current ledger slice. */
+  upstreamMisses: number;
+  /** Combined cache hit ratio `[0..1]` across Redis cache hits vs upstream misses + fallbacks. */
+  effectiveHitRate: number | null;
+}
+
 export interface LedgerResponsePayload {
   entries: ApiLedgerEntry[];
   stats: LedgerSummaryStats;
+  cacheTelemetry?: LedgerCacheTelemetry;
   limit: number;
   source: ApiSource | null;
   totalBuffered: number;
@@ -167,13 +182,33 @@ export async function loadApiLedger(
   const source = options.source ?? null;
   const redisClient = options.redis ?? getRedisClient();
 
-  const allEntries = await getApiLedger(redisClient, MAX_LEDGER_LIMIT);
+  const [allEntries, telemetryCounts] = await Promise.all([
+    getApiLedger(redisClient, MAX_LEDGER_LIMIT),
+    getCacheTelemetryCounts(redisClient),
+  ]);
   const matching =
     source !== null
       ? allEntries.filter((entry) => entry.source === source)
       : allEntries;
   const entries = matching.slice(0, limit);
   const stats = computeLedgerStats(entries);
+
+  const redisReadHits = source === null ? telemetryCounts.redisReadHits : 0;
+  const tursoFallbacks = source === null ? telemetryCounts.tursoFallbacks : 0;
+  const combinedHits = stats.hitCount + redisReadHits;
+  const combinedMisses = stats.missCount + tursoFallbacks;
+  const effectiveHitRate =
+    combinedHits + combinedMisses > 0
+      ? Number((combinedHits / (combinedHits + combinedMisses)).toFixed(4))
+      : null;
+
+  const cacheTelemetry: LedgerCacheTelemetry = {
+    entryHits: stats.hitCount,
+    redisReadHits,
+    tursoFallbacks,
+    upstreamMisses: stats.missCount,
+    effectiveHitRate,
+  };
 
   const newestTs =
     entries.length > 0 && Number.isFinite(entries[0].ts) && entries[0].ts > 0
@@ -185,6 +220,7 @@ export async function loadApiLedger(
   return {
     entries,
     stats,
+    cacheTelemetry,
     limit,
     source,
     totalBuffered: allEntries.length,

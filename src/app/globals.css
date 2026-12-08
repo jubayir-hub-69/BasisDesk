@@ -445,7 +445,7 @@ body {
     font-size: 14px;
   }
   .bd-table thead th {
-    padding: 12px 14px;
+    padding: 12px 10px;
     text-align: left;
     font-size: 13px;
     font-weight: 500;
@@ -462,7 +462,7 @@ body {
   }
   .bd-table tbody th,
   .bd-table tbody td {
-    padding: 14px;
+    padding: 13px 10px;
     text-align: left;
     vertical-align: middle;
     border-bottom: 1px solid #1f2733;

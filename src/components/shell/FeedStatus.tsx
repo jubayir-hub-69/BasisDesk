@@ -164,14 +164,15 @@ export function FeedStatusProvider({ children }: { children: ReactNode }) {
   }, [pollHealth, loadLedgerCount]);
 
   useEffect(() => {
-    const tick = () => {
+    const initTimer = window.setTimeout(() => {
       void pollHealth(false);
       void loadLedgerCount();
-    };
-
-    tick();
-    const id = window.setInterval(tick, POLL_INTERVAL_MS);
+    }, 0);
+    const id = window.setInterval(() => {
+      void pollHealth(false);
+    }, POLL_INTERVAL_MS);
     return () => {
+      window.clearTimeout(initTimer);
       window.clearInterval(id);
     };
   }, [pollHealth, loadLedgerCount]);

@@ -100,6 +100,10 @@ export function buildSessionCookieHeader(ownerId: string, isHttps: boolean): str
 /**
  * Resolve the isolated multi-user paper blotter owner for an incoming request:
  * 1. If `x-basisdesk-wallet` contains a valid base58 Solana pubkey, use `wallet:<pubkey>`.
+ *    NOTE: Wallet-scoped paper blotters are intentionally non-authenticated, paper-only
+ *    simulation portfolios keyed by public Solana address (no signature challenge is required
+ *    because paper positions involve zero real funds, custody, or private user data; real
+ *    on-chain spot swaps always require non-custodial client wallet signing).
  * 2. Otherwise read the `basisdesk_uid` HttpOnly session cookie if valid.
  * 3. Otherwise issue a fresh random `usr_<crypto.randomUUID()>` cookie (180-day Max-Age).
  */

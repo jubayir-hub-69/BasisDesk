@@ -34,7 +34,7 @@ import {
   formatUsd,
   useFeedStatus,
 } from '@/components/shell';
-import { useBasisWallet } from '@/components/wallet';
+import { useBasisWallet, WalletBalanceBar } from '@/components/wallet';
 import { MatrixControls, type HorizonDays } from './MatrixControls';
 import { MatrixTable, type ComputedMatrixRow } from './MatrixTable';
 
@@ -104,7 +104,10 @@ function computeMatrixRows(
 
     if (spotCostUsd !== null) {
       const slippageSourceHint =
-        precomputed?.perpSlippageSource ?? asset?.perpSlippageSource ?? 'assumption_2bps';
+        asset?.perpSlippageSourceBySize?.[sizeUsd] ??
+        precomputed?.perpSlippageSource ??
+        asset?.perpSlippageSource ??
+        'assumption_2bps';
       let orderBookSlippageRate: number | null = null;
       if (slippageSourceHint === 'orderbook') {
         const bps = asset?.perpSlippageBpsBySize?.[sizeUsd];
@@ -189,7 +192,10 @@ function computeMatrixRows(
         : verdict.ruleFired;
 
     const fallbackSlippageSource: PerpSlippageSource | null =
-      precomputed?.perpSlippageSource ?? asset?.perpSlippageSource ?? null;
+      asset?.perpSlippageSourceBySize?.[sizeUsd] ??
+      precomputed?.perpSlippageSource ??
+      asset?.perpSlippageSource ??
+      null;
 
     return {
       symbol,
@@ -244,11 +250,11 @@ export function CarryMatrixView() {
   const { connected, balances, openSwap } = useBasisWallet();
 
   const [sizeUsd, setSizeUsd] = useState<StandardSizeUsd>(10_000);
-  const [leverage, setLeverage] = useState<LeverageTier>(3);
+  const [leverage, setLeverage] = useState<LeverageTier>(2);
   const [horizonDays, setHorizonDays] = useState<HorizonDays>(30);
   const [fixedCostInput, setFixedCostInput] = useState<string>('0');
   const [selectedSymbol, setSelectedSymbol] = useState<AssetSymbol | null>(null);
-  const [showAllAssets, setShowAllAssets] = useState(false);
+  const [showAllAssets, setShowAllAssets] = useState(true);
 
   const [state, setState] = useState<FetchState>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -426,8 +432,8 @@ export function CarryMatrixView() {
           Is a Solana carry trade worth it right now?
         </h1>
         <p className="m-0 max-w-[680px] text-[17px] leading-[1.5] text-[#9aa7b6]">
-          Hold SOL and short the same amount on Hyperliquid to earn the funding rate. Below is your
-          profit after all real trading costs.
+          Hold spot SOL, JUP, BONK, or WIF on Solana and short the matching perpetual on
+          Hyperliquid to earn the funding rate. Below is your profit after all real trading costs.
         </p>
         <div className="mt-6 flex flex-wrap gap-x-7 gap-y-3">
           <div className="bd-step">
@@ -441,6 +447,17 @@ export function CarryMatrixView() {
           </div>
         </div>
       </section>
+
+      {/* Connected Solana wallet balance strip (renders null when disconnected) */}
+      {connected ? (
+        <div className="bd-wrap mt-6">
+          <WalletBalanceBar
+            currentSizeUsd={sizeUsd}
+            onPrefillSize={setSizeUsd}
+            defaultSwapAsset={featuredSymbol}
+          />
+        </div>
+      ) : null}
 
       {/* 1 · Set up your trade */}
       <MatrixControls
@@ -546,14 +563,18 @@ export function CarryMatrixView() {
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-[18px] font-bold text-[#e8edf3]">
+              <div className="flex flex-wrap items-start gap-3">
+                <span className="pt-0.5 text-[18px] font-bold text-[#e8edf3]">
                   {resultRow.symbol}{' '}
                   <span className="font-normal text-[#9aa7b6]">
                     {ASSET_REGISTRY[resultRow.symbol].name}
                   </span>
                 </span>
-                <VerdictBadge label={resultRow.verdictLabel} ruleFired={resultRow.ruleFired} />
+                <VerdictBadge
+                  label={resultRow.verdictLabel}
+                  ruleFired={resultRow.ruleFired}
+                  showRule
+                />
               </div>
 
               <div
@@ -640,6 +661,22 @@ export function CarryMatrixView() {
                     ? `${formatBps(resultRow.totalFrictionBps)} · spot ${formatUsd(resultRow.spotCostUsd)} + perp ${formatUsd(resultRow.perpTotalUsd)}${resultRow.fixedCostUsd > 0 ? ` + fixed ${formatUsd(resultRow.fixedCostUsd)}` : ''}`
                     : 'spot quote unavailable'}
                 </div>
+                {resultRow.perpSlippageSource ? (
+                  <div className="mt-1">
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        resultRow.perpSlippageSource === 'orderbook'
+                          ? 'bg-[#0f2a22] text-[#34d399]'
+                          : 'bg-[#241d0c] text-[#fcd679]'
+                      }`}
+                    >
+                      Perp slippage:{' '}
+                      {resultRow.perpSlippageSource === 'orderbook'
+                        ? 'L2 Orderbook'
+                        : '2 bps assumption'}
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               <div>
@@ -652,25 +689,48 @@ export function CarryMatrixView() {
             </div>
           </div>
         ) : (
-          /* Calm empty-result state when no tracked asset qualifies as Viable carry */
+          /* Calm empty-result state when no tracked asset qualifies as VIABLE CARRY */
           <div className="bd-card p-6 sm:p-7">
             <h2 className="m-0 mb-3 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
             <p className="m-0 text-[22px] font-bold text-[#e8edf3]">
               No carry trade qualifies right now
             </p>
-            <p className="bd-num mb-0 mt-2 max-w-[66ch] text-[15px] text-[#9aa7b6]">
-              {closestRow
-                ? `Closest asset (${closestRow.symbol} ${ASSET_REGISTRY[closestRow.symbol].name}): ${closestRow.ruleFired}.`
-                : 'None of the tracked assets currently have positive 7-day carry that clears trading costs within 14 days.'}
-            </p>
+            {closestRow ? (
+              <div className="mt-3 flex flex-wrap items-start gap-3">
+                <span className="pt-0.5 text-[15px] font-semibold text-[#e8edf3]">
+                  Closest asset: {closestRow.symbol}{' '}
+                  <span className="font-normal text-[#9aa7b6]">
+                    {ASSET_REGISTRY[closestRow.symbol].name}
+                  </span>
+                </span>
+                <VerdictBadge
+                  label={closestRow.verdictLabel}
+                  ruleFired={closestRow.ruleFired}
+                  showRule
+                />
+              </div>
+            ) : (
+              <p className="bd-num mb-0 mt-2 max-w-[66ch] text-[15px] text-[#9aa7b6]">
+                None of the tracked assets currently have positive 7-day carry that clears trading
+                costs within 14 days.
+              </p>
+            )}
             <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="button"
-                className="bd-btn bd-btn-primary"
+              {closestRow ? (
+                <Link
+                  href={`/asset/${closestRow.symbol}?size=${sizeUsd}&leverage=${leverage}`}
+                  className="bd-btn bd-btn-primary"
+                >
+                  Inspect {closestRow.symbol} breakdown
+                </Link>
+              ) : null}
+              <a
+                href="#all-assets-matrix"
+                className={closestRow ? 'bd-btn' : 'bd-btn bd-btn-primary'}
                 onClick={() => setShowAllAssets(true)}
               >
-                Show all assets
-              </button>
+                {showAllAssets ? 'View all 4 assets below' : 'Show all 4 assets'}
+              </a>
               <Link href="/blotter" className="bd-btn">
                 Open Paper Trading
               </Link>
@@ -685,17 +745,31 @@ export function CarryMatrixView() {
           <div className="bd-card p-5 sm:p-6">
             <h2 className="m-0 mb-4 text-[16px] font-semibold text-[#9aa7b6]">Under the hood</h2>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
               <div>
-                <div className="bd-lbl">Spot price</div>
+                <div className="bd-lbl">Spot price ({featuredSymbol})</div>
                 <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
                   {formatPrice(underHoodRow?.asset?.spotMidPrice)}
                 </div>
               </div>
               <div>
-                <div className="bd-lbl">Perp price</div>
+                <div className="bd-lbl">Perp price ({featuredSymbol})</div>
                 <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
                   {formatPrice(underHoodRow?.asset?.perpMarkPrice)}
+                </div>
+              </div>
+              <div>
+                <div className="bd-lbl">Basis (perp − spot)</div>
+                <div
+                  className={`bd-num text-[18px] font-semibold ${
+                    underHoodRow?.asset?.basisBps == null
+                      ? 'text-[#9aa7b6]'
+                      : underHoodRow.asset.basisBps >= 0
+                        ? 'text-[#34d399]'
+                        : 'text-[#fbbf24]'
+                  }`}
+                >
+                  {formatBps(underHoodRow?.asset?.basisBps, { signed: true })}
                 </div>
               </div>
               <div>
@@ -727,7 +801,7 @@ export function CarryMatrixView() {
             </div>
 
             {showAllAssets ? (
-              <div className="mt-4 border-t border-[#1f2733] pt-4">
+              <div id="all-assets-matrix" className="mt-4 scroll-mt-24 border-t border-[#1f2733] pt-4">
                 <MatrixTable
                   rows={rows}
                   sizeUsd={sizeUsd}

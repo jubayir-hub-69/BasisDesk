@@ -152,6 +152,12 @@ export function MatrixTable({
                       Spot {formatPrice(row.asset?.spotMidPrice)} · Perp{' '}
                       {formatPrice(row.asset?.perpMarkPrice)}
                     </div>
+                    <div className="bd-num text-[12px] text-[#9aa7b6]">
+                      Basis{' '}
+                      <span className={signedColor(row.asset?.basisBps ?? null)}>
+                        {formatBps(row.asset?.basisBps, { signed: true })}
+                      </span>
+                    </div>
                   </div>
                 </th>
 
@@ -181,6 +187,21 @@ export function MatrixTable({
                       ? `${formatBps(row.totalFrictionBps)} · spot ${formatUsd(row.spotCostUsd)} + perp ${formatUsd(row.perpTotalUsd)}${row.fixedCostUsd > 0 ? ` + fixed ${formatUsd(row.fixedCostUsd)}` : ''}`
                       : 'Spot quote unavailable'}
                   </div>
+                  {row.perpSlippageSource ? (
+                    <div className="mt-1">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          row.perpSlippageSource === 'orderbook'
+                            ? 'bg-[#0f2a22] text-[#34d399]'
+                            : 'bg-[#241d0c] text-[#fcd679]'
+                        }`}
+                      >
+                        {row.perpSlippageSource === 'orderbook'
+                          ? 'L2 Orderbook'
+                          : '2 bps assumption'}
+                      </span>
+                    </div>
+                  ) : null}
                 </td>
 
                 {/* Breakeven */}

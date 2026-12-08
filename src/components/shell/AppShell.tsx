@@ -10,6 +10,7 @@ import {
 import { ApiLedgerDrawer } from './ApiLedgerDrawer';
 import { ComplianceFooter } from './ComplianceFooter';
 import { FeedStatusProvider, useFeedStatus } from './FeedStatus';
+import { StaleBanner } from './StaleBanner';
 import { TopNav } from './TopNav';
 
 export interface AppShellProps {
@@ -28,6 +29,8 @@ function ShellFrame({ children, walletSlot }: AppShellProps) {
     refreshLedgerCount();
   }, [refreshLedgerCount]);
 
+  const isStale = feed.stale || feed.state === 'stale';
+
   return (
     <div className="flex min-h-screen flex-col bg-[#0b0f14] text-[#e8edf3]">
       <a
@@ -42,11 +45,20 @@ function ShellFrame({ children, walletSlot }: AppShellProps) {
         onOpenLedger={openLedger}
         walletSlot={walletSlot ?? <WalletButton />}
       />
+      {isStale ? (
+        <StaleBanner
+          updatedAt={feed.updatedAt}
+          dataSource={feed.dataSource}
+          refreshing={refreshing}
+          onRefresh={triggerRefresh}
+        />
+      ) : null}
       <div id="main" className="flex-1">
         {children}
       </div>
       <ComplianceFooter
         feed={feed}
+        ledgerCount={ledgerCount}
         refreshing={refreshing}
         onRefresh={triggerRefresh}
         onOpenLedger={openLedger}

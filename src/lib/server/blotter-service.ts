@@ -267,19 +267,34 @@ function selectClosestQuoteForSide(
 }
 
 /**
- * Resolve one-way Hyperliquid perp slippage rate for `matchedSizeUsd` from the live
- * matrix asset snapshot (`perpSlippageBpsBySize`), falling back explicitly to
- * `DEFAULT_PERP_SLIPPAGE` (2 bps) only when L2 orderbook slippage is absent.
+ * Resolve one-way Hyperliquid perp slippage rate and source for `matchedSizeUsd` from the live
+ * matrix snapshot (`perpSlippageSourceBySize` / per-size verdict), falling back explicitly to
+ * `DEFAULT_PERP_SLIPPAGE` (2 bps) only when L2 orderbook slippage is absent for that specific size.
  */
 function resolvePerpSlippageForSize(
-  assetSnap: MatrixAssetSnapshot | null | undefined,
+  matrix: MatrixSnapshotPayload,
+  asset: AssetSymbol,
   matchedSizeUsd: StandardSizeUsd,
 ): { rate: number; source: PerpSlippageSource } {
+  const assetSnap: MatrixAssetSnapshot | null = matrix.assets[asset] ?? null;
+  const verdictForSize =
+    matrix.verdicts[asset]?.[matchedSizeUsd]?.[2] ??
+    matrix.verdicts[asset]?.[matchedSizeUsd]?.[3] ??
+    matrix.verdicts[asset]?.[matchedSizeUsd]?.[5];
+  const explicitSizeSource: PerpSlippageSource | undefined =
+    assetSnap?.perpSlippageSourceBySize?.[matchedSizeUsd] ?? verdictForSize?.perpSlippageSource;
+
   const bps = assetSnap?.perpSlippageBpsBySize?.[matchedSizeUsd];
   if (typeof bps === 'number' && Number.isFinite(bps) && bps >= 0) {
+    const inferredSource: PerpSlippageSource =
+      explicitSizeSource ??
+      (assetSnap?.perpSlippageSource === 'orderbook' ||
+      Math.abs(bps - DEFAULT_PERP_SLIPPAGE * BPS_PER_UNIT) > 1e-9
+        ? 'orderbook'
+        : 'assumption_2bps');
     return {
       rate: normalizeZero(bps / BPS_PER_UNIT),
-      source: assetSnap?.perpSlippageSource ?? 'orderbook',
+      source: inferredSource,
     };
   }
 
@@ -314,9 +329,9 @@ export function computeSideFrictionUsd(params: {
     return null;
   }
 
-  const assetSnap = matrix.assets[asset] ?? null;
   const { rate: perpSlippageRate, source: perpSlippageSource } = resolvePerpSlippageForSize(
-    assetSnap,
+    matrix,
+    asset,
     selected.matchedSizeUsd,
   );
 

@@ -1,5 +1,5 @@
 ﻿import type { ReactNode } from 'react';
-import { HYPERLIQUID_TAKER_FEE } from '@/lib/math';
+import { HYPERLIQUID_MAKER_FEE, HYPERLIQUID_TAKER_FEE } from '@/lib/math';
 import {
   DASH,
   fmtBps,
@@ -231,6 +231,9 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             <div className="space-y-0.5">
               <KV k={`Taker fee ${fmtPctFromFraction(friction.perpFeeRate ?? HYPERLIQUID_TAKER_FEE, 3)} × 2`}>
                 {fmtUsd(friction.perpFeeUsd)}
+              </KV>
+              <KV k={`Maker fee (reference only · ${fmtPctFromFraction(HYPERLIQUID_MAKER_FEE, 3)} × 2)`}>
+                {fmtUsd(sizeUsd * HYPERLIQUID_MAKER_FEE * 2)}
               </KV>
               <KV k={`Slippage ${scenario.perpSlippageBps !== null ? fmtBps(scenario.perpSlippageBps) : ''} × 2`}>
                 {fmtUsd(friction.perpSlippageUsd)}
