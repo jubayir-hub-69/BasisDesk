@@ -52,7 +52,7 @@ BasisDesk strictly decouples **upstream market data ingestion** from **user-faci
 ```mermaid
 flowchart LR
   subgraph Upstream["Upstream Market & On-Chain APIs (Server-Only)"]
-    CG["CoinGecko Pro API + WebSocket G1\n(/derivatives/exchanges/{hl,binance,pacifica},\n/underlyings, /coins/megafilter,\n/onchain tokens/multi, safety, wallet balances)"]
+    CG["CoinGecko Pro API + WebSocket G1\n(/derivatives/exchanges/{hl,binance,pacifica},\n/underlyings, /coins/markets,\n/onchain tokens/multi, safety, wallet balances)"]
     HL["Hyperliquid Info API\n(metaAndAssetCtxs [27], predictedFundings [27],\nfundingHistory [10x720h], l2Book [10])"]
     JUP["Jupiter Swap V2 API\n(/swap/v2/order & /swap/v2/execute)"]
     RPC["Solana Mainnet RPC\n(getBalance, getTokenAccountsByOwner)"]
@@ -105,7 +105,7 @@ flowchart LR
 | **Redis** | `carry:matrix` | `1200s` | Precomputed matrix snapshot (10 Tier-2 assets, 27-asset scanner, 30 quote pairs, 90 verdicts, safety summaries) |
 | **Redis** | `cg:derivatives` | `60s` | Cached CoinGecko Pro Hyperliquid, Binance Futures, and Pacifica tickers + 27 Solana on-chain spot mid prices |
 | **Redis** | `cg:underlyings` | `60s` | Cached CoinGecko Pro derivatives underlyings (OI, 1h & 24h OI deltas) |
-| **Redis** | `cg:megafilter` | `600s` | Cached CoinGecko Pro `/coins/megafilter` Solana market-cap & 24h performance enrichment |
+| **Redis** | `cg:megafilter` | `600s` | Cached CoinGecko Pro `/coins/markets` 27/27 Solana market-cap, volume & 24h performance enrichment |
 | **Redis** | `cg:safety:{asset}` | `21600s` (6h) | Cached CoinGecko On-Chain Spot-Leg Safety Gate (`/info`, `/top_holders`, `/top_traders`, `#1` wallet `/pnl`) |
 | **Redis** | `cg:wallet:{address}` | `60s` | Cached CoinGecko On-Chain wallet SPL token balances for Connected Wallet Carry Scanner |
 | **Redis** | `cg:ws:prices` / `cg:ws:telemetry` | `120s` / `120s` | CoinGecko WebSocket `G1` live on-chain spot prices and stream telemetry (daemon mode) |
@@ -118,7 +118,7 @@ flowchart LR
 | **Redis** | `lock:{job}` / `lock:cloud-collect` | `30–240s` | Single-flight job and cloud-collector execution locks (`SET NX PX` + Lua compare-and-delete) |
 | **Redis** | `bg:ts:{last_run,last_jup,turso_snap,hourly}` | `24h` | Cooldown timestamps throttling non-blocking `after()` SWR refreshes on Vercel |
 | **Redis** | `sched:exec:{executionId}` | `3600s` | Idempotency deduplication keys for Vercel Schedule `POST /api/schedules/collect` runs |
-| **Redis** | `rl:jup` | No TTL | Atomic Lua token bucket hash (`tokens`, `last_refill_ms`) enforcing Jupiter `<= 1 RPS` |
+| **Redis** | `rl:jup` / `rl:jup:priority` | No TTL / `4s` | Atomic Lua token bucket hash (`tokens`, `last_refill_ms`) enforcing Jupiter `<= 1 RPS` + short interactive swap priority hint |
 | **Redis** | `ledger` | Capped `500` | Atomic `LPUSH` + `LTRIM 0 499` observability feed of live upstream & cached balance calls |
 | **Redis** | `ledger:cache_stats` | No TTL | Atomic `HINCRBY` lifetime telemetry counters (`redis_read_hits`, `turso_fallbacks`, `upstream_misses`, `entry_hits`) |
 | **Redis** | `sol:bal:{wallet}` | `15s` | Short-lived server-proxied Solana Mainnet wallet balance cache |
@@ -133,7 +133,7 @@ flowchart LR
 
 ## Methodology & Exact Formulas
 
-Every calculation lives in pure, deterministic, unit-tested modules under `src/lib/math/` (`21` test files, `169` unit & integration tests) with live-verified venue contracts documented in [`docs/day1-findings.md`](docs/day1-findings.md).
+Every calculation lives in pure, deterministic, unit-tested modules under `src/lib/math/` (`21` test files, `171` unit & integration tests) with live-verified venue contracts documented in [`docs/day1-findings.md`](docs/day1-findings.md).
 
 ### Step 1 — Cross-Venue Funding Normalization (`src/lib/math/funding.ts`)
 
@@ -211,9 +211,9 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
    - `GET /derivatives/exchanges/pacifica?include_tickers=unexpired` (Solana-native perp DEX, 1h interval, `-PERP_USDC` contracts)
 2. **Derivatives Underlyings & Squeeze Radar**
    - `GET /derivatives/underlyings?per_page=250&page=1` — 1 batched call for cross-exchange OI plus `open_interest_change_percentage_1h` and `open_interest_change_percentage_24h` (`> +25%` triggers `SQUEEZE DANGER`).
-3. **27-Asset Solana On-Chain Spot Mid Prices & Megafilter Discovery**
+3. **27-Asset Solana On-Chain Spot Mid Prices & Market Enrichment**
    - `GET /onchain/networks/solana/tokens/multi/{27 mints}` — batches all 27 verified SPL mint addresses into **1 call**, matched strictly by `attributes.address`.
-   - `GET /coins/megafilter?vs_currency=usd&asset_platform_id=solana&order=market_cap_desc&per_page=100` — enriches the 27-market scanner with market cap and 24h price change (`600s` TTL).
+   - `GET /coins/markets?vs_currency=usd&ids={27 tracked IDs}&order=market_cap_desc&per_page=50&page=1` — enriches all 27/27 scanner markets (including native SOL) with live market cap, 24h volume, and 24h price change in **1 call** (`600s` TTL).
 4. **On-Chain Spot-Leg Safety Gate & Smart Money (`src/lib/clients/coingecko-safety.ts`)**
    - `GET /onchain/networks/solana/tokens/{mint}/info` (GT Score, mint/freeze authority, honeypot)
    - `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=20` (ex-LP concentration)
@@ -315,7 +315,7 @@ Open `http://localhost:3000`.
 ### 5. Run Verification Suites
 
 ```bash
-npm test          # 21 Vitest suites / 169 unit & integration tests
+npm test          # 21 Vitest suites / 171 unit & integration tests
 npm run typecheck # Strict TypeScript type-checking (tsc --noEmit)
 npm run lint      # ESLint checks
 ```
@@ -334,12 +334,13 @@ npm run lint      # ESLint checks
 | `/api/blotter/positions/[id]/close` | `POST` | HL `fundingHistory` | Reconcile settled Hyperliquid prints, close paper position at live marks, and log exit decision |
 | `/api/blotter/positions/[id]/reconcile` | `POST` | HL `fundingHistory` | Audit and idempotently backfill missed Hyperliquid settled hourly funding prints |
 | `/api/blotter/decisions` | `GET` / `POST` | 0 | List/export (`json`, `csv`, `jsonl`) or record auditable trade/skip decisions in Turso `decision_log` |
-| `/api/solana/balances` | `GET` | Cached 15s RPC | Read-only Mainnet balances (`SOL`, `WSOL`, `USDC`, `JUP`, `BONK`, `WIF`) + suggested tier |
+| `/api/solana/balances` | `GET` | Cached 15s RPC | Read-only Mainnet balances (`SOL`, `WSOL`, `USDC`, and all 10 Tier-2 SPL tokens) + suggested tier |
 | `/api/solana/wallet-carry` | `GET` | Cached 60s CG | Connected Wallet Carry Scanner matching held SPL tokens against live carry yields |
 | `/api/swap/order` | `POST` | `rl:jup` gated | Request unsigned Jupiter Swap V2 `VersionedTransaction` quote for connected taker wallet |
 | `/api/swap/execute` | `POST` | `rl:jup` gated | Relay user-signed base64 transaction to Jupiter Swap V2 and return Solscan receipt URL |
 | `/actions.json` | `GET` | 0 | Solana Actions / Blinks manifest (`Access-Control-Allow-Origin: *`) |
-| `/api/actions/spot-leg` | `GET` / `POST` | `rl:jup` gated (POST) | Solana Blink (`v2.1.3`) for non-custodial Mainnet Jupiter V2 spot carry leg execution |
+| `/api/actions/spot-leg` | `GET` / `POST` | `rl:jup` gated (POST) | Solana Blink (`v2.1.3`) for non-custodial Mainnet Jupiter V2 spot carry leg execution (`?asset=<SYM>&amount=25`) |
+| `/api/actions/spot-leg/[symbol]` | `GET` / `POST` | `rl:jup` gated (POST) | Wildcard path-parameter Blink route mapped by `/actions.json` (`/asset/* -> /api/actions/spot-leg/*`) |
 | `/api/ledger` | `GET` | 0 | Live 500-entry Redis API ledger, lifetime read-cache telemetry, and WebSocket `G1` status |
 | `/api/health` | `GET` | 0 | Redis + Turso connectivity and carry matrix freshness diagnostics |
 

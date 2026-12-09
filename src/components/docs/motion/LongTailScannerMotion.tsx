@@ -55,7 +55,7 @@ export function LongTailScannerMotion() {
               <rect width="896" height="40" rx="9" fill="#121821" stroke="#1f2733" />
               <circle cx="20" cy="20" r="4" fill="#34d399" />
               <text x="34" y="24" fill="#e8edf3" fontSize="12" fontWeight="600">
-                1 Batch Call: CoinGecko /tokens/multi (27 SPL mints) + /coins/megafilter + Hyperliquid metaAndAssetCtxs
+                1 Batch Call: CoinGecko /tokens/multi (27 SPL mints) + /coins/markets (27 IDs) + Hyperliquid metaAndAssetCtxs
               </text>
               <rect x="782" y="9" width="100" height="22" rx="6" fill="#0f2a22" />
               <text x="832" y="24" textAnchor="middle" fill="#34d399" fontSize="11" fontWeight="700">

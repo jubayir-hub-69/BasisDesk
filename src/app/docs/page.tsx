@@ -233,10 +233,16 @@ const API_ROUTES = [
     desc: 'Solana Actions / Blinks discovery manifest with CORS (*) and v2.1.3 action headers.',
   },
   {
-    route: '/api/actions/spot-leg (and /[symbol])',
+    route: '/api/actions/spot-leg',
     method: 'GET / POST',
     upstream: 'rl:jup gated (POST)',
-    desc: 'Shareable Solana Blink (v2.1.3, Mainnet chain ID) returning live carry context and unsigned Jupiter V2 spot-leg transactions for every tracked asset.',
+    desc: 'Shareable Solana Blink (v2.1.3, Mainnet chain ID) returning live carry context and unsigned Jupiter V2 spot-leg transactions (?asset=<SYM>&amount=25).',
+  },
+  {
+    route: '/api/actions/spot-leg/[symbol]',
+    method: 'GET / POST',
+    upstream: 'rl:jup gated (POST)',
+    desc: 'Wildcard path-parameter Solana Blink endpoint mapped by /actions.json (/asset/* -> /api/actions/spot-leg/*) for every tracked asset.',
   },
   {
     route: '/api/schedules/collect',
@@ -572,7 +578,7 @@ export default function DocsPage() {
               </span>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
-              Screened continuously in 1 batched CoinGecko <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/tokens/multi</code> + <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/coins/megafilter</code> +
+              Screened continuously in 1 batched CoinGecko <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/tokens/multi</code> + <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/coins/markets</code> +
               Hyperliquid <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">metaAndAssetCtxs</code> cycle. Clicking <strong className="text-ink">Quote live</strong>{' '}
               hydrates live Jupiter V2 quotes, L2 depth, 720h history, and Spot Safety on demand,
               cached <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">180s</code> in Redis (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">asset:ondemand:{'{symbol}'}</code>).
@@ -1120,7 +1126,7 @@ export default function DocsPage() {
         <div className="overflow-hidden rounded-[12px] border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
             <span className="text-[12px] font-bold uppercase tracking-[0.07em] text-ink">
-              Public Next.js API Route Reference (15 Routes)
+              Public Next.js API Route Reference (16 Routes)
             </span>
             <span className="inline-flex items-center gap-1 text-[11.5px] text-ink-2">
               <Zap size={12} className="shrink-0 text-good" aria-hidden="true" />
