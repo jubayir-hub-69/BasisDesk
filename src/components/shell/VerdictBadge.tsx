@@ -74,12 +74,12 @@ export function VerdictBadge({
         {hasTip ? (
           <span id={tipId} role="tooltip" className="bd-tip-body">
             {ruleFired ? (
-              <span className="bd-num block text-[13px] leading-snug text-[#e8edf3]">
+              <span className="bd-num block text-[13px] leading-snug text-ink">
                 {ruleFired}
               </span>
             ) : null}
             {showComputedTag ? (
-              <span className="mt-1.5 block text-[12px] font-medium text-[#9aa7b6]">
+              <span className="mt-1.5 block text-[12px] font-medium text-ink-2">
                 Computed by BasisDesk · not CoinGecko
               </span>
             ) : null}
@@ -87,10 +87,10 @@ export function VerdictBadge({
         ) : null}
       </span>
       {showRule && ruleFired ? (
-        <span className="bd-num max-w-[38ch] text-[13px] leading-snug text-[#9aa7b6]">
+        <span className="bd-num max-w-[38ch] text-[13px] leading-snug text-ink-2">
           {ruleFired}
           {showComputedTag && showComputedInline ? (
-            <span className="mt-0.5 block text-[11px] font-medium text-[#9aa7b6]/80">
+            <span className="mt-0.5 block text-[11px] font-medium text-ink-2/80">
               Computed by BasisDesk · not CoinGecko
             </span>
           ) : null}

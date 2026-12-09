@@ -15,15 +15,15 @@ const VENUE_ORDER: readonly { id: VenueId; label: string }[] = [
 
 function IntervalBadge({ hours }: { hours: number | null }) {
   if (hours === null) {
-    return <span className="text-[#9aa7b6]">{DASH}</span>;
+    return <span className="text-ink-2">{DASH}</span>;
   }
   const isHourly = hours === 1;
   return (
     <span
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums ${
         isHourly
-          ? 'bg-[#1b2a3d] text-[#e8edf3]'
-          : 'bg-[#241d0c] text-[#fcd679]'
+          ? 'bg-raised text-ink'
+          : 'bg-warn-bg text-warn-ink'
       }`}
       title={isHourly ? 'Settles every hour' : `Settles every ${hours}h — rate must be divided by ${hours} to compare hourly`}
     >
@@ -44,13 +44,13 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
   return (
     <section
       aria-labelledby="cross-venue-title"
-      className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]"
+      className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="border-b border-[#1f2733] px-6 py-5">
-        <h2 id="cross-venue-title" className="text-[18px] font-bold text-[#e8edf3]">
+      <header className="border-b border-line px-6 py-5">
+        <h2 id="cross-venue-title" className="text-[18px] font-bold text-ink">
           Cross-venue normalized funding
         </h2>
-        <p className="mt-1 text-[13px] text-[#9aa7b6]">
+        <p className="mt-1 text-[13px] text-ink-2">
           {symbol} funding on each venue, converted to a common hourly basis: hourly = raw period rate ÷ interval hours.
         </p>
       </header>
@@ -58,7 +58,7 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] text-left text-[14px]">
           <thead>
-            <tr className="border-b border-[#1f2733] text-[12px] font-medium text-[#9aa7b6]">
+            <tr className="border-b border-line text-[12px] font-medium text-ink-2">
               <th scope="col" className="px-6 py-3 font-medium">Venue</th>
               <th scope="col" className="px-3 py-3 text-right font-medium">Raw period rate</th>
               <th scope="col" className="px-3 py-3 text-center font-medium">Interval</th>
@@ -67,17 +67,17 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
               <th scope="col" className="px-6 py-3 text-right font-medium">7d average APR</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#1f2733] tabular-nums">
+          <tbody className="divide-y divide-line tabular-nums">
             {rows.map(({ id, label, snap, cur }) => {
               const sampleCount = snap?.trailing7dSampleCount ?? 0;
               const trailingApr = isNum(snap?.trailing7dApr) ? snap.trailing7dApr * 100 : null;
               const curAprPct = cur ? cur.apr * 100 : null;
               return (
-                <tr key={id} className="transition-colors hover:bg-[#0b0f14]/60">
-                  <th scope="row" className="px-6 py-4 font-semibold text-[#e8edf3]">
+                <tr key={id} className="transition-colors hover:bg-canvas/60">
+                  <th scope="row" className="px-6 py-4 font-semibold text-ink">
                     <div>{label}</div>
                     {cur && (
-                      <div className="mt-0.5 text-[12px] font-normal tabular-nums text-[#9aa7b6]">
+                      <div className="mt-0.5 text-[12px] font-normal tabular-nums text-ink-2">
                         {fmtUtcMinute(cur.ts)}
                         {id === 'bybit'
                           ? ' · Funding-only (HL feed)'
@@ -87,13 +87,13 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
                       </div>
                     )}
                   </th>
-                  <td className="px-3 py-4 text-right text-[#e8edf3]">
+                  <td className="px-3 py-4 text-right text-ink">
                     {cur ? fmtRawRate(cur.rawRatePerPeriod) : DASH}
                   </td>
                   <td className="px-3 py-4 text-center">
                     <IntervalBadge hours={cur ? cur.intervalHours : null} />
                   </td>
-                  <td className="px-3 py-4 text-right font-medium text-[#e8edf3]">
+                  <td className="px-3 py-4 text-right font-medium text-ink">
                     {cur ? fmtHourlyRate(cur.hourlyRate) : DASH}
                   </td>
                   <td className={`px-3 py-4 text-right font-semibold ${signTone(curAprPct)}`}>
@@ -103,12 +103,12 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
                     {trailingApr !== null && sampleCount > 0 ? (
                       <div>
                         <span className={`font-semibold ${signTone(trailingApr)}`}>{fmtPct(trailingApr, 2)}</span>
-                        <div className="text-[12px] text-[#9aa7b6]">
+                        <div className="text-[12px] text-ink-2">
                           {sampleCount} {id === 'hyperliquid' ? 'hourly prints' : 'snapshots'}
                         </div>
                       </div>
                     ) : (
-                      <span className="text-[13px] text-[#9aa7b6]">
+                      <span className="text-[13px] text-ink-2">
                         {cur ? 'Accumulating snapshots' : DASH}
                       </span>
                     )}
@@ -120,7 +120,7 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
         </table>
       </div>
 
-      <footer className="border-t border-[#1f2733] px-6 py-3.5 text-[12px] leading-relaxed text-[#9aa7b6]">
+      <footer className="border-t border-line px-6 py-3.5 text-[12px] leading-relaxed text-ink-2">
         {anyNonHourly
           ? 'Amber intervals settle less often than hourly: a raw 8h rate is one-eighth as large per hour, so comparing raw period rates across venues overstates them. '
           : 'All reporting venues currently settle hourly. '}

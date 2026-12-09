@@ -24,8 +24,8 @@ function LegDetailRow({ leg, label }: { leg: SpotLegDetail | null; label: string
   if (!leg) {
     return (
       <div className="px-6 py-4">
-        <div className="text-[15px] font-semibold text-[#e8edf3]">{label}</div>
-        <p className="mt-1 text-[13px] text-[#fcd679]">
+        <div className="text-[15px] font-semibold text-ink">{label}</div>
+        <p className="mt-1 text-[13px] text-warn-ink">
           No Jupiter quote stored for this size and side — cost is not estimated.
         </p>
       </div>
@@ -54,26 +54,26 @@ function CostLine({
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[15px] font-semibold text-[#e8edf3]">{title}</span>
+            <span className="text-[15px] font-semibold text-ink">{title}</span>
             {badge && (
-              <span className="rounded-[7px] border border-[#1f2733] bg-[#0b0f14] px-2 py-0.5 text-[12px] font-medium text-[#9aa7b6]">
+              <span className="rounded-[7px] border border-line bg-canvas px-2 py-0.5 text-[12px] font-medium text-ink-2">
                 {badge}
               </span>
             )}
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-[15px] font-bold tabular-nums text-[#e8edf3]">{fmtUsd(usd)}</div>
-          <div className="text-[12px] tabular-nums text-[#9aa7b6]">{fmtPct(share * 100, 1)} of costs</div>
+          <div className="text-[15px] font-bold tabular-nums text-ink">{fmtUsd(usd)}</div>
+          <div className="text-[12px] tabular-nums text-ink-2">{fmtPct(share * 100, 1)} of costs</div>
         </div>
       </div>
-      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#1f2733]">
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line">
         <div
           className={`h-full rounded-full transition-[width] duration-200 ${barTone}`}
           style={{ width: `${Math.min(100, Math.max(0, share * 100))}%` }}
         />
       </div>
-      <div className="mt-3 text-[13px] text-[#9aa7b6]">{children}</div>
+      <div className="mt-3 text-[13px] text-ink-2">{children}</div>
     </div>
   );
 }
@@ -81,8 +81,8 @@ function CostLine({
 function KV({ k, children }: { k: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-0.5">
-      <span className="text-[#9aa7b6]">{k}</span>
-      <span className="font-medium tabular-nums text-[#e8edf3]">{children}</span>
+      <span className="text-ink-2">{k}</span>
+      <span className="font-medium tabular-nums text-ink">{children}</span>
     </div>
   );
 }
@@ -109,7 +109,7 @@ function SpotLegBody({
       <KV k="Jupiter feeBps">
         {isNum(leg.feeBps) ? fmtBps(leg.feeBps, 1) : DASH}
       </KV>
-      <p className="pt-1 text-[12px] text-[#9aa7b6]">
+      <p className="pt-1 text-[12px] text-ink-2">
         Measured against Jupiter&apos;s own implied mid so buy + sell sum cleanly to 100%. feeBps is
         already inside the quote — never double-counted.
       </p>
@@ -124,10 +124,10 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
 
   const segments = friction
     ? [
-        { key: 'buy', label: 'Jupiter buy', usd: buyLeg?.costUsd ?? 0, tone: 'bg-[#3ea6ff]' },
-        { key: 'sell', label: 'Jupiter sell', usd: sellLeg?.costUsd ?? 0, tone: 'bg-[#34d399]' },
-        { key: 'perp', label: 'Hyperliquid perp', usd: friction.perpTotalUsd, tone: 'bg-[#fbbf24]' },
-        { key: 'fixed', label: 'Fixed / bridge', usd: friction.fixedCostUsd, tone: 'bg-[#9aa7b6]' },
+        { key: 'buy', label: 'Jupiter buy', usd: buyLeg?.costUsd ?? 0, tone: 'bg-accent' },
+        { key: 'sell', label: 'Jupiter sell', usd: sellLeg?.costUsd ?? 0, tone: 'bg-good' },
+        { key: 'perp', label: 'Hyperliquid perp', usd: friction.perpTotalUsd, tone: 'bg-warn' },
+        { key: 'fixed', label: 'Fixed / bridge', usd: friction.fixedCostUsd, tone: 'bg-ink-2' },
       ]
     : [];
 
@@ -144,24 +144,24 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
   return (
     <section
       aria-labelledby="waterfall-title"
-      className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]"
+      className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] px-6 py-5">
+      <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
         <div className="min-w-0 flex-1">
-          <h2 id="waterfall-title" className="text-[18px] font-bold text-[#e8edf3]">
+          <h2 id="waterfall-title" className="text-[18px] font-bold text-ink">
             Trading costs breakdown
           </h2>
-          <p className="mt-1 text-[13px] text-[#9aa7b6]">
+          <p className="mt-1 text-[13px] text-ink-2">
             Round-trip costs for {fmtUsd(sizeUsd, 0)} from live Jupiter quotes and Hyperliquid fees.
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <div className="whitespace-nowrap text-[13px] font-medium text-[#9aa7b6]">Total cost</div>
-          <div className="mt-0.5 whitespace-nowrap text-[22px] font-bold leading-tight tabular-nums text-[#e8edf3]">
+          <div className="whitespace-nowrap text-[13px] font-medium text-ink-2">Total cost</div>
+          <div className="mt-0.5 whitespace-nowrap text-[22px] font-bold leading-tight tabular-nums text-ink">
             {friction ? fmtUsd(friction.totalFrictionUsd) : DASH}
           </div>
           {friction && (
-            <div className="text-[12px] tabular-nums text-[#9aa7b6]">
+            <div className="text-[12px] tabular-nums text-ink-2">
               {fmtBps(friction.totalFrictionBps, 1)}
             </div>
           )}
@@ -169,11 +169,11 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
       </header>
 
       {/* Proportional cost bar */}
-      <div className="border-b border-[#1f2733] px-6 py-4">
+      <div className="border-b border-line px-6 py-4">
         {friction && total > 0 ? (
           <>
             <div
-              className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-[#0b0f14]"
+              className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-canvas"
               role="img"
               aria-label="Proportional trading costs by component"
             >
@@ -186,23 +186,23 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
                 />
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[13px] text-[#9aa7b6]">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[13px] text-ink-2">
               <div className="flex flex-wrap gap-x-5 gap-y-1.5">
                 {segments.map((s) => (
                   <span key={s.key} className="inline-flex items-center gap-1.5">
                     <span className={`h-2 w-2 rounded-full ${s.tone}`} aria-hidden="true" />
                     <span>{s.label}</span>
-                    <span className="font-medium tabular-nums text-[#e8edf3]">{fmtUsd(s.usd)}</span>
+                    <span className="font-medium tabular-nums text-ink">{fmtUsd(s.usd)}</span>
                   </span>
                 ))}
               </div>
               {scenario.oracleDivergenceBps !== null ? (
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2733] bg-[#0b0f14] px-2.5 py-0.5 text-[12px] tabular-nums text-[#9aa7b6]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-0.5 text-[12px] tabular-nums text-ink-2"
                   title="Informational difference between Jupiter's implied mid price and CoinGecko's on-chain spot mid price. Kept separate so it never distorts execution spread legs."
                 >
                   <span>Spot Oracle Divergence</span>
-                  <strong className="font-semibold text-[#e8edf3]">
+                  <strong className="font-semibold text-ink">
                     {fmtSignedBps(scenario.oracleDivergenceBps)}
                   </strong>
                 </span>
@@ -210,21 +210,21 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             </div>
           </>
         ) : (
-          <p className="rounded-[10px] bg-[#241d0c] px-4 py-3 text-[13px] text-[#fcd679]">
+          <p className="rounded-[10px] bg-warn-bg px-4 py-3 text-[13px] text-warn-ink">
             Trading costs cannot be computed: both a Jupiter buy and sell quote are required for this size. Nothing is
             estimated in their place.
           </p>
         )}
       </div>
 
-      <div className="divide-y divide-[#1f2733]">
+      <div className="divide-y divide-line">
         {buyLeg ? (
           <CostLine
             title="Jupiter spot buy leg"
             badge="USDC → token"
             usd={buyLeg.costUsd}
             share={Math.max(0, buyLeg.costUsd) / denom}
-            barTone="bg-[#3ea6ff]"
+            barTone="bg-accent"
           >
             <SpotLegBody leg={buyLeg} jupiterImpliedMid={scenario.jupiterImpliedMid} />
           </CostLine>
@@ -238,7 +238,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             badge="token → USDC"
             usd={sellLeg.costUsd}
             share={Math.max(0, sellLeg.costUsd) / denom}
-            barTone="bg-[#34d399]"
+            barTone="bg-good"
           >
             <SpotLegBody leg={sellLeg} jupiterImpliedMid={scenario.jupiterImpliedMid} />
           </CostLine>
@@ -252,7 +252,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             badge="entry + exit"
             usd={friction.perpTotalUsd}
             share={Math.max(0, friction.perpTotalUsd) / denom}
-            barTone="bg-[#fbbf24]"
+            barTone="bg-warn"
           >
             <div className="space-y-0.5">
               <KV k={`Taker fee ${fmtPctFromFraction(friction.perpFeeRate ?? HYPERLIQUID_TAKER_FEE, 3)} × 2`}>
@@ -265,12 +265,12 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
                 {fmtUsd(friction.perpSlippageUsd)}
               </KV>
               <div className="flex items-center justify-between pt-1.5 text-[12px]">
-                <span className="text-[#9aa7b6]">Slippage source</span>
+                <span className="text-ink-2">Slippage source</span>
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-semibold ${
                     scenario.perpSlippageSource === 'orderbook'
-                      ? 'bg-[#0f2a22] text-[#34d399]'
-                      : 'bg-[#241d0c] text-[#fcd679]'
+                      ? 'bg-good-bg text-good'
+                      : 'bg-warn-bg text-warn-ink'
                   }`}
                 >
                   {scenario.perpSlippageSource === 'orderbook'
@@ -290,9 +290,9 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             badge="user input"
             usd={friction.fixedCostUsd}
             share={Math.max(0, friction.fixedCostUsd) / denom}
-            barTone="bg-[#9aa7b6]"
+            barTone="bg-ink-2"
           >
-            <p className="text-[#9aa7b6]">
+            <p className="text-ink-2">
               Optional fixed network or bridging cost from the controls above. Defaults to {fmtUsd(0)}.
             </p>
           </CostLine>
@@ -300,12 +300,12 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
       </div>
 
       {/* Breakeven & carry summary */}
-      <div className="border-t border-[#1f2733] px-6 py-5">
+      <div className="border-t border-line px-6 py-5">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-[15px] font-semibold text-[#e8edf3]">
+          <h3 className="text-[15px] font-semibold text-ink">
             Carry summary · {horizonDays} days
           </h3>
-          <span className="text-[12px] text-[#9aa7b6]">
+          <span className="text-[12px] text-ink-2">
             Based on Hyperliquid 7-day average funding
           </span>
         </div>
@@ -314,39 +314,39 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
           <>
             <div className="mb-5">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[13px]">
-                <span className="text-[#9aa7b6]">
-                  Costs <span className="font-semibold tabular-nums text-[#e8edf3]">{fmtUsd(total)}</span> ÷ daily funding{' '}
-                  <span className="font-semibold tabular-nums text-[#e8edf3]">{fmtUsd(primary.dailyFundingUsd)}</span>
+                <span className="text-ink-2">
+                  Costs <span className="font-semibold tabular-nums text-ink">{fmtUsd(total)}</span> ÷ daily funding{' '}
+                  <span className="font-semibold tabular-nums text-ink">{fmtUsd(primary.dailyFundingUsd)}</span>
                 </span>
-                <span className="font-semibold tabular-nums text-[#e8edf3]">
+                <span className="font-semibold tabular-nums text-ink">
                   Breaks even: {beDays !== null ? fmtDays(beDays) : 'never (D ≤ 0)'}
                 </span>
               </div>
-              <div className="relative h-2 rounded-full bg-[#0b0f14]" aria-hidden="true">
+              <div className="relative h-2 rounded-full bg-canvas" aria-hidden="true">
                 {bePos !== null && (
                   <div
                     className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ${
-                      beWithinHorizon ? 'bg-[#34d399]' : 'bg-[#fbbf24]'
+                      beWithinHorizon ? 'bg-good' : 'bg-warn'
                     }`}
                     style={{ width: `${bePos}%` }}
                   />
                 )}
                 <div
-                  className="absolute -top-1 -bottom-1 w-0.5 bg-[#fbbf24]"
+                  className="absolute -top-1 -bottom-1 w-0.5 bg-warn"
                   style={{ left: `${thresholdPos}%` }}
                 />
                 <div
-                  className="absolute -top-1 -bottom-1 w-0.5 bg-[#3ea6ff]"
+                  className="absolute -top-1 -bottom-1 w-0.5 bg-accent"
                   style={{ left: `${Math.min(100, horizonPos)}%` }}
                 />
               </div>
-              <div className="relative mt-2 h-4 text-[12px] tabular-nums text-[#9aa7b6]">
+              <div className="relative mt-2 h-4 text-[12px] tabular-nums text-ink-2">
                 <span className="absolute left-0">0d</span>
-                <span className="absolute -translate-x-1/2 text-[#fbbf24]" style={{ left: `${thresholdPos}%` }}>
+                <span className="absolute -translate-x-1/2 text-warn" style={{ left: `${thresholdPos}%` }}>
                   {effectiveMaxBeDays}d limit
                 </span>
                 <span
-                  className="absolute -translate-x-full text-[#3ea6ff]"
+                  className="absolute -translate-x-full text-accent"
                   style={{ left: `${Math.min(100, horizonPos)}%` }}
                 >
                   {horizonDays}d hold
@@ -354,7 +354,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-[#1f2733] bg-[#1f2733] lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-line bg-line lg:grid-cols-4">
               <Metric label="Daily funding" value={fmtSignedUsd(primary.dailyFundingUsd)} tone={signTone(primary.dailyFundingUsd)} />
               <Metric label={`Net (${horizonDays}d)`} value={fmtSignedUsd(primary.netCarryUsd)} tone={signTone(primary.netCarryUsd)} />
               <Metric label="Capital needed" value={fmtUsd(primary.capitalRequiredUsd, 0)} sub={`${fmtUsd(sizeUsd, 0)} + ${fmtUsd(sizeUsd / leverage, 0)} @ ${leverage}x`} />
@@ -371,7 +371,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             </dl>
           </>
         ) : (
-          <p className="text-[13px] text-[#9aa7b6]">
+          <p className="text-[13px] text-ink-2">
             {friction
               ? 'No 7-day trailing funding average is available yet, so breakeven and profit are not computed.'
               : 'Carry profit cannot be computed without both Jupiter buy and sell quotes.'}
@@ -394,10 +394,10 @@ function Metric({
   tone?: string;
 }) {
   return (
-    <div className="bg-[#121821] p-3.5">
-      <dt className="text-[12px] font-medium text-[#9aa7b6]">{label}</dt>
-      <dd className={`mt-1 text-[16px] font-bold tabular-nums ${tone ?? 'text-[#e8edf3]'}`}>{value}</dd>
-      {sub && <div className="mt-0.5 text-[11px] tabular-nums text-[#9aa7b6]">{sub}</div>}
+    <div className="bg-surface p-3.5">
+      <dt className="text-[12px] font-medium text-ink-2">{label}</dt>
+      <dd className={`mt-1 text-[16px] font-bold tabular-nums ${tone ?? 'text-ink'}`}>{value}</dd>
+      {sub && <div className="mt-0.5 text-[11px] tabular-nums text-ink-2">{sub}</div>}
     </div>
   );
 }

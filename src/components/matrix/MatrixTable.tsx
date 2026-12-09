@@ -61,9 +61,9 @@ export interface MatrixTableProps {
 
 function signedColor(value: number | null): string {
   if (value === null || !Number.isFinite(value) || Math.abs(value) < 1e-12) {
-    return 'text-[#9aa7b6]';
+    return 'text-ink-2';
   }
-  return value > 0 ? 'text-[#34d399]' : 'text-[#fbbf24]';
+  return value > 0 ? 'text-good' : 'text-warn';
 }
 
 /**
@@ -118,7 +118,7 @@ export function MatrixTable({
             const blotterHref = `/blotter?asset=${row.symbol}&size=${sizeUsd}&leverage=${leverage}`;
 
             return (
-              <tr key={row.symbol} className={isFeatured ? 'bg-[#1b2a3d]/40' : undefined}>
+              <tr key={row.symbol} className={isFeatured ? 'bg-raised/40' : undefined}>
                 {/* Asset */}
                 <th scope="row" className="whitespace-nowrap">
                   <div className="flex flex-col gap-0.5">
@@ -127,28 +127,28 @@ export function MatrixTable({
                         <button
                           type="button"
                           onClick={() => onSelectAsset(row.symbol)}
-                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-left text-[14px] font-bold text-[#e8edf3] hover:text-[#3ea6ff]"
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-left text-[14px] font-bold text-ink hover:text-accent"
                           title={`Show ${row.symbol} in Your result above`}
                         >
                           <span>{row.symbol}</span>
-                          <span className="font-normal text-[#9aa7b6]">{cfg.name}</span>
+                          <span className="font-normal text-ink-2">{cfg.name}</span>
                         </button>
                       ) : (
-                        <span className="text-[14px] font-bold text-[#e8edf3]">
+                        <span className="text-[14px] font-bold text-ink">
                           {row.symbol}{' '}
-                          <span className="font-normal text-[#9aa7b6]">{cfg.name}</span>
+                          <span className="font-normal text-ink-2">{cfg.name}</span>
                         </span>
                       )}
                       {isScaledContract ? (
                         <span
                           title={`Hyperliquid trades as ${hlCoin} (${priceScale}× contract). Normalized per 1 ${row.symbol} spot token.`}
-                          className="bd-num rounded-[6px] border border-[#1f2733] bg-[#0b0f14] px-1.5 py-0.5 text-[10px] font-medium text-[#9aa7b6]"
+                          className="bd-num rounded-[6px] border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-ink-2"
                         >
                           {hlCoin} {priceScale}×
                         </span>
                       ) : null}
                     </div>
-                    <div className="bd-num text-[11px] text-[#9aa7b6]">
+                    <div className="bd-num text-[11px] text-ink-2">
                       {formatPrice(row.asset?.spotMidPrice)} / {formatPrice(row.asset?.perpMarkPrice)}{' '}
                       ·{' '}
                       <span className={signedColor(row.asset?.basisBps ?? null)}>
@@ -164,7 +164,7 @@ export function MatrixTable({
                     <span className={`text-[14px] font-semibold ${signedColor(row.trailing7dFundingApr)}`}>
                       {formatApr(row.trailing7dFundingApr)}
                     </span>
-                    <span className="text-[12px] text-[#9aa7b6]">
+                    <span className="text-[12px] text-ink-2">
                       now{' '}
                       <span className={signedColor(row.currentFundingApr)}>
                         {formatApr(row.currentFundingApr)}
@@ -176,15 +176,15 @@ export function MatrixTable({
 
                 {/* Costs */}
                 <td>
-                  <div className="bd-num whitespace-nowrap text-[14px] font-semibold text-[#e8edf3]">
+                  <div className="bd-num whitespace-nowrap text-[14px] font-semibold text-ink">
                     {formatUsd(row.totalFrictionUsd)}
                     {row.totalFrictionBps !== null ? (
-                      <span className="ml-1.5 text-[11px] font-normal text-[#9aa7b6]">
+                      <span className="ml-1.5 text-[11px] font-normal text-ink-2">
                         ({formatBps(row.totalFrictionBps)})
                       </span>
                     ) : null}
                   </div>
-                  <div className="bd-num text-[11px] leading-snug text-[#9aa7b6]">
+                  <div className="bd-num text-[11px] leading-snug text-ink-2">
                     {row.totalFrictionUsd !== null
                       ? `spot ${formatUsd(row.spotCostUsd)} · perp ${formatUsd(row.perpTotalUsd)}${row.fixedCostUsd > 0 ? ` · fix ${formatUsd(row.fixedCostUsd)}` : ''}`
                       : 'Spot quote unavailable'}
@@ -194,8 +194,8 @@ export function MatrixTable({
                       <span
                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap ${
                           row.perpSlippageSource === 'orderbook'
-                            ? 'bg-[#0f2a22] text-[#34d399]'
-                            : 'bg-[#241d0c] text-[#fcd679]'
+                            ? 'bg-good-bg text-good'
+                            : 'bg-warn-bg text-warn-ink'
                         }`}
                       >
                         {row.perpSlippageSource === 'orderbook'
@@ -210,10 +210,10 @@ export function MatrixTable({
 
                 {/* Breakeven */}
                 <td className="whitespace-nowrap">
-                  <div className="bd-num text-[14px] font-semibold text-[#e8edf3]">
+                  <div className="bd-num text-[14px] font-semibold text-ink">
                     {row.breakevenDays !== null ? `${row.breakevenDays.toFixed(1)}d` : EM_DASH}
                   </div>
-                  <div className="bd-num text-[11px] text-[#9aa7b6]">
+                  <div className="bd-num text-[11px] text-ink-2">
                     {row.dailyFundingUsd !== null
                       ? `${formatUsd(row.dailyFundingUsd, { signed: true })}/d`
                       : EM_DASH}
@@ -225,7 +225,7 @@ export function MatrixTable({
                   <div className={`bd-num text-[14px] font-semibold ${signedColor(row.netCarryUsd)}`}>
                     {formatUsd(row.netCarryUsd, { signed: true })}
                   </div>
-                  <div className="bd-num text-[11px] text-[#9aa7b6]">
+                  <div className="bd-num text-[11px] text-ink-2">
                     {formatPct(row.returnOnCapital, { signed: true })} ·{' '}
                     {formatApr(row.annualizedRoc)}/yr
                   </div>
@@ -233,10 +233,10 @@ export function MatrixTable({
 
                 {/* Liquidation */}
                 <td className="whitespace-nowrap">
-                  <div className="bd-num text-[14px] font-semibold text-[#e8edf3]">
+                  <div className="bd-num text-[14px] font-semibold text-ink">
                     {formatPctPoints(row.liquidationRisePct, { digits: 1, signed: true })}
                   </div>
-                  <div className="bd-num text-[11px] text-[#9aa7b6]">at {leverage}x</div>
+                  <div className="bd-num text-[11px] text-ink-2">at {leverage}x</div>
                 </td>
 
                 {/* Verdict */}
@@ -254,26 +254,26 @@ export function MatrixTable({
                   <div className="flex flex-col items-end gap-1">
                     <Link
                       href={detailHref}
-                      className="inline-flex min-h-[38px] items-center rounded-[8px] border border-[#2a3647] px-2.5 text-[12.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]"
+                      className="inline-flex min-h-[38px] items-center rounded-[8px] border border-line-strong px-2.5 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised"
                     >
                       Breakdown
                     </Link>
                     <div className="flex items-center gap-2 text-[12px]">
                       <Link
                         href={blotterHref}
-                        className="font-medium text-[#3ea6ff] hover:underline"
+                        className="font-medium text-accent hover:underline"
                       >
                         Paper
                       </Link>
                       {onSwapSpot ? (
                         <>
-                          <span className="text-[#2a3647]" aria-hidden="true">
+                          <span className="text-line-strong" aria-hidden="true">
                             ·
                           </span>
                           <button
                             type="button"
                             onClick={() => onSwapSpot(row.symbol)}
-                            className="cursor-pointer font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+                            className="cursor-pointer font-medium text-ink-2 transition-colors hover:text-ink"
                           >
                             Swap
                           </button>

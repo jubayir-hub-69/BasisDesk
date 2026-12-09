@@ -245,10 +245,10 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
         {/* Header row */}
         <section className="flex flex-wrap items-end justify-between gap-6 pt-12">
           <div className="min-w-0">
-            <h1 className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-[#e8edf3] sm:text-[36px]">
+            <h1 className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[36px]">
               Paper Trading
             </h1>
-            <p className="mt-2.5 max-w-[640px] text-[17px] leading-[1.5] text-[#9aa7b6]">
+            <p className="mt-2.5 max-w-[640px] text-[17px] leading-[1.5] text-ink-2">
               Practice the carry trade with no real money. We lock today’s real prices and track
               your funding and profit hour by hour.
             </p>
@@ -256,7 +256,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
 
           <button
             type="button"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
             onClick={handleOpenNewModal}
           >
             + New paper position
@@ -270,10 +270,10 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
 
         {/* 4-Stat Summary Card */}
         <section aria-label="Portfolio summary" className="mt-8">
-          <div className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
+          <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
             {state.kind === 'loading' ? (
               <div
-                className="grid grid-cols-1 divide-y divide-[#1f2733] md:grid-cols-4 md:divide-x md:divide-y-0"
+                className="grid grid-cols-1 divide-y divide-line md:grid-cols-4 md:divide-x md:divide-y-0"
                 aria-busy="true"
               >
                 {Array.from({ length: 4 }, (_, i) => (
@@ -317,7 +317,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
             <div
               role="tablist"
               aria-label="Paper trading views"
-              className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#121821] p-1"
+              className="flex flex-wrap gap-1 rounded-[10px] border border-line bg-surface p-1"
             >
               <button
                 ref={openTabRef}
@@ -331,8 +331,8 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
                 onKeyDown={handleTabKeyDown}
                 className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
                   activeTab === 'open'
-                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                    : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                    ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                    : 'bg-transparent text-ink-2 hover:text-ink'
                 }`}
               >
                 Open ({openPositions.length})
@@ -349,8 +349,8 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
                 onKeyDown={handleTabKeyDown}
                 className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
                   activeTab === 'closed'
-                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                    : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                    ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                    : 'bg-transparent text-ink-2 hover:text-ink'
                 }`}
               >
                 Closed ({closedPositions.length})
@@ -367,8 +367,8 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
                 onKeyDown={handleTabKeyDown}
                 className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
                   activeTab === 'decisions'
-                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                    : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                    ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                    : 'bg-transparent text-ink-2 hover:text-ink'
                 }`}
               >
                 Decision Log
@@ -376,7 +376,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
             </div>
 
             <span
-              className="text-[13px] font-medium tabular-nums text-[#9aa7b6]"
+              className="text-[13px] font-medium tabular-nums text-ink-2"
               title={
                 resolvedWalletPubkey
                   ? 'Paper-only portfolio scoped by public Solana address (non-authenticated display view; no custody or funds at risk).'
@@ -403,16 +403,16 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
             ) : state.kind === 'error' ? (
               <div
                 role="alert"
-                className="rounded-[14px] border border-[#1f2733] bg-[#121821] px-6 py-12 text-center"
+                className="rounded-[14px] border border-line bg-surface px-6 py-12 text-center"
               >
-                <AlertCircle size={22} className="mx-auto text-[#fbbf24]" aria-hidden="true" />
-                <h2 className="mt-3 text-[18px] font-bold text-[#e8edf3]">
+                <AlertCircle size={22} className="mx-auto text-warn" aria-hidden="true" />
+                <h2 className="mt-3 text-[18px] font-bold text-ink">
                   Paper trading unavailable
                 </h2>
-                <p className="mx-auto mt-2 max-w-md text-[15px] text-[#9aa7b6]">{state.message}</p>
+                <p className="mx-auto mt-2 max-w-md text-[15px] text-ink-2">{state.message}</p>
                 <button
                   type="button"
-                  className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+                  className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
                   onClick={triggerRefresh}
                 >
                   <RefreshCw size={15} aria-hidden="true" />
@@ -475,13 +475,13 @@ function SummaryStat({
   return (
     <div
       className={`px-6 py-[22px] ${
-        bordered ? 'border-t border-[#1f2733] md:border-l md:border-t-0' : ''
+        bordered ? 'border-t border-line md:border-l md:border-t-0' : ''
       }`}
     >
-      <dt className="text-[13px] font-medium text-[#9aa7b6]">{label}</dt>
+      <dt className="text-[13px] font-medium text-ink-2">{label}</dt>
       <dd
         className={`mt-1 text-[28px] font-bold leading-tight tabular-nums ${
-          tone ?? 'text-[#e8edf3]'
+          tone ?? 'text-ink'
         }`}
       >
         {value}
@@ -503,9 +503,9 @@ function EmptyBlotterState({
 }) {
   if (tab === 'closed') {
     return (
-      <div className="rounded-[14px] border border-[#1f2733] bg-[#121821] px-5 py-9 text-center sm:px-8 sm:py-14">
-        <h2 className="m-0 text-[22px] font-bold text-[#e8edf3]">No closed paper trades yet</h2>
-        <p className="mx-auto mt-2 max-w-[520px] text-[15px] text-[#9aa7b6]">
+      <div className="rounded-[14px] border border-line bg-surface px-5 py-9 text-center sm:px-8 sm:py-14">
+        <h2 className="m-0 text-[22px] font-bold text-ink">No closed paper trades yet</h2>
+        <p className="mx-auto mt-2 max-w-[520px] text-[15px] text-ink-2">
           When you close an open paper trade, we lock live exit prices, reconcile every settled
           Hyperliquid funding print, and save the completed trade here.
         </p>
@@ -513,7 +513,7 @@ function EmptyBlotterState({
           {hasOtherPositions ? (
             <button
               type="button"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
               onClick={onSwitchTab}
             >
               View open positions
@@ -521,7 +521,7 @@ function EmptyBlotterState({
           ) : (
             <button
               type="button"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
               onClick={onNewPosition}
             >
               + New paper position
@@ -529,12 +529,12 @@ function EmptyBlotterState({
           )}
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
           >
             See which assets are viable
           </Link>
         </div>
-        <div className="mt-6 text-[13px] font-medium text-[#9aa7b6]">
+        <div className="mt-6 text-[13px] font-medium text-ink-2">
           No sample or demo trades are ever added to your account.
         </div>
       </div>
@@ -542,39 +542,39 @@ function EmptyBlotterState({
   }
 
   return (
-    <div className="rounded-[14px] border border-[#1f2733] bg-[#121821] px-5 py-9 text-center sm:px-8 sm:py-14">
-      <h2 className="m-0 text-[22px] font-bold text-[#e8edf3]">
+    <div className="rounded-[14px] border border-line bg-surface px-5 py-9 text-center sm:px-8 sm:py-14">
+      <h2 className="m-0 text-[22px] font-bold text-ink">
         You haven’t opened a paper trade yet
       </h2>
-      <p className="mx-auto mt-2 max-w-[520px] text-[15px] text-[#9aa7b6]">
+      <p className="mx-auto mt-2 max-w-[520px] text-[15px] text-ink-2">
         It takes about a minute. Here is what happens when you start one:
       </p>
 
       <div className="mx-auto my-8 grid max-w-[820px] grid-cols-1 gap-6 text-left md:grid-cols-3">
         <div>
-          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1b2a3d] text-[14px] font-bold text-[#3ea6ff]">
+          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-raised text-[14px] font-bold text-accent">
             1
           </b>
-          <div className="font-semibold text-[#e8edf3]">Pick an asset and size</div>
-          <div className="mt-0.5 text-[13px] font-medium text-[#9aa7b6]">
+          <div className="font-semibold text-ink">Pick an asset and size</div>
+          <div className="mt-0.5 text-[13px] font-medium text-ink-2">
             Choose SOL, JUP, BONK, or WIF and how much spot to hold against the matching short perp.
           </div>
         </div>
         <div>
-          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1b2a3d] text-[14px] font-bold text-[#3ea6ff]">
+          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-raised text-[14px] font-bold text-accent">
             2
           </b>
-          <div className="font-semibold text-[#e8edf3]">We lock the prices</div>
-          <div className="mt-0.5 text-[13px] font-medium text-[#9aa7b6]">
+          <div className="font-semibold text-ink">We lock the prices</div>
+          <div className="mt-0.5 text-[13px] font-medium text-ink-2">
             Real spot, perp and swap costs are saved at the moment you open.
           </div>
         </div>
         <div>
-          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1b2a3d] text-[14px] font-bold text-[#3ea6ff]">
+          <b className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-raised text-[14px] font-bold text-accent">
             3
           </b>
-          <div className="font-semibold text-[#e8edf3]">Check back anytime</div>
-          <div className="mt-0.5 text-[13px] font-medium text-[#9aa7b6]">
+          <div className="font-semibold text-ink">Check back anytime</div>
+          <div className="mt-0.5 text-[13px] font-medium text-ink-2">
             Funding is added hour by hour. Close whenever you like.
           </div>
         </div>
@@ -583,21 +583,21 @@ function EmptyBlotterState({
       <div className="flex flex-wrap justify-center gap-3">
         <button
           type="button"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
           onClick={onNewPosition}
         >
           + New paper position
         </button>
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
         >
           See which assets are viable
         </Link>
         {hasOtherPositions && (
           <button
             type="button"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
             onClick={onSwitchTab}
           >
             View closed trades
@@ -605,7 +605,7 @@ function EmptyBlotterState({
         )}
       </div>
 
-      <div className="mt-6 text-[13px] font-medium text-[#9aa7b6]">
+      <div className="mt-6 text-[13px] font-medium text-ink-2">
         No sample or demo trades are ever added to your account.
       </div>
     </div>

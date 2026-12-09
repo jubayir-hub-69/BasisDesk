@@ -60,20 +60,20 @@ export function WalletConnectModal() {
 
   return (
     <ModalDialog open={connectModalOpen} onClose={closeConnectModal} labelledBy={titleId} maxWidth="460px">
-      <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] px-6 pb-4 pt-5">
+      <header className="flex items-start justify-between gap-4 border-b border-line px-6 pb-4 pt-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#3ea6ff]">
+            <span className="text-[12px] font-semibold tracking-[0.08em] uppercase text-accent">
               Solana mainnet
             </span>
-            <span className="inline-flex items-center rounded-full bg-[#1b2a3d] px-2.5 py-0.5 text-[12px] font-medium text-[#9aa7b6]">
+            <span className="inline-flex items-center rounded-full bg-raised px-2.5 py-0.5 text-[12px] font-medium text-ink-2">
               Non-custodial
             </span>
           </div>
-          <h1 id={titleId} className="mt-2 text-[20px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <h1 id={titleId} className="mt-2 text-[20px] font-bold tracking-[-0.015em] text-ink">
             Connect wallet
           </h1>
-          <p className="mt-1 text-[14px] leading-relaxed text-[#9aa7b6]">
+          <p className="mt-1 text-[14px] leading-relaxed text-ink-2">
             {pendingSwap
               ? 'Connect a wallet to review a live Jupiter spot quote. Nothing is signed without your approval.'
               : 'Read balances, prefill carry size, and bind your paper trades to your public address.'}
@@ -81,7 +81,7 @@ export function WalletConnectModal() {
         </div>
         <button
           type="button"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent text-[#9aa7b6] transition-colors duration-150 hover:border-[#3ea6ff] hover:text-[#e8edf3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff]"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-line-strong bg-transparent text-ink-2 transition-colors duration-150 hover:border-accent hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           onClick={closeConnectModal}
           aria-label="Close connect wallet dialog"
         >
@@ -93,23 +93,23 @@ export function WalletConnectModal() {
         {walletError ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-[10px] bg-[#241d0c] px-4 py-3 text-[14px] text-[#fcd679]"
+            className="flex items-start gap-2.5 rounded-[10px] bg-warn-bg px-4 py-3 text-[14px] text-warn-ink"
           >
-            <AlertCircle size={16} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
             <span>{walletError}</span>
           </div>
         ) : null}
 
         {!isClient ? (
           <div className="space-y-2.5" aria-busy="true">
-            <div className="h-[56px] w-full rounded-[10px] bg-[#1b2a3d]" />
-            <div className="h-[56px] w-full rounded-[10px] bg-[#1b2a3d]" />
+            <div className="h-[56px] w-full rounded-[10px] bg-raised" />
+            <div className="h-[56px] w-full rounded-[10px] bg-raised" />
           </div>
         ) : (
           <>
             {available.length > 0 ? (
               <section aria-label="Detected wallets">
-                <div className="mb-2.5 text-[13px] font-medium text-[#9aa7b6]">
+                <div className="mb-2.5 text-[13px] font-medium text-ink-2">
                   Detected in this browser
                 </div>
                 <ul className="space-y-2">
@@ -126,30 +126,30 @@ export function WalletConnectModal() {
                 </ul>
               </section>
             ) : (
-              <p className="rounded-[10px] border border-[#1f2733] bg-[#0b0f14] px-4 py-3.5 text-[14px] leading-relaxed text-[#9aa7b6]">
+              <p className="rounded-[10px] border border-line bg-canvas px-4 py-3.5 text-[14px] leading-relaxed text-ink-2">
                 No Solana wallet extension detected. Install one below, then reload this page.
               </p>
             )}
 
             {installLinks.length > 0 ? (
               <section aria-label="Install a wallet">
-                <div className="mb-2.5 text-[13px] font-medium text-[#9aa7b6]">
+                <div className="mb-2.5 text-[13px] font-medium text-ink-2">
                   {available.length > 0 ? 'Other wallets' : 'Get a wallet'}
                 </div>
-                <ul className="divide-y divide-[#1f2733] overflow-hidden rounded-[10px] border border-[#1f2733] bg-[#0b0f14]">
+                <ul className="divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-canvas">
                   {installLinks.map((link) => (
                     <li key={link.name}>
                       <a
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 text-[14px] transition-colors duration-150 hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#3ea6ff]"
+                        className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 text-[14px] transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
                       >
                         <span className="flex flex-col">
-                          <span className="font-semibold text-[#e8edf3]">{link.name}</span>
-                          <span className="text-[12px] text-[#9aa7b6]">{link.blurb}</span>
+                          <span className="font-semibold text-ink">{link.name}</span>
+                          <span className="text-[12px] text-ink-2">{link.blurb}</span>
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#3ea6ff]">
+                        <span className="inline-flex items-center gap-1 text-[13px] font-medium text-accent">
                           Install
                           <ArrowUpRight size={14} aria-hidden="true" />
                         </span>
@@ -163,8 +163,8 @@ export function WalletConnectModal() {
         )}
       </div>
 
-      <footer className="flex items-start gap-2.5 border-t border-[#1f2733] px-6 py-4 text-[13px] leading-relaxed text-[#9aa7b6]">
-        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#34d399]" aria-hidden="true" />
+      <footer className="flex items-start gap-2.5 border-t border-line px-6 py-4 text-[13px] leading-relaxed text-ink-2">
+        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
         <span>
           Connecting shares only your public address. BasisDesk never asks for a seed phrase or
           private key, and every mainnet swap requires your explicit signature in the wallet.
@@ -193,34 +193,34 @@ function WalletRow({
       onClick={() => onPick(adapter.name)}
       disabled={disabled}
       aria-busy={busy || undefined}
-      className="group flex min-h-[56px] w-full cursor-pointer items-center gap-3 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] px-4 py-2.5 text-left transition-colors duration-150 hover:border-[#3ea6ff] hover:bg-[#1b2a3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3ea6ff] disabled:cursor-not-allowed disabled:opacity-60"
+      className="group flex min-h-[56px] w-full cursor-pointer items-center gap-3 rounded-[10px] border border-line bg-canvas px-4 py-2.5 text-left transition-colors duration-150 hover:border-accent hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
     >
       {adapter.icon ? (
         // eslint-disable-next-line @next/next/no-img-element -- wallet icons are data: URIs supplied by the extension
         <img src={adapter.icon} alt="" width={28} height={28} className="shrink-0 rounded-[7px]" />
       ) : (
-        <span className="h-7 w-7 shrink-0 rounded-[7px] bg-[#1b2a3d]" aria-hidden="true" />
+        <span className="h-7 w-7 shrink-0 rounded-[7px] bg-raised" aria-hidden="true" />
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold text-[#e8edf3]">{adapter.name}</span>
-        <span className="block text-[12px] text-[#9aa7b6]">{installed ? 'Installed' : 'Available'}</span>
+        <span className="block truncate text-[15px] font-semibold text-ink">{adapter.name}</span>
+        <span className="block text-[12px] text-ink-2">{installed ? 'Installed' : 'Available'}</span>
       </span>
       {busy ? (
-        <span className="inline-flex items-center gap-2 text-[13px] text-[#9aa7b6]">
-          <Loader2 size={14} className="bd-spin text-[#3ea6ff]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-2 text-[13px] text-ink-2">
+          <Loader2 size={14} className="bd-spin text-accent" aria-hidden="true" />
           Approve in wallet…
         </span>
       ) : (
         <span className="inline-flex items-center gap-2">
           {installed ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2a22] px-2.5 py-0.5 text-[12px] font-semibold text-[#34d399]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-good-bg px-2.5 py-0.5 text-[12px] font-semibold text-good">
               Detected
             </span>
           ) : null}
           <ChevronRight
             size={16}
             aria-hidden="true"
-            className="text-[#9aa7b6] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#3ea6ff]"
+            className="text-ink-2 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
           />
         </span>
       )}

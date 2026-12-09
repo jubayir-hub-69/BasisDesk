@@ -15,6 +15,7 @@ Instead of quoting misleading headline funding APRs, BasisDesk computes **real n
 - Configurable **risk-free USDC hurdle rate** (default `4.0%`, presets `0% / 4% / 6% / 8%`) and horizon-aware breakeven checks
 - **Multi-user Paper Execution Blotter** with live Hyperliquid settled funding print reconciliation and an **Auditable Decision Log** (`CSV` / `JSONL` export)
 - **Connected Wallet Carry Scanner**, optional **non-custodial Solana Mainnet Jupiter V2 spot leg execution**, and **Solana Actions / Blinks** (`/actions.json`, `/api/actions/spot-leg`)
+- **Institutional In-App Documentation (`/docs`) & Adaptive Themes (`Light` / `Dark` / `System`)** with 7 interactive 15–20s motion-graphics explainers and zero-FOUC CSS `color-scheme` + `light-dark()` theming across every page and chart
 
 ---
 

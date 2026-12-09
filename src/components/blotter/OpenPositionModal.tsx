@@ -333,27 +333,27 @@ export function OpenPositionModal({
 
   return (
     <ModalDialog open={open} onClose={onClose} labelledBy={titleId} maxWidth="620px" busy={submitting}>
-      <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] px-6 pb-4 pt-5">
+      <header className="flex items-start justify-between gap-4 border-b border-line px-6 pb-4 pt-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#3ea6ff]">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-accent">
               New paper trade
             </span>
-            <span className="inline-flex items-center rounded-full bg-[#1b2a3d] px-2.5 py-0.5 text-[12px] font-medium text-[#e8edf3]">
+            <span className="inline-flex items-center rounded-full bg-raised px-2.5 py-0.5 text-[12px] font-medium text-ink">
               Perp leg: paper traded
             </span>
           </div>
-          <h1 id={titleId} className="mt-2 text-[20px] font-bold tracking-[-0.01em] text-[#e8edf3]">
+          <h1 id={titleId} className="mt-2 text-[20px] font-bold tracking-[-0.01em] text-ink">
             Open paper carry position
           </h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-[#9aa7b6]">
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
             Locks today’s real spot, perp and swap costs. Funding accrues hour by hour from
             settled Hyperliquid prints.
           </p>
         </div>
         <button
           type="button"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-line-strong bg-transparent text-ink transition-colors hover:border-accent hover:bg-raised/50 disabled:opacity-50"
           onClick={onClose}
           disabled={submitting}
           aria-label="Close open position modal"
@@ -366,7 +366,7 @@ export function OpenPositionModal({
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {/* Asset selector */}
           <div>
-            <div className="mb-2 text-[13px] font-medium text-[#9aa7b6]">Asset</div>
+            <div className="mb-2 text-[13px] font-medium text-ink-2">Asset</div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" role="group" aria-label="Select asset">
               {ASSETS.map((sym) => {
                 const selected = sym === asset;
@@ -384,19 +384,19 @@ export function OpenPositionModal({
                     }}
                     className={`min-h-[44px] rounded-[10px] border px-3.5 py-2.5 text-left transition-colors ${
                       selected
-                        ? 'border-[#3ea6ff] bg-[#1b2a3d] text-white'
-                        : 'border-[#1f2733] bg-[#0b0f14] text-[#9aa7b6] hover:border-[#2a3647] hover:text-[#e8edf3]'
+                        ? 'border-accent bg-raised text-ink'
+                        : 'border-line bg-canvas text-ink-2 hover:border-line-strong hover:text-ink'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[15px] font-semibold text-[#e8edf3]">{sym}</span>
+                      <span className="text-[15px] font-semibold text-ink">{sym}</span>
                       {symCfg.hyperliquidPriceScale > 1 && (
-                        <span className="rounded bg-[#241d0c] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[#fcd679]">
+                        <span className="rounded bg-warn-bg px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-warn-ink">
                           1000x
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 truncate text-[13px] tabular-nums text-[#9aa7b6]">
+                    <div className="mt-0.5 truncate text-[13px] tabular-nums text-ink-2">
                       {fmtPrice(spot)}
                     </div>
                   </button>
@@ -408,7 +408,7 @@ export function OpenPositionModal({
           {/* Size presets + custom USD input */}
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor={customSizeId} className="text-[13px] font-medium text-[#9aa7b6]">
+              <label htmlFor={customSizeId} className="text-[13px] font-medium text-ink-2">
                 How much to invest (USD)
               </label>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -424,7 +424,7 @@ export function OpenPositionModal({
                           ? `Wallet holds ${formatTokenAmount(walletUsdc, 'USDC')} USDC (minimum paper position is $${MIN_SIZE_USD})`
                           : 'Loading connected wallet USDC balance'
                     }
-                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[7px] border border-[#2a3647] bg-[#0b0f14] px-2.5 text-[12px] font-medium tabular-nums text-[#3ea6ff] transition-colors hover:border-[#3ea6ff] disabled:cursor-not-allowed disabled:border-[#1f2733] disabled:text-[#9aa7b6]"
+                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-canvas px-2.5 text-[12px] font-medium tabular-nums text-accent transition-colors hover:border-accent disabled:cursor-not-allowed disabled:border-line disabled:text-ink-2"
                   >
                     <Wallet size={12} aria-hidden="true" />
                     <span>
@@ -436,14 +436,14 @@ export function OpenPositionModal({
                     </span>
                   </button>
                 ) : null}
-                <span className="text-[13px] tabular-nums text-[#9aa7b6]">
+                <span className="text-[13px] tabular-nums text-ink-2">
                   $100 – $1,000,000
                 </span>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <div
-                className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+                className="flex flex-wrap gap-1 rounded-[10px] border border-line bg-canvas p-1"
                 role="group"
                 aria-label="Size presets"
               >
@@ -460,8 +460,8 @@ export function OpenPositionModal({
                       }}
                       className={`min-h-[44px] rounded-[7px] px-3.5 text-[14px] font-semibold tabular-nums transition-colors ${
                         active
-                          ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                          : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                          ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                          : 'bg-transparent text-ink-2 hover:text-ink'
                       }`}
                     >
                       ${preset.toLocaleString('en-US')}
@@ -471,7 +471,7 @@ export function OpenPositionModal({
               </div>
 
               <div className="relative min-w-[150px] flex-1">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#9aa7b6]">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-ink-2">
                   $
                 </span>
                 <input
@@ -487,13 +487,13 @@ export function OpenPositionModal({
                     setSubmitError(null);
                   }}
                   aria-invalid={!sizeValid || undefined}
-                  className="min-h-[54px] w-full rounded-[10px] border border-[#1f2733] bg-[#0b0f14] pl-7 pr-3.5 text-[15px] font-medium tabular-nums text-[#e8edf3] focus-visible:border-[#3ea6ff] focus-visible:outline-none"
+                  className="min-h-[54px] w-full rounded-[10px] border border-line bg-canvas pl-7 pr-3.5 text-[15px] font-medium tabular-nums text-ink focus-visible:border-accent focus-visible:outline-none"
                   placeholder="Custom USD"
                 />
               </div>
             </div>
             {!sizeValid && (
-              <p className="mt-1.5 text-[13px] text-[#fbbf24]">
+              <p className="mt-1.5 text-[13px] text-warn">
                 Enter an investment size between $100 and $1,000,000.
               </p>
             )}
@@ -502,14 +502,14 @@ export function OpenPositionModal({
           {/* Leverage selector */}
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-2">
-              <span className="text-[13px] font-medium text-[#9aa7b6]">Leverage on the short</span>
-              <span className="text-[13px] text-[#9aa7b6]">
+              <span className="text-[13px] font-medium text-ink-2">Leverage on the short</span>
+              <span className="text-[13px] text-ink-2">
                 Short margin = size ÷ leverage
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div
-                className="inline-flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+                className="inline-flex flex-wrap gap-1 rounded-[10px] border border-line bg-canvas p-1"
                 role="group"
                 aria-label="Leverage"
               >
@@ -526,8 +526,8 @@ export function OpenPositionModal({
                       }}
                       className={`min-h-[44px] min-w-[64px] rounded-[7px] px-4 text-[14px] font-semibold tabular-nums transition-colors ${
                         active
-                          ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                          : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                          ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                          : 'bg-transparent text-ink-2 hover:text-ink'
                       }`}
                     >
                       {tier}x
@@ -536,7 +536,7 @@ export function OpenPositionModal({
                 })}
               </div>
               {!STANDARD_LEVERAGES.includes(leverage as LeverageTier) && leverageValid && (
-                <span className="text-[13px] font-medium tabular-nums text-[#9aa7b6]">
+                <span className="text-[13px] font-medium tabular-nums text-ink-2">
                   Custom: {leverage}x
                 </span>
               )}
@@ -544,9 +544,9 @@ export function OpenPositionModal({
           </div>
 
           {/* Live execution preview box */}
-          <div className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#0b0f14]">
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#1f2733] px-4 py-3">
-              <span className="pt-0.5 text-[13px] font-semibold text-[#e8edf3]">
+          <div className="overflow-hidden rounded-[14px] border border-line bg-canvas">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3">
+              <span className="pt-0.5 text-[13px] font-semibold text-ink">
                 Live preview · {asset} / {cfg.hyperliquidCoin}-PERP
               </span>
               {preview?.verdict ? (
@@ -566,14 +566,14 @@ export function OpenPositionModal({
                 ))}
               </div>
             ) : matrixError ? (
-              <div className="flex items-start gap-2.5 p-4 text-[13px] text-[#fcd679]">
-                <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
+              <div className="flex items-start gap-2.5 p-4 text-[13px] text-warn-ink">
+                <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Live market snapshot unavailable</p>
-                  <p className="mt-0.5 text-[#9aa7b6]">{matrixError}</p>
+                  <p className="mt-0.5 text-ink-2">{matrixError}</p>
                   <button
                     type="button"
-                    className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] px-4 text-[14px] font-semibold text-[#e8edf3] hover:border-[#3ea6ff]"
+                    className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong px-4 text-[14px] font-semibold text-ink hover:border-accent"
                     onClick={() => void fetchMatrix()}
                   >
                     Retry live preview
@@ -581,12 +581,12 @@ export function OpenPositionModal({
                 </div>
               </div>
             ) : !preview ? (
-              <div className="p-4 text-[13px] text-[#9aa7b6]">
+              <div className="p-4 text-[13px] text-ink-2">
                 No snapshot found for {asset} in the latest carry matrix.
               </div>
             ) : (
               <>
-                <dl className="grid grid-cols-2 gap-px bg-[#1f2733] sm:grid-cols-3">
+                <dl className="grid grid-cols-2 gap-px bg-line sm:grid-cols-3">
                   <PreviewCell
                     label="Entry spot"
                     value={fmtPrice(preview.spotMidPrice)}
@@ -618,7 +618,7 @@ export function OpenPositionModal({
                         ? `+${fmtPct(preview.liquidationRisePct, 1)}`
                         : DASH
                     }
-                    tone="text-[#fbbf24]"
+                    tone="text-warn"
                     sub={
                       preview.maintenanceMarginRate !== null
                         ? `${fmtPctFromFraction(preview.maintenanceMarginRate, 1)} MM tier`
@@ -632,7 +632,7 @@ export function OpenPositionModal({
                   />
                 </dl>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1f2733] px-4 py-2.5 text-[12px] text-[#9aa7b6]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-[12px] text-ink-2">
                   <span>
                     {preview.matchedQuoteSize !== null
                       ? `Buy quote matched to $${preview.matchedQuoteSize.toLocaleString('en-US')} (${preview.spotBuyRouter ?? 'Jupiter'} · fee inside quote) · HL ${
@@ -656,22 +656,22 @@ export function OpenPositionModal({
           {submitError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[10px] bg-[#241d0c] px-4 py-3 text-[14px] text-[#fcd679]"
+              className="flex items-start gap-2.5 rounded-[10px] bg-warn-bg px-4 py-3 text-[14px] text-warn-ink"
             >
-              <AlertCircle size={16} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
               <span>{submitError}</span>
             </div>
           )}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2733] px-6 py-4">
-          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#9aa7b6]">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
+          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-ink-2">
             {walletConnected && walletAddress ? (
               <>
-                <Wallet size={14} className="text-[#34d399]" aria-hidden="true" />
+                <Wallet size={14} className="text-good" aria-hidden="true" />
                 <span>
                   Saved for wallet{' '}
-                  <span className="tabular-nums text-[#e8edf3]">{shortAddress(walletAddress)}</span>
+                  <span className="tabular-nums text-ink">{shortAddress(walletAddress)}</span>
                 </span>
               </>
             ) : (
@@ -681,7 +681,7 @@ export function OpenPositionModal({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 disabled:opacity-50"
               onClick={onClose}
               disabled={submitting}
             >
@@ -689,7 +689,7 @@ export function OpenPositionModal({
             </button>
             <button
               type="submit"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={submitting || !sizeValid || !leverageValid || !preview?.readyToOpen}
             >
               {submitting ? (
@@ -720,12 +720,12 @@ function PreviewCell({
   tone?: string;
 }) {
   return (
-    <div className="bg-[#0b0f14] px-4 py-3">
-      <dt className="text-[12px] font-medium text-[#9aa7b6]">{label}</dt>
-      <dd className={`mt-1 text-[15px] font-bold tabular-nums ${tone ?? 'text-[#e8edf3]'}`}>
+    <div className="bg-canvas px-4 py-3">
+      <dt className="text-[12px] font-medium text-ink-2">{label}</dt>
+      <dd className={`mt-1 text-[15px] font-bold tabular-nums ${tone ?? 'text-ink'}`}>
         {value}
       </dd>
-      {sub && <div className="mt-0.5 truncate text-[12px] text-[#9aa7b6]">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-[12px] text-ink-2">{sub}</div>}
     </div>
   );
 }

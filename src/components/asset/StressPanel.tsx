@@ -41,11 +41,11 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
 
   if (!model) {
     return (
-      <section className="rounded-[14px] border border-[#1f2733] bg-[#121821] p-6" aria-labelledby="stress-title">
-        <h2 id="stress-title" className="text-[18px] font-bold text-[#e8edf3]">
+      <section className="rounded-[14px] border border-line bg-surface p-6" aria-labelledby="stress-title">
+        <h2 id="stress-title" className="text-[18px] font-bold text-ink">
           Liquidation stress
         </h2>
-        <p className="mt-2 text-[13px] text-[#9aa7b6]">
+        <p className="mt-2 text-[13px] text-ink-2">
           Hyperliquid margin tiers for {symbol} are not available in the latest snapshot, so the maintenance margin
           rate cannot be resolved. No value is assumed.
         </p>
@@ -57,22 +57,22 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
   const shockFraction = shockPct / 100;
 
   return (
-    <section aria-labelledby="stress-title" className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
-      <header className="flex items-start justify-between gap-4 border-b border-[#1f2733] px-6 py-5">
+    <section aria-labelledby="stress-title" className="overflow-hidden rounded-[14px] border border-line bg-surface">
+      <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
         <div className="min-w-0 flex-1">
-          <h2 id="stress-title" className="text-[18px] font-bold text-[#e8edf3]">
+          <h2 id="stress-title" className="text-[18px] font-bold text-ink">
             Liquidation stress
           </h2>
-          <p className="mt-1 text-[13px] text-[#9aa7b6]">
+          <p className="mt-1 text-[13px] text-ink-2">
             Isolated Hyperliquid short on {fmtUsd(sizeUsd, 0)}. Only the short perp leg can be liquidated.
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <div className="whitespace-nowrap text-[13px] font-medium text-[#9aa7b6]">Maintenance margin</div>
-          <div className="mt-0.5 text-[22px] font-bold leading-tight tabular-nums text-[#e8edf3]">
+          <div className="whitespace-nowrap text-[13px] font-medium text-ink-2">Maintenance margin</div>
+          <div className="mt-0.5 text-[22px] font-bold leading-tight tabular-nums text-ink">
             {fmtPctFromFraction(m, 2)}
           </div>
-          <div className="whitespace-nowrap text-[12px] tabular-nums text-[#9aa7b6]">
+          <div className="whitespace-nowrap text-[12px] tabular-nums text-ink-2">
             tier ≥ {fmtUsd(tier.lowerBoundUsd, 0)} · max {tier.maxLeverage}x
           </div>
         </div>
@@ -81,7 +81,7 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-[13px]">
           <thead>
-            <tr className="border-b border-[#1f2733] text-[12px] font-medium text-[#9aa7b6]">
+            <tr className="border-b border-line text-[12px] font-medium text-ink-2">
               <th scope="col" className="whitespace-nowrap py-3 pl-6 pr-2 font-medium">
                 Lev
               </th>
@@ -105,7 +105,7 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#1f2733] tabular-nums">
+          <tbody className="divide-y divide-line tabular-nums">
             {rows.map((row) => {
               const isSelected = row.leverage === selectedLeverage;
               const liqPrice = entryPerp !== null ? entryPerp * (1 + row.liquidationPriceRiseFraction) : null;
@@ -115,17 +115,17 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
                 <tr
                   key={row.leverage}
                   className={`transition-colors ${
-                    isSelected ? 'bg-[#1b2a3d]' : 'hover:bg-[#0b0f14]/60'
+                    isSelected ? 'bg-raised' : 'hover:bg-canvas/60'
                   }`}
                 >
                   <th
                     scope="row"
-                    className="whitespace-nowrap py-3.5 pl-6 pr-2 font-bold text-[#e8edf3]"
+                    className="whitespace-nowrap py-3.5 pl-6 pr-2 font-bold text-ink"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       {isSelected && (
                         <span
-                          className="h-2 w-2 rounded-full bg-[#3ea6ff]"
+                          className="h-2 w-2 rounded-full bg-accent"
                           title="Selected leverage"
                           aria-label="selected"
                         />
@@ -133,22 +133,22 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
                       {row.leverage}x
                     </span>
                   </th>
-                  <td className="whitespace-nowrap px-2 py-3.5 text-right text-[#9aa7b6]">
+                  <td className="whitespace-nowrap px-2 py-3.5 text-right text-ink-2">
                     {fmtUsd(row.initialMarginUsd)}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-3.5 text-right text-[#9aa7b6]">
+                  <td className="whitespace-nowrap px-2 py-3.5 text-right text-ink-2">
                     {fmtUsd(row.capitalRequiredUsd)}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-3.5 text-right font-semibold text-[#fbbf24]">
+                  <td className="whitespace-nowrap px-2 py-3.5 text-right font-semibold text-warn">
                     +{fmtPct(row.liquidationPriceRisePct, 1)}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-3.5 text-right text-[#9aa7b6]">
+                  <td className="whitespace-nowrap px-2 py-3.5 text-right text-ink-2">
                     {fmtPrice(liqPrice)}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-3.5 text-right font-medium text-[#e8edf3]">
+                  <td className="whitespace-nowrap px-2 py-3.5 text-right font-medium text-ink">
                     {t20 ? fmtUsd(t20.marginTopUpUsd) : DASH}
                   </td>
-                  <td className="whitespace-nowrap py-3.5 pl-2 pr-6 text-right font-medium text-[#e8edf3]">
+                  <td className="whitespace-nowrap py-3.5 pl-2 pr-6 text-right font-medium text-ink">
                     {t40 ? fmtUsd(t40.marginTopUpUsd) : DASH}
                   </td>
                 </tr>
@@ -159,15 +159,15 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
       </div>
 
       {/* Price-shock simulator */}
-      <div className="border-t border-[#1f2733] px-6 py-5">
+      <div className="border-t border-line px-6 py-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <label htmlFor={sliderId} className="text-[14px] font-semibold text-[#e8edf3]">
+          <label htmlFor={sliderId} className="text-[14px] font-semibold text-ink">
             Price-shock simulator
           </label>
-          <div className="text-[14px] font-semibold tabular-nums text-[#e8edf3]">
-            {symbol} rallies <span className="text-[#fbbf24]">{fmtSignedPct(shockPct, 0)}</span>
+          <div className="text-[14px] font-semibold tabular-nums text-ink">
+            {symbol} rallies <span className="text-warn">{fmtSignedPct(shockPct, 0)}</span>
             {entryPerp !== null && (
-              <span className="ml-2 font-normal text-[#9aa7b6]">→ {fmtPrice(entryPerp * (1 + shockFraction))}</span>
+              <span className="ml-2 font-normal text-ink-2">→ {fmtPrice(entryPerp * (1 + shockFraction))}</span>
             )}
           </div>
         </div>
@@ -181,9 +181,9 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
           value={shockPct}
           onChange={(e) => setShockPct(Number(e.target.value))}
           aria-valuetext={`Plus ${shockPct} percent price rally`}
-          className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-[#0b0f14] accent-[#3ea6ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3ea6ff]"
+          className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-canvas accent-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         />
-        <div className="mt-1.5 flex justify-between text-[12px] tabular-nums text-[#9aa7b6]">
+        <div className="mt-1.5 flex justify-between text-[12px] tabular-nums text-ink-2">
           <span>0%</span>
           <span>+20%</span>
           <span>+40%</span>
@@ -200,33 +200,33 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
                 key={row.leverage}
                 className={`rounded-[10px] border p-4 transition-colors ${
                   liquidated
-                    ? 'border-[#fbbf24] bg-[#241d0c]'
+                    ? 'border-warn bg-warn-bg'
                     : isSelected
-                      ? 'border-[#3ea6ff] bg-[#1b2a3d]'
-                      : 'border-[#1f2733] bg-[#0b0f14]'
+                      ? 'border-accent bg-raised'
+                      : 'border-line bg-canvas'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[15px] font-bold tabular-nums text-[#e8edf3]">{row.leverage}x</span>
+                  <span className="text-[15px] font-bold tabular-nums text-ink">{row.leverage}x</span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       liquidated
-                        ? 'bg-[#0b0f14]/60 text-[#fcd679]'
-                        : 'bg-[#0f2a22] text-[#34d399]'
+                        ? 'bg-canvas/60 text-warn-ink'
+                        : 'bg-good-bg text-good'
                     }`}
                   >
                     {liquidated ? 'Liquidated' : 'Survives'}
                   </span>
                 </div>
-                <div className="mt-3 text-[12px] font-medium text-[#9aa7b6]">Top-up needed</div>
+                <div className="mt-3 text-[12px] font-medium text-ink-2">Top-up needed</div>
                 <div
                   className={`text-[20px] font-bold tabular-nums ${
-                    topUp > 0 ? 'text-[#fbbf24]' : 'text-[#e8edf3]'
+                    topUp > 0 ? 'text-warn' : 'text-ink'
                   }`}
                 >
                   {fmtUsd(topUp)}
                 </div>
-                <div className="mt-1 text-[12px] tabular-nums text-[#9aa7b6]">
+                <div className="mt-1 text-[12px] tabular-nums text-ink-2">
                   liq at +{fmtPct(row.liquidationPriceRisePct, 1)}
                 </div>
               </div>
@@ -234,7 +234,7 @@ export function StressPanel({ symbol, sizeUsd, marginTiers, entryPerp, selectedL
           })}
         </div>
 
-        <p className="mt-4 text-[12px] leading-relaxed text-[#9aa7b6]">
+        <p className="mt-4 text-[12px] leading-relaxed text-ink-2">
           Funding received is ignored in stress estimates (conservative). Only the perp short can be liquidated.
           x<sub>liq</sub> = (1 + 1/L) ÷ (1 + m) − 1 and T(x) = max(0, N·x + m·N·(1 + x) − N/L).
         </p>

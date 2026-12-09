@@ -50,15 +50,15 @@ export function WalletCarryBanner() {
   return (
     <section
       aria-label="Wallet spot inventory carry scanner"
-      className="rounded-[14px] border border-[#2a3647] bg-[#121821] px-5 py-4"
+      className="rounded-[14px] border border-line-strong bg-surface px-5 py-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[12px] font-semibold tracking-[0.06em] text-[#34d399]">
+          <div className="flex items-center gap-2 text-[12px] font-semibold tracking-[0.06em] text-good">
             <Sparkles size={13} aria-hidden="true" />
             WALLET CARRY SCANNER · COINGECKO ON-CHAIN BALANCES
           </div>
-          <p className="m-0 mt-1 text-[14px] leading-snug text-[#e8edf3]">
+          <p className="m-0 mt-1 text-[14px] leading-snug text-ink">
             Your wallet holds <strong className="font-semibold">{holdingsSummary}</strong> — hedging
             existing spot inventory eliminates spot buy friction
             {bestImprovement !== null && bestImprovement > 0.05
@@ -72,13 +72,13 @@ export function WalletCarryBanner() {
             <Link
               key={h.symbol}
               href={`/asset/${h.symbol}`}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-[#2a3647] bg-[#0b0f14] px-3 text-[12.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-canvas px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised"
             >
               <span>Hedge {h.symbol}</span>
               {h.liveFundingApr !== null ? (
                 <span
                   className={`tabular-nums ${
-                    h.liveFundingApr > 0 ? 'text-[#34d399]' : 'text-[#fbbf24]'
+                    h.liveFundingApr > 0 ? 'text-good' : 'text-warn'
                   }`}
                 >
                   {formatApr(h.liveFundingApr, { digits: 1 })}

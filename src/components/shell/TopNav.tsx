@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { FeedStatus } from './FeedStatus';
+import { ThemeToggle } from './ThemeToggle';
 import { formatTimestampUtc } from './formatters';
 import { useNow } from './useNow';
 
@@ -64,7 +65,7 @@ export function TopNav({ feed, walletSlot }: TopNavProps) {
   const pathname = usePathname() ?? '/';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#1f2733] bg-[#0b0f14]">
+    <header className="sticky top-0 z-40 border-b border-line bg-canvas">
       <div className="bd-wrap flex flex-wrap items-center justify-between gap-x-4 sm:h-[72px] sm:flex-nowrap">
         <Link
           href="/"
@@ -72,33 +73,36 @@ export function TopNav({ feed, walletSlot }: TopNavProps) {
           aria-label="BasisDesk — Carry Matrix"
         >
           <BrandMark />
-          <span className="text-[18px] font-bold leading-none text-[#e8edf3]">BasisDesk</span>
+          <span className="text-[18px] font-bold leading-none text-ink">BasisDesk</span>
         </Link>
 
-        <nav
-          aria-label="Primary"
-          className="order-3 flex w-full items-stretch gap-1 border-t border-[#1f2733]/80 sm:order-2 sm:ml-6 sm:mr-auto sm:h-[72px] sm:w-auto sm:border-t-0"
-        >
-          {NAV_ITEMS.map((item) => {
-            const active = item.match(pathname);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[44px] items-center whitespace-nowrap border-b-[3px] px-2.5 text-[14px] transition-colors sm:px-3.5 sm:text-[15px] ${
-                  active
-                    ? 'border-[#3ea6ff] font-semibold text-white'
-                    : 'border-transparent font-medium text-[#9aa7b6] hover:text-[#e8edf3]'
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="order-3 flex w-full items-center justify-between gap-2 border-t border-line/80 sm:order-2 sm:ml-6 sm:h-[72px] sm:w-auto sm:flex-1 sm:border-t-0">
+          <nav aria-label="Primary" className="flex h-full items-stretch gap-0.5 sm:gap-1">
+            {NAV_ITEMS.map((item) => {
+              const active = item.match(pathname);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-[44px] items-center whitespace-nowrap border-b-[3px] px-2 text-[13.5px] transition-colors sm:px-3.5 sm:text-[15px] ${
+                    active
+                      ? 'border-accent font-semibold text-ink'
+                      : 'border-transparent font-medium text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
 
-        <div className="order-2 ml-auto flex shrink-0 items-center gap-2.5 sm:order-3 sm:ml-0 sm:gap-[14px]">
+          <div className="flex shrink-0 items-center sm:ml-auto sm:mr-1">
+            <ThemeToggle variant="compact" />
+          </div>
+        </div>
+
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3 sm:ml-2 sm:gap-3">
           <FeedIndicator feed={feed} />
           {walletSlot ? <div className="flex items-center">{walletSlot}</div> : null}
         </div>
@@ -122,7 +126,7 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
   if (feed.state === 'connecting') {
     return (
       <span
-        className="inline-flex items-center gap-1.5 text-[12px] text-[#9aa7b6] sm:gap-2 sm:text-[13px]"
+        className="inline-flex items-center gap-1.5 text-[12px] text-ink-2 sm:gap-2 sm:text-[13px]"
         role="status"
       >
         Loading…
@@ -133,11 +137,11 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
   if (feed.state === 'cold') {
     return (
       <span
-        className="inline-flex items-center gap-1.5 text-[12px] text-[#9aa7b6] sm:gap-2 sm:text-[13px]"
+        className="inline-flex items-center gap-1.5 text-[12px] text-ink-2 sm:gap-2 sm:text-[13px]"
         role="status"
         title="The collector has not populated the carry matrix yet"
       >
-        <span className="h-2 w-2 shrink-0 rounded-full bg-[#9aa7b6]" aria-hidden="true" />
+        <span className="h-2 w-2 shrink-0 rounded-full bg-ink-2" aria-hidden="true" />
         <span className="sm:hidden">Waiting</span>
         <span className="hidden sm:inline">Waiting for data</span>
       </span>
@@ -147,11 +151,11 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
   if (feed.state === 'error') {
     return (
       <span
-        className="inline-flex items-center gap-1.5 text-[12px] text-[#fbbf24] sm:gap-2 sm:text-[13px]"
+        className="inline-flex items-center gap-1.5 text-[12px] text-warn sm:gap-2 sm:text-[13px]"
         role="status"
         title="Could not reach the BasisDesk API"
       >
-        <span className="h-2 w-2 shrink-0 rounded-full bg-[#fbbf24]" aria-hidden="true" />
+        <span className="h-2 w-2 shrink-0 rounded-full bg-warn" aria-hidden="true" />
         <span className="sm:hidden">Offline</span>
         <span className="hidden sm:inline">Feed unavailable</span>
       </span>
@@ -176,11 +180,11 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
 
     return (
       <span
-        className="bd-num inline-flex items-center gap-1.5 text-[12px] font-medium text-[#fbbf24] sm:gap-2 sm:text-[13px]"
+        className="bd-num inline-flex items-center gap-1.5 text-[12px] font-medium text-warn sm:gap-2 sm:text-[13px]"
         role="status"
         title={staleTooltip}
       >
-        <span className="h-2 w-2 shrink-0 rounded-full bg-[#fbbf24]" aria-hidden="true" />
+        <span className="h-2 w-2 shrink-0 rounded-full bg-warn" aria-hidden="true" />
         <span className="sm:hidden">{compactLabel}</span>
         <span className="hidden sm:inline">{label}</span>
       </span>
@@ -189,11 +193,11 @@ function FeedIndicator({ feed }: { feed: FeedStatus }) {
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 text-[12px] text-[#34d399] sm:gap-2 sm:text-[13px]"
+      className="inline-flex items-center gap-1.5 text-[12px] text-good sm:gap-2 sm:text-[13px]"
       role="status"
       title={`Live from Redis · updated ${exact}`}
     >
-      <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d399]" aria-hidden="true" />
+      <span className="h-2 w-2 shrink-0 rounded-full bg-good" aria-hidden="true" />
       <span className="sm:hidden">Live</span>
       <span className="hidden sm:inline">Live data</span>
     </span>

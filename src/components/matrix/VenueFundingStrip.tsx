@@ -14,9 +14,9 @@ export interface VenueFundingStripProps {
 
 function rateToneClass(rate: number | null): string {
   if (rate === null || !Number.isFinite(rate) || Math.abs(rate) < 1e-12) {
-    return 'text-[#9aa7b6]';
+    return 'text-ink-2';
   }
-  return rate > 0 ? 'text-[#34d399]' : 'text-[#fbbf24]';
+  return rate > 0 ? 'text-good' : 'text-warn';
 }
 
 function buildTooltip(name: string, snapshot: MatrixVenueSnapshot | undefined): string {
@@ -55,9 +55,9 @@ export function VenueFundingStrip({ venues }: VenueFundingStripProps) {
           <span
             key={id}
             title={buildTooltip(name, snapshot)}
-            className="bd-num inline-flex items-center gap-1 rounded-[7px] border border-[#1f2733] bg-[#0b0f14] px-2 py-0.5 text-[12px] leading-tight"
+            className="bd-num inline-flex items-center gap-1 rounded-[7px] border border-line bg-canvas px-2 py-0.5 text-[12px] leading-tight"
           >
-            <span className="text-[#9aa7b6]">
+            <span className="text-ink-2">
               {short}
               {intervalTag ? ` ${intervalTag}` : ''}
             </span>

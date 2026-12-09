@@ -14,9 +14,9 @@
   max-width: calc(100vw - 24px);
   max-height: min(88dvh, 840px);
   border-radius: 14px;
-  border: 1px solid #1f2733;
-  background: #121821;
-  color: #e8edf3;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
 
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
@@ -59,7 +59,7 @@
 .modal::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(11, 15, 20, 0);
+  background-color: transparent;
   transition-property: background-color, display, overlay;
   transition-duration: 200ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -67,10 +67,10 @@
 }
 
 .modal[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgba(11, 15, 20, 0.78);
+  background-color: var(--backdrop-color);
 
   @starting-style {
-    background-color: rgba(11, 15, 20, 0);
+    background-color: transparent;
   }
 }
 

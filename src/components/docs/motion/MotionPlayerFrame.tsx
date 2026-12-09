@@ -201,31 +201,31 @@ export function MotionPlayerFrame({
   return (
     <figure
       ref={containerRef}
-      className="my-6 overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#0e141d]"
+      className="my-6 overflow-hidden rounded-[14px] border border-line bg-surface"
     >
       {/* Top Broadcast Header */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#1f2733] bg-[#121821] px-4 py-2.5 sm:flex-nowrap sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-surface px-4 py-2.5 sm:flex-nowrap sm:px-5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
               className={`h-2 w-2 shrink-0 rounded-full ${
-                isPlaying ? 'bg-[#34d399]' : 'bg-[#9aa7b6]'
+                isPlaying ? 'bg-good' : 'bg-ink-2'
               }`}
             />
-            <span className="truncate text-[13px] font-semibold text-[#e8edf3]">
+            <span className="truncate text-[13px] font-semibold text-ink">
               {title}
             </span>
           </div>
-          <p className="mt-0.5 truncate text-[12px] text-[#9aa7b6]">{subtitle}</p>
+          <p className="mt-0.5 truncate text-[12px] text-ink-2">{subtitle}</p>
         </div>
-        <span className="shrink-0 rounded-full border border-[#2a3647] bg-[#0b0f14] px-2.5 py-1 text-[11px] font-medium text-[#9aa7b6]">
+        <span className="shrink-0 rounded-full border border-line-strong bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-2">
           Workflow explainer · live market figures on /
         </span>
       </div>
 
-      {/* 16:7.33 Crisp Vector Canvas */}
-      <div className="relative w-full bg-[#090d13]">
+      {/* 16:7.33 Crisp Vector Canvas (isolated dark studio stage across Light & Dark themes) */}
+      <div className="bd-dark-stage relative w-full">
         <div className="aspect-[960/440] w-full select-none">
           {children({
             timeSec: displayTimeSec,
@@ -237,13 +237,13 @@ export function MotionPlayerFrame({
       </div>
 
       {/* Minimal Institutional Control Bar */}
-      <figcaption className="border-t border-[#1f2733] bg-[#121821] px-4 py-3 sm:px-5">
+      <figcaption className="border-t border-line bg-surface px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={handleTogglePlay}
             aria-label={isPlaying ? `Pause ${title}` : `Play ${title}`}
-            className="inline-flex min-h-[40px] min-w-[84px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#2a3647] bg-[#0b0f14] px-3 text-[12px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:text-white"
+            className="inline-flex min-h-[40px] min-w-[84px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-line-strong bg-canvas px-3 text-[12px] font-semibold text-ink transition-colors hover:border-accent hover:text-ink"
           >
             {isPlaying ? (
               <>
@@ -262,7 +262,7 @@ export function MotionPlayerFrame({
             type="button"
             onClick={handleRestart}
             aria-label={`Restart ${title}`}
-            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#2a3647] bg-[#0b0f14] px-2.5 text-[12px] font-medium text-[#9aa7b6] transition-colors hover:border-[#3ea6ff] hover:text-[#e8edf3]"
+            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-line-strong bg-canvas px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-accent hover:text-ink"
           >
             <RotateCcw size={13} aria-hidden="true" />
             <span className="hidden sm:inline">Restart</span>
@@ -281,9 +281,9 @@ export function MotionPlayerFrame({
               step={0.05}
               value={Number(displayTimeSec.toFixed(2))}
               onChange={(e) => handleJumpTo(Number(e.target.value))}
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#1f2733] accent-[#3ea6ff]"
+              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-accent"
             />
-            <span className="bd-num shrink-0 text-[12px] font-medium text-[#9aa7b6]">
+            <span className="bd-num shrink-0 text-[12px] font-medium text-ink-2">
               {formatTimecode(displayTimeSec)} / {formatTimecode(durationSec)}
             </span>
           </div>
@@ -307,14 +307,14 @@ export function MotionPlayerFrame({
                 }
                 className={`flex min-h-[38px] cursor-pointer items-center justify-between gap-2 rounded-[8px] border px-3 py-1.5 text-left text-[12px] transition-colors ${
                   isCurrent
-                    ? 'border-[#3ea6ff]/70 bg-[#1b2a3d]/70 font-semibold text-[#e8edf3]'
+                    ? 'border-accent/70 bg-raised/70 font-semibold text-ink'
                     : isPast
-                      ? 'border-[#1f2733] bg-[#0b0f14]/80 font-medium text-[#cbd5e1] hover:border-[#2a3647]'
-                      : 'border-[#1f2733] bg-[#0b0f14]/50 font-medium text-[#9aa7b6] hover:border-[#2a3647] hover:text-[#e8edf3]'
+                      ? 'border-line bg-canvas/80 font-medium text-ink-body hover:border-line-strong'
+                      : 'border-line bg-canvas/50 font-medium text-ink-2 hover:border-line-strong hover:text-ink'
                 }`}
               >
                 <span className="truncate">{step.label}</span>
-                <span className="bd-num shrink-0 text-[11px] text-[#9aa7b6]">
+                <span className="bd-num shrink-0 text-[11px] text-ink-2">
                   {formatTimecode(step.atSec)}
                 </span>
               </button>

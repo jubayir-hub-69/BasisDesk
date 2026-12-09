@@ -81,16 +81,16 @@ function ErrorPanel({
     <main className="mx-auto max-w-[1120px] px-4 py-12 sm:px-8">
       <div
         role="alert"
-        className="mx-auto max-w-xl rounded-[14px] border border-[#1f2733] bg-[#121821] p-8 text-center"
+        className="mx-auto max-w-xl rounded-[14px] border border-line bg-surface p-8 text-center"
       >
-        <h1 className="text-[20px] font-bold text-[#e8edf3]">{title}</h1>
-        <p className="mx-auto mt-2 max-w-md text-[15px] text-[#9aa7b6]">{message}</p>
-        {hint && <p className="mx-auto mt-1.5 max-w-md text-[13px] text-[#9aa7b6]">{hint}</p>}
+        <h1 className="text-[20px] font-bold text-ink">{title}</h1>
+        <p className="mx-auto mt-2 max-w-md text-[15px] text-ink-2">{message}</p>
+        {hint && <p className="mx-auto mt-1.5 max-w-md text-[13px] text-ink-2">{hint}</p>}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {onRetry && (
             <button
               type="button"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
               onClick={onRetry}
             >
               <RefreshCw size={15} aria-hidden="true" />
@@ -99,7 +99,7 @@ function ErrorPanel({
           )}
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[15px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
           >
             <ArrowLeft size={15} aria-hidden="true" />
             Back to Carry Matrix
@@ -123,11 +123,11 @@ function Stat({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[13px] font-medium text-[#9aa7b6]">{label}</dt>
-      <dd className={`mt-1 truncate text-[18px] font-semibold tabular-nums ${tone ?? 'text-[#e8edf3]'}`}>
+      <dt className="text-[13px] font-medium text-ink-2">{label}</dt>
+      <dd className={`mt-1 truncate text-[18px] font-semibold tabular-nums ${tone ?? 'text-ink'}`}>
         {value}
       </dd>
-      {sub && <div className="mt-0.5 truncate text-[12px] tabular-nums text-[#9aa7b6]">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-[12px] tabular-nums text-ink-2">{sub}</div>}
     </div>
   );
 }
@@ -147,9 +147,9 @@ function Segmented<T extends number>({
 }) {
   return (
     <div className="min-w-0">
-      <div className="mb-2 text-[13px] font-medium text-[#9aa7b6]">{label}</div>
+      <div className="mb-2 text-[13px] font-medium text-ink-2">{label}</div>
       <div
-        className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+        className="flex flex-wrap gap-1 rounded-[10px] border border-line bg-canvas p-1"
         role="group"
         aria-label={label}
       >
@@ -163,8 +163,8 @@ function Segmented<T extends number>({
               onClick={() => onChange(opt)}
               className={`min-h-[44px] flex-1 rounded-[7px] px-3 text-[14px] font-semibold tabular-nums transition-colors ${
                 active
-                  ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                  : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                  ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                  : 'bg-transparent text-ink-2 hover:text-ink'
               }`}
             >
               {format(opt)}
@@ -403,7 +403,7 @@ export function AssetDetailView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center gap-2 text-[14px] font-medium text-[#3ea6ff] transition-opacity hover:opacity-85"
+          className="inline-flex min-h-[44px] items-center gap-2 text-[14px] font-medium text-accent transition-opacity hover:opacity-85"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           Back to Carry Matrix
@@ -411,7 +411,7 @@ export function AssetDetailView({
 
         <nav
           aria-label="Switch asset"
-          className="flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#121821] p-1"
+          className="flex flex-wrap gap-1 rounded-[10px] border border-line bg-surface p-1"
         >
           {ASSETS.map((sym) => {
             const isCurrent = sym === symbol;
@@ -422,8 +422,8 @@ export function AssetDetailView({
                 aria-current={isCurrent ? 'page' : undefined}
                 className={`inline-flex min-h-[44px] items-center rounded-[7px] px-4 text-[14px] font-semibold transition-colors ${
                   isCurrent
-                    ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                    : 'text-[#9aa7b6] hover:text-[#e8edf3]'
+                    ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                    : 'text-ink-2 hover:text-ink'
                 }`}
               >
                 {sym}
@@ -434,23 +434,23 @@ export function AssetDetailView({
       </div>
 
       {/* Header + live metrics + interactive controls */}
-      <section aria-labelledby="asset-title" className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
+      <section aria-labelledby="asset-title" className="overflow-hidden rounded-[14px] border border-line bg-surface">
         <div className="flex flex-wrap items-start justify-between gap-5 p-6">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 id="asset-title" className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-[#e8edf3] sm:text-[34px]">
+              <h1 id="asset-title" className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[34px]">
                 {symbol}
               </h1>
-              <span className="text-[16px] text-[#9aa7b6]">
+              <span className="text-[16px] text-ink-2">
                 {cfg.name} · Spot / {hlCoin}-PERP
               </span>
               {priceScale > 1 && (
-                <span className="inline-flex items-center rounded-full bg-[#241d0c] px-3 py-0.5 text-[12px] font-semibold tabular-nums text-[#fcd679]">
+                <span className="inline-flex items-center rounded-full bg-warn-bg px-3 py-0.5 text-[12px] font-semibold tabular-nums text-warn-ink">
                   {hlCoin} {priceScale.toLocaleString('en-US')}x scaled
                 </span>
               )}
               {flatMm !== null && (
-                <span className="inline-flex items-center rounded-full bg-[#1b2a3d] px-3 py-0.5 text-[12px] font-semibold tabular-nums text-[#e8edf3]">
+                <span className="inline-flex items-center rounded-full bg-raised px-3 py-0.5 text-[12px] font-semibold tabular-nums text-ink">
                   Flat {(flatMm * 100).toFixed(0)}% MM tier
                 </span>
               )}
@@ -469,7 +469,7 @@ export function AssetDetailView({
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#2a3647] bg-transparent px-3.5 text-[13.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-transparent px-3.5 text-[13.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
                 onClick={() => {
                   const actionUrl = `${window.location.origin}/api/actions/spot-leg?asset=${symbol}&amount=25`;
                   const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}`;
@@ -481,16 +481,16 @@ export function AssetDetailView({
                 title="Copy shareable Solana Action / Blink URL for this spot leg"
               >
                 {blinkCopied ? (
-                  <Check size={14} className="text-[#34d399]" aria-hidden="true" />
+                  <Check size={14} className="text-good" aria-hidden="true" />
                 ) : (
-                  <Link2 size={14} className="text-[#3ea6ff]" aria-hidden="true" />
+                  <Link2 size={14} className="text-accent" aria-hidden="true" />
                 )}
                 {blinkCopied ? 'Blink copied' : 'Copy Blink'}
               </button>
               <button
                 type="button"
                 disabled={loggingDecision}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#2a3647] bg-transparent px-3.5 text-[13.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-transparent px-3.5 text-[13.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 disabled:opacity-50"
                 onClick={() => {
                   setLoggingDecision(true);
                   void fetch('/api/blotter/decisions', {
@@ -522,30 +522,30 @@ export function AssetDetailView({
                     .finally(() => setLoggingDecision(false));
                 }}
               >
-                <BookmarkCheck size={14} className="text-[#34d399]" aria-hidden="true" />
+                <BookmarkCheck size={14} className="text-good" aria-hidden="true" />
                 {decisionLogged ? 'Logged' : loggingDecision ? 'Logging…' : 'Log decision'}
               </button>
               <button
                 type="button"
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-4 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-transparent px-4 text-[14px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
                 onClick={() =>
                   openSwap({ asset: symbol, side: 'buy', amountUsd: 25, matrixSizeUsd: sizeUsd })
                 }
               >
-                <ArrowLeftRight size={14} className="text-[#3ea6ff]" aria-hidden="true" />
+                <ArrowLeftRight size={14} className="text-accent" aria-hidden="true" />
                 Swap spot
               </button>
               <Link
                 href={blotterHref}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#3ea6ff] bg-[#3ea6ff] px-5 text-[15px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
               >
                 Practice with a paper trade
               </Link>
             </div>
 
             {isClient && walletConnected && walletAddress ? (
-              <div className="flex flex-wrap items-center justify-end gap-2 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] px-3 py-1.5 text-[12px] tabular-nums text-[#9aa7b6]">
-                <Wallet size={13} className="text-[#34d399]" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-[10px] border border-line bg-canvas px-3 py-1.5 text-[12px] tabular-nums text-ink-2">
+                <Wallet size={13} className="text-good" aria-hidden="true" />
                 <span title={walletAddress}>{shortAddress(walletAddress)}</span>
                 <span aria-hidden="true">·</span>
                 {walletBalanceStatus === 'loading' && !walletBalances ? (
@@ -553,7 +553,7 @@ export function AssetDetailView({
                 ) : (
                   <>
                     <span>
-                      <strong className="font-semibold text-[#e8edf3]">
+                      <strong className="font-semibold text-ink">
                         {formatTokenAmount(assetWalletToken?.amount, symbol)}
                       </strong>{' '}
                       {symbol}
@@ -567,7 +567,7 @@ export function AssetDetailView({
                     ) : null}
                     <span aria-hidden="true">·</span>
                     <span>
-                      <strong className="font-semibold text-[#e8edf3]">
+                      <strong className="font-semibold text-ink">
                         {formatTokenAmount(walletUsdcAmount, 'USDC')}
                       </strong>{' '}
                       USDC
@@ -577,13 +577,13 @@ export function AssetDetailView({
               </div>
             ) : null}
 
-            <div className="text-right text-[12px] tabular-nums text-[#9aa7b6]">
+            <div className="text-right text-[12px] tabular-nums text-ink-2">
               Snapshot {fmtUtcDateTime(detail.updatedAt)} · age {fmtAgeSeconds(liveAgeSeconds)}
             </div>
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#1f2733] px-6 py-5 sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line px-6 py-5 sm:grid-cols-3 lg:grid-cols-6">
           <Stat label="Spot price" value={fmtPrice(asset.spotMidPrice)} sub="CoinGecko on-chain" />
           <Stat label="Perp price" value={fmtPrice(asset.perpMarkPrice)} sub={`Hyperliquid ${hlCoin}`} />
           <Stat
@@ -608,12 +608,12 @@ export function AssetDetailView({
         </dl>
 
         {/* Interactive trade setup controls */}
-        <div className="border-t border-[#1f2733] px-6 py-5">
+        <div className="border-t border-line px-6 py-5">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-[15px] font-semibold text-[#e8edf3]">Adjust trade parameters</span>
-            <span className="text-[13px] font-medium tabular-nums text-[#9aa7b6]">
+            <span className="text-[15px] font-semibold text-ink">Adjust trade parameters</span>
+            <span className="text-[13px] font-medium tabular-nums text-ink-2">
               Capital needed:{' '}
-              <strong className="font-semibold text-[#e8edf3]">
+              <strong className="font-semibold text-ink">
                 {fmtUsd(sizeUsd + sizeUsd / leverage, 0)}
               </strong>{' '}
               ({fmtUsd(sizeUsd, 0)} in {symbol} + {fmtUsd(sizeUsd / leverage, 0)} margin)
@@ -649,7 +649,7 @@ export function AssetDetailView({
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
               aria-expanded={showAdvanced}
-              className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-[#3ea6ff] transition-opacity hover:opacity-85"
+              className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-accent transition-opacity hover:opacity-85"
             >
               {showAdvanced
                 ? 'Hide advanced controls'
@@ -657,13 +657,13 @@ export function AssetDetailView({
             </button>
 
             {showAdvanced && (
-              <div className="mt-3 flex flex-wrap items-end gap-6 border-t border-[#1f2733] pt-4">
+              <div className="mt-3 flex flex-wrap items-end gap-6 border-t border-line pt-4">
                 <div>
-                  <div className="mb-1.5 text-[13px] font-medium text-[#9aa7b6]">
+                  <div className="mb-1.5 text-[13px] font-medium text-ink-2">
                     Minimum annualized RoC hurdle (USDC benchmark)
                   </div>
                   <div
-                    className="inline-flex flex-wrap gap-1 rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-1"
+                    className="inline-flex flex-wrap gap-1 rounded-[10px] border border-line bg-canvas p-1"
                     role="group"
                     aria-label="Minimum annualized RoC hurdle"
                   >
@@ -677,8 +677,8 @@ export function AssetDetailView({
                           onClick={() => setHurdleRatePct(rate)}
                           className={`min-h-[44px] rounded-[7px] px-3 text-[13px] font-semibold tabular-nums transition-colors ${
                             active
-                              ? 'bg-[#1b2a3d] text-white shadow-[inset_0_0_0_1px_#3ea6ff]'
-                              : 'bg-transparent text-[#9aa7b6] hover:text-[#e8edf3]'
+                              ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
+                              : 'bg-transparent text-ink-2 hover:text-ink'
                           }`}
                         >
                           {rate === 0 ? 'Off (0%)' : `${rate}%`}
@@ -689,11 +689,11 @@ export function AssetDetailView({
                 </div>
 
                 <div className="max-w-xs">
-                  <label htmlFor="fixed-cost" className="mb-1.5 block text-[13px] font-medium text-[#9aa7b6]">
+                  <label htmlFor="fixed-cost" className="mb-1.5 block text-[13px] font-medium text-ink-2">
                     Fixed / bridge cost (USD)
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#9aa7b6]">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-ink-2">
                       $
                     </span>
                     <input
@@ -707,11 +707,11 @@ export function AssetDetailView({
                       onChange={(e) => setFixedCostInput(e.target.value)}
                       aria-invalid={fixedCostInvalid || undefined}
                       aria-describedby={fixedCostInvalid ? 'fixed-cost-err' : undefined}
-                      className="min-h-[44px] w-full rounded-[10px] border border-[#1f2733] bg-[#0b0f14] pl-7 pr-3.5 text-[15px] tabular-nums text-[#e8edf3] focus-visible:border-[#3ea6ff] focus-visible:outline-none"
+                      className="min-h-[44px] w-full rounded-[10px] border border-line bg-canvas pl-7 pr-3.5 text-[15px] tabular-nums text-ink focus-visible:border-accent focus-visible:outline-none"
                     />
                   </div>
                   {fixedCostInvalid && (
-                    <p id="fixed-cost-err" className="mt-1 text-[12px] text-[#fbbf24]">
+                    <p id="fixed-cost-err" className="mt-1 text-[12px] text-warn">
                       Enter a non-negative amount
                     </p>
                   )}

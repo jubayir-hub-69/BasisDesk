@@ -16,6 +16,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { DocsShell } from '@/components/docs/DocsShell';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import {
   ArchitectureCacheMotion,
   BacktestBlotterMotion,
@@ -261,7 +262,7 @@ export default function DocsPage() {
   return (
     <DocsShell>
       {/* HERO HEADER */}
-      <header className="rounded-[14px] border border-[#1f2733] bg-[#121821] p-6 sm:p-8">
+      <header className="rounded-[14px] border border-line bg-surface p-6 sm:p-8">
         <div className="flex flex-wrap items-start gap-5">
           <Image
             src="/brand/basisdesk-logo.webp"
@@ -273,13 +274,13 @@ export default function DocsPage() {
             className="h-[68px] w-[68px] shrink-0 rounded-[14px] object-cover ring-1 ring-[#d4a373]/40"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#3ea6ff]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-accent">
               BASISDESK V2 · INSTITUTIONAL DOCUMENTATION
             </p>
-            <h1 className="mt-1.5 text-[28px] font-bold leading-tight tracking-[-0.02em] text-[#e8edf3] sm:text-[34px]">
+            <h1 className="mt-1.5 text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">
               Solana Spot-Perp Carry Architecture &amp; Reference
             </h1>
-            <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-[#9aa7b6]">
+            <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-ink-2">
               Complete technical guide to how BasisDesk screens 27 live Solana-ecosystem
               perpetuals, strips hidden execution and on-chain risks out of headline funding APRs,
               and delivers auditable carry decisions with zero blocking web API calls.
@@ -291,20 +292,20 @@ export default function DocsPage() {
         <div className="mt-6 flex flex-wrap items-center gap-2.5">
           <Link
             href="/"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] bg-[#3ea6ff] px-4 text-[13px] font-semibold text-[#06121f] transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
           >
             <span>Open Live Carry Matrix</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <Link
             href="/asset/PUMP"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] border border-[#2a3647] bg-[#0b0f14] px-4 text-[13px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:text-white"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] border border-line-strong bg-canvas px-4 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:text-ink"
           >
             <span>Inspect PUMP Breakdown</span>
           </Link>
           <Link
             href="/blotter"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] border border-[#2a3647] bg-[#0b0f14] px-4 text-[13px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:text-white"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] border border-line-strong bg-canvas px-4 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:text-ink"
           >
             <span>Open Paper Blotter</span>
           </Link>
@@ -312,7 +313,7 @@ export default function DocsPage() {
             href="/api/health"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] border border-[#1f2733] bg-[#0b0f14]/70 px-3.5 text-[12px] font-medium text-[#9aa7b6] transition-colors hover:border-[#2a3647] hover:text-[#e8edf3]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] border border-line bg-canvas/70 px-3.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
           >
             <span>/api/health</span>
             <ExternalLink size={12} aria-hidden="true" />
@@ -321,7 +322,7 @@ export default function DocsPage() {
             href="/actions.json"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] border border-[#1f2733] bg-[#0b0f14]/70 px-3.5 text-[12px] font-medium text-[#9aa7b6] transition-colors hover:border-[#2a3647] hover:text-[#e8edf3]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] border border-line bg-canvas/70 px-3.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
           >
             <span>/actions.json</span>
             <ExternalLink size={12} aria-hidden="true" />
@@ -329,7 +330,7 @@ export default function DocsPage() {
         </div>
 
         {/* 4-Metric Institutional Summary Strip */}
-        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#1f2733] pt-5 sm:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-line pt-5 sm:grid-cols-4">
           {[
             { k: 'Tracked Universe', v: '27 Solana Perps', sub: '10 Tier-2 + 17 Tier-1' },
             { k: 'Risk Architecture', v: '7 Hard Gates', sub: 'Strict verdict precedence' },
@@ -338,11 +339,11 @@ export default function DocsPage() {
           ].map((stat) => (
             <div
               key={stat.k}
-              className="rounded-[10px] border border-[#1f2733] bg-[#0b0f14] px-3.5 py-3"
+              className="rounded-[10px] border border-line bg-canvas px-3.5 py-3"
             >
-              <div className="text-[11px] font-medium text-[#9aa7b6]">{stat.k}</div>
-              <div className="bd-num mt-0.5 text-[16px] font-bold text-[#e8edf3]">{stat.v}</div>
-              <div className="mt-0.5 text-[11px] text-[#9aa7b6]">{stat.sub}</div>
+              <div className="text-[11px] font-medium text-ink-2">{stat.k}</div>
+              <div className="bd-num mt-0.5 text-[16px] font-bold text-ink">{stat.v}</div>
+              <div className="mt-0.5 text-[11px] text-ink-2">{stat.sub}</div>
             </div>
           ))}
         </div>
@@ -353,16 +354,16 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="overview" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             01
           </span>
-          <BookOpen size={18} className="text-[#3ea6ff]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <BookOpen size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             Starter Overview — Problem, Solution &amp; Trader Benefits
           </h2>
         </div>
 
-        <p className="text-[15px] leading-relaxed text-[#cbd5e1]">
+        <p className="text-[15px] leading-relaxed text-ink-body">
           Cash-and-carry trading (buying spot SPL tokens on Solana while shorting an equal notional
           perpetual contract to harvest positive funding) looks straightforward on exchange
           dashboards—yet most retail and mid-sized desks lose money because headline funding APRs
@@ -371,43 +372,43 @@ export default function DocsPage() {
 
         {/* Problem vs BasisDesk Solution Card */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-[12px] border border-[#fbbf24]/30 bg-[#241d0c]/45 p-5">
-            <h3 className="text-[14px] font-bold text-[#fcd679]">What Breaks Naive Carry Desks</h3>
-            <ul className="mt-3 space-y-2 text-[13.5px] leading-relaxed text-[#cbd5e1]">
+          <div className="rounded-[12px] border border-warn/30 bg-warn-bg/45 p-5">
+            <h3 className="text-[14px] font-bold text-warn-ink">What Breaks Naive Carry Desks</h3>
+            <ul className="mt-3 space-y-2 text-[13.5px] leading-relaxed text-ink-body">
               <li>
-                <strong className="text-[#e8edf3]">Hidden DEX &amp; L2 friction:</strong> Buy/sell
+                <strong className="text-ink">Hidden DEX &amp; L2 friction:</strong> Buy/sell
                 Jupiter swap spread plus Hyperliquid taker fees and thin order-book slippage can
                 consume 15–60+ days of funding upfront.
               </li>
               <li>
-                <strong className="text-[#e8edf3]">Stale spikes &amp; negative flips:</strong>{' '}
+                <strong className="text-ink">Stale spikes &amp; negative flips:</strong>{' '}
                 Chasing a single 1-hour funding print when the 7-day baseline or live rate is
                 inverting turns carry negative immediately.
               </li>
               <li>
-                <strong className="text-[#e8edf3]">Long-tail SPL hazards:</strong> Active mint or
+                <strong className="text-ink">Long-tail SPL hazards:</strong> Active mint or
                 freeze authorities, whale-concentrated spot supply, or shallow perp books expose
                 delta-neutral hedgers to catastrophic spot rug or liquidation risk.
               </li>
             </ul>
           </div>
 
-          <div className="rounded-[12px] border border-[#34d399]/30 bg-[#0f2a22]/45 p-5">
-            <h3 className="text-[14px] font-bold text-[#34d399]">How BasisDesk Solves It</h3>
-            <ul className="mt-3 space-y-2 text-[13.5px] leading-relaxed text-[#cbd5e1]">
+          <div className="rounded-[12px] border border-good/30 bg-good-bg/45 p-5">
+            <h3 className="text-[14px] font-bold text-good">How BasisDesk Solves It</h3>
+            <ul className="mt-3 space-y-2 text-[13.5px] leading-relaxed text-ink-body">
               <li>
-                <strong className="text-[#e8edf3]">Execution-adjusted net carry:</strong> Quotes
+                <strong className="text-ink">Execution-adjusted net carry:</strong> Quotes
                 live Jupiter Swap V2 buy+sell legs and walks live Hyperliquid L2 depth before
                 calculating breakeven and annualized Return on Capital.
               </li>
               <li>
-                <strong className="text-[#e8edf3]">27-market long-tail coverage:</strong> Screens
+                <strong className="text-ink">27-market long-tail coverage:</strong> Screens
                 all 27 live Solana-ecosystem perps so traders spot positive long-tail carry when
-                majors (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">SOL</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">BONK</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">WIF</code>) flip negative.
+                majors (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOL</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">BONK</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">WIF</code>) flip negative.
               </li>
               <li>
-                <strong className="text-[#e8edf3]">Hard risk &amp; audit discipline:</strong>{' '}
-                Enforces 7 deterministic gates (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">SPOT RISK GATE</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">SQUEEZE DANGER</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">LOW LIQUIDITY</code>), 720-hour backtests, and exportable <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">CSV</code> / <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">JSONL</code> decision logs.
+                <strong className="text-ink">Hard risk &amp; audit discipline:</strong>{' '}
+                Enforces 7 deterministic gates (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SPOT RISK GATE</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SQUEEZE DANGER</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">LOW LIQUIDITY</code>), 720-hour backtests, and exportable <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">CSV</code> / <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JSONL</code> decision logs.
               </li>
             </ul>
           </div>
@@ -431,17 +432,17 @@ export default function DocsPage() {
           ].map((card) => (
             <div
               key={card.title}
-              className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-4"
+              className="rounded-[12px] border border-line bg-surface p-4"
             >
-              <h3 className="text-[14px] font-bold text-[#e8edf3]">{card.title}</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">{card.body}</p>
+              <h3 className="text-[14px] font-bold text-ink">{card.title}</h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-ink-2">{card.body}</p>
             </div>
           ))}
         </div>
 
         {/* 3-Step Quick-Start Strip */}
-        <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
-          <h3 className="text-[13px] font-bold uppercase tracking-[0.07em] text-[#9aa7b6]">
+        <div className="rounded-[12px] border border-line bg-surface p-5">
+          <h3 className="text-[13px] font-bold uppercase tracking-[0.07em] text-ink-2">
             Quick-Start Workflow (3 Steps)
           </h3>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -468,20 +469,20 @@ export default function DocsPage() {
               <Link
                 key={s.step}
                 href={s.href}
-                className="group rounded-[10px] border border-[#1f2733] bg-[#0b0f14] p-3.5 transition-colors hover:border-[#3ea6ff]"
+                className="group rounded-[10px] border border-line bg-canvas p-3.5 transition-colors hover:border-accent"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#3ea6ff]">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-accent">
                     {s.step}
                   </span>
                   <ArrowRight
                     size={13}
-                    className="text-[#9aa7b6] transition-transform group-hover:translate-x-0.5 group-hover:text-[#3ea6ff]"
+                    className="text-ink-2 transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
                     aria-hidden="true"
                   />
                 </div>
-                <div className="mt-1 text-[14px] font-bold text-[#e8edf3]">{s.label}</div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-[#9aa7b6]">{s.desc}</p>
+                <div className="mt-1 text-[14px] font-bold text-ink">{s.label}</div>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-2">{s.desc}</p>
               </Link>
             ))}
           </div>
@@ -496,20 +497,20 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="carry-matrix" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             02
           </span>
-          <Layers size={18} className="text-[#3ea6ff]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <Layers size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             Carry Matrix &amp; 27-Market Long-Tail Scanner
           </h2>
         </div>
 
-        <p className="text-[15px] leading-relaxed text-[#cbd5e1]">
-          The home workspace (<Link href="/" className="text-[#3ea6ff] hover:underline">/</Link>)
+        <p className="text-[15px] leading-relaxed text-ink-body">
+          The home workspace (<Link href="/" className="text-accent hover:underline">/</Link>)
           combines an interactive parameter bar with a two-tier market universe engineered to give
           traders instant coverage across the entire Solana perpetual long tail without exhausting
-          Jupiter&apos;s <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">1 RPS</code> rate limit.
+          Jupiter&apos;s <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1 RPS</code> rate limit.
         </p>
 
         {/* Trade Controls Grid */}
@@ -522,30 +523,30 @@ export default function DocsPage() {
           ].map((ctrl) => (
             <div
               key={ctrl.k}
-              className="rounded-[10px] border border-[#1f2733] bg-[#121821] p-3.5"
+              className="rounded-[10px] border border-line bg-surface p-3.5"
             >
-              <div className="text-[11px] font-semibold text-[#9aa7b6]">{ctrl.k}</div>
-              <div className="bd-num mt-1 text-[14px] font-bold text-[#e8edf3]">{ctrl.v}</div>
-              <div className="mt-1 text-[11.5px] text-[#9aa7b6]">{ctrl.note}</div>
+              <div className="text-[11px] font-semibold text-ink-2">{ctrl.k}</div>
+              <div className="bd-num mt-1 text-[14px] font-bold text-ink">{ctrl.v}</div>
+              <div className="mt-1 text-[11.5px] text-ink-2">{ctrl.note}</div>
             </div>
           ))}
         </div>
 
         {/* Two-Tier Architecture Comparison */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-[12px] border border-[#34d399]/35 bg-[#121821] p-5">
+          <div className="rounded-[12px] border border-good/35 bg-surface p-5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[15px] font-bold text-[#e8edf3]">
+              <h3 className="text-[15px] font-bold text-ink">
                 Tier 2 — 10 Deep-Quoted Assets
               </h3>
-              <span className="rounded-full bg-[#0f2a22] px-2.5 py-0.5 text-[11px] font-semibold text-[#34d399]">
+              <span className="rounded-full bg-good-bg px-2.5 py-0.5 text-[11px] font-semibold text-good">
                 60 Precomputed Quotes
               </span>
             </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
-              Precomputed <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">$1,000 / $10,000 / $50,000</code> buy+sell Jupiter V2 quotes every 120s, live
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+              Precomputed <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">$1,000 / $10,000 / $50,000</code> buy+sell Jupiter V2 quotes every 120s, live
               Hyperliquid L2 order books, 720-hour Turso funding history, and 6-hour Spot Safety
-              Gates. Opening any Tier-2 detail page performs <strong className="text-[#e8edf3]">0</strong>{' '}
+              Gates. Opening any Tier-2 detail page performs <strong className="text-ink">0</strong>{' '}
               upstream API calls.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -553,7 +554,7 @@ export default function DocsPage() {
                 <Link
                   key={a.sym}
                   href={`/asset/${a.sym}`}
-                  className="inline-flex items-center gap-1 rounded-[6px] border border-[#2a3647] bg-[#0b0f14] px-2 py-1 text-[11.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:text-[#3ea6ff]"
+                  className="inline-flex items-center gap-1 rounded-[6px] border border-line-strong bg-canvas px-2 py-1 text-[11.5px] font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
                 >
                   <span>{a.sym}</span>
                 </Link>
@@ -561,27 +562,27 @@ export default function DocsPage() {
             </div>
           </div>
 
-          <div className="rounded-[12px] border border-[#3ea6ff]/35 bg-[#121821] p-5">
+          <div className="rounded-[12px] border border-accent/35 bg-surface p-5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[15px] font-bold text-[#e8edf3]">
+              <h3 className="text-[15px] font-bold text-ink">
                 Tier 1 — 17 On-Demand Long-Tail Markets
               </h3>
-              <span className="rounded-full bg-[#1b2a3d] px-2.5 py-0.5 text-[11px] font-semibold text-[#3ea6ff]">
+              <span className="rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-semibold text-accent">
                 0 Background JUP Calls
               </span>
             </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
-              Screened continuously in 1 batched CoinGecko <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">/tokens/multi</code> + <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">/coins/megafilter</code> +
-              Hyperliquid <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">metaAndAssetCtxs</code> cycle. Clicking <strong className="text-[#e8edf3]">Quote live</strong>{' '}
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+              Screened continuously in 1 batched CoinGecko <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/tokens/multi</code> + <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/coins/megafilter</code> +
+              Hyperliquid <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">metaAndAssetCtxs</code> cycle. Clicking <strong className="text-ink">Quote live</strong>{' '}
               hydrates live Jupiter V2 quotes, L2 depth, 720h history, and Spot Safety on demand,
-              cached <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">180s</code> in Redis (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">asset:ondemand:{'{symbol}'}</code>).
+              cached <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">180s</code> in Redis (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">asset:ondemand:{'{symbol}'}</code>).
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {TIER1_ASSETS.map((sym) => (
                 <Link
                   key={sym}
                   href={`/asset/${sym}`}
-                  className="inline-flex items-center rounded-[6px] border border-[#1f2733] bg-[#0b0f14] px-2 py-1 text-[11.5px] font-medium text-[#cbd5e1] transition-colors hover:border-[#3ea6ff] hover:text-[#3ea6ff]"
+                  className="inline-flex items-center rounded-[6px] border border-line bg-canvas px-2 py-1 text-[11.5px] font-medium text-ink-body transition-colors hover:border-accent hover:text-accent"
                 >
                   {sym}
                 </Link>
@@ -599,139 +600,139 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="methodology" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             03
           </span>
-          <Calculator size={18} className="text-[#3ea6ff]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <Calculator size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             Exact Mathematical Formulas &amp; Cost Waterfall
           </h2>
         </div>
 
-        <p className="text-[15px] leading-relaxed text-[#cbd5e1]">
+        <p className="text-[15px] leading-relaxed text-ink-body">
           Every financial figure in BasisDesk is produced by pure, deterministic, unit-tested
-          modules under <code className="rounded bg-[#121821] px-1.5 py-0.5 text-[13px] text-[#3ea6ff]">src/lib/math/</code>{' '}
+          modules under <code className="rounded bg-surface px-1.5 py-0.5 text-[13px] text-accent">src/lib/math/</code>{' '}
           (21 Vitest suites / 169 passing tests). Every equation below matches the live production
           code 1-to-1.
         </p>
 
         <div className="space-y-4">
           {/* Formula 1: Funding Normalization */}
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
+          <div className="rounded-[12px] border border-line bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[15px] font-bold text-[#e8edf3]">
+              <h3 className="text-[15px] font-bold text-ink">
                 1. Cross-Venue Funding Normalization
               </h3>
-              <code className="rounded bg-[#0b0f14] px-2 py-0.5 text-[12px] text-[#9aa7b6]">
+              <code className="rounded bg-canvas px-2 py-0.5 text-[12px] text-ink-2">
                 src/lib/math/funding.ts
               </code>
             </div>
-            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-[#1f2733] bg-[#0b0f14] px-4 py-3 text-[13.5px] font-semibold text-[#3ea6ff]">
+            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-line bg-canvas px-4 py-3 text-[13.5px] font-semibold text-accent">
               h = r / T &nbsp;&nbsp;|&nbsp;&nbsp; Daily USD (D) = N * h * 24 &nbsp;&nbsp;|&nbsp;&nbsp; APR = h * 24 * 365
             </div>
-            <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-[#9aa7b6]">
+            <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-ink-2">
               <li>
-                <strong className="text-[#e8edf3]">Dynamic settlement intervals:</strong> Hyperliquid
-                and Pacifica (Solana) settle every <strong className="text-[#e8edf3]">1h</strong>;
-                Binance and Bybit intervals are read dynamically per market (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">8h</code> on <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">SOL</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">4h</code> on
-                <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">JUP</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">kBONK</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">WIF</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">PUMP</code>, etc.).
+                <strong className="text-ink">Dynamic settlement intervals:</strong> Hyperliquid
+                and Pacifica (Solana) settle every <strong className="text-ink">1h</strong>;
+                Binance and Bybit intervals are read dynamically per market (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">8h</code> on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOL</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">4h</code> on
+                <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUP</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">WIF</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">PUMP</code>, etc.).
               </li>
               <li>
-                <strong className="text-[#e8edf3]"><code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">kBONK</code> 1,000x scaling:</strong> Hyperliquid
-                <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">kBONK</code> and CoinGecko <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">1000bonk</code> prices are divided by <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">1000</code> to align with
+                <strong className="text-ink"><code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code> 1,000x scaling:</strong> Hyperliquid
+                <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code> and CoinGecko <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1000bonk</code> prices are divided by <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1000</code> to align with
                 1-token Solana spot pricing.
               </li>
               <li>
-                <strong className="text-[#e8edf3]">Exact 168-hour 7d mean:</strong> Uses Kahan
-                compensated summation over strict <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">168</code> hourly settled Turso prints so header,
+                <strong className="text-ink">Exact 168-hour 7d mean:</strong> Uses Kahan
+                compensated summation over strict <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">168</code> hourly settled Turso prints so header,
                 Cross-Venue table, and Squeeze Radar match 1-to-1.
               </li>
             </ul>
           </div>
 
           {/* Formula 2: Jupiter Implied-Mid Waterfall */}
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
+          <div className="rounded-[12px] border border-line bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[15px] font-bold text-[#e8edf3]">
+              <h3 className="text-[15px] font-bold text-ink">
                 2. Non-Negative Jupiter Implied-Mid Cost Waterfall
               </h3>
-              <code className="rounded bg-[#0b0f14] px-2 py-0.5 text-[12px] text-[#9aa7b6]">
+              <code className="rounded bg-canvas px-2 py-0.5 text-[12px] text-ink-2">
                 src/lib/math/friction.ts
               </code>
             </div>
-            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-[#1f2733] bg-[#0b0f14] px-4 py-3 text-[13.5px] font-semibold text-[#34d399]">
+            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-line bg-canvas px-4 py-3 text-[13.5px] font-semibold text-good">
               P_jupMid = (P_buy + P_sell) / 2 &nbsp;&nbsp;|&nbsp;&nbsp; F = C_spot + 2 * N * (f_taker + s_perp) + C_fixed
             </div>
-            <p className="mt-3 text-[13px] leading-relaxed text-[#9aa7b6]">
+            <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
               Anchoring single-leg spot execution costs to Jupiter&apos;s own executable implied mid
-              guarantees <strong className="text-[#e8edf3]">strictly non-negative buy and sell legs</strong>{' '}
-              whose percentages sum cleanly with Hyperliquid perp costs to <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">100.0%</code>. CoinGecko
-              on-chain reference price lag (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">(P_jupMid - P_cgMid) / P_cgMid * 10,000</code>) is surfaced
-              separately as an informational <strong className="text-[#e8edf3]">Spot Oracle Divergence (bps)</strong>{' '}
-              badge. Live payload inspection also proves Jupiter Swap V2&apos;s <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">feeBps</code> is already
-              deducted inside <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">outAmount</code>—BasisDesk displays <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">feeBps</code> transparently and never
+              guarantees <strong className="text-ink">strictly non-negative buy and sell legs</strong>{' '}
+              whose percentages sum cleanly with Hyperliquid perp costs to <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">100.0%</code>. CoinGecko
+              on-chain reference price lag (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">(P_jupMid - P_cgMid) / P_cgMid * 10,000</code>) is surfaced
+              separately as an informational <strong className="text-ink">Spot Oracle Divergence (bps)</strong>{' '}
+              badge. Live payload inspection also proves Jupiter Swap V2&apos;s <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">feeBps</code> is already
+              deducted inside <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">outAmount</code>—BasisDesk displays <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">feeBps</code> transparently and never
               double-counts it.
             </p>
           </div>
 
           {/* Formula 3: Hyperliquid L2 Walk */}
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
+          <div className="rounded-[12px] border border-line bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[15px] font-bold text-[#e8edf3]">
+              <h3 className="text-[15px] font-bold text-ink">
                 3. Hyperliquid L2 Order-Book Walk &amp; Insufficient Depth Guard
               </h3>
-              <code className="rounded bg-[#0b0f14] px-2 py-0.5 text-[12px] text-[#9aa7b6]">
+              <code className="rounded bg-canvas px-2 py-0.5 text-[12px] text-ink-2">
                 src/lib/math/friction.ts
               </code>
             </div>
-            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-[#1f2733] bg-[#0b0f14] px-4 py-3 text-[13.5px] font-semibold text-[#fbbf24]">
+            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-line bg-canvas px-4 py-3 text-[13.5px] font-semibold text-warn">
               f_taker = 0.045% (9.0 bps RT) &nbsp;&nbsp;|&nbsp;&nbsp; s_perp = avg(VWAP_bid, VWAP_ask) vs mid
             </div>
-            <p className="mt-3 text-[13px] leading-relaxed text-[#9aa7b6]">
-              BasisDesk walks live Hyperliquid <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">l2Book</code> bid and ask tiers up to notional <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">N</code>. If
-              visible depth cannot fill <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">N</code> (common at <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">$50,000</code> on thin long-tail markets),
-              BasisDesk sets <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">perpSlippageSource = &quot;insufficient_depth&quot;</code>, floors slippage at the
-              worst walked level (never silently falling back to a flattering <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">2 bps</code>), and triggers
-              the <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">LOW LIQUIDITY</code> gate.
+            <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
+              BasisDesk walks live Hyperliquid <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">l2Book</code> bid and ask tiers up to notional <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">N</code>. If
+              visible depth cannot fill <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">N</code> (common at <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">$50,000</code> on thin long-tail markets),
+              BasisDesk sets <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">perpSlippageSource = &quot;insufficient_depth&quot;</code>, floors slippage at the
+              worst walked level (never silently falling back to a flattering <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">2 bps</code>), and triggers
+              the <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">LOW LIQUIDITY</code> gate.
             </p>
           </div>
 
           {/* Formula 4 & 5 Side by Side */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
+            <div className="rounded-[12px] border border-line bg-surface p-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[14.5px] font-bold text-[#e8edf3]">
+                <h3 className="text-[14.5px] font-bold text-ink">
                   4. Breakeven &amp; Return on Capital
                 </h3>
-                <code className="text-[11.5px] text-[#9aa7b6]">carry.ts</code>
+                <code className="text-[11.5px] text-ink-2">carry.ts</code>
               </div>
-              <div className="bd-num mt-3 space-y-1 rounded-[8px] border border-[#1f2733] bg-[#0b0f14] px-3.5 py-2.5 text-[12.5px] font-semibold text-[#3ea6ff]">
+              <div className="bd-num mt-3 space-y-1 rounded-[8px] border border-line bg-canvas px-3.5 py-2.5 text-[12.5px] font-semibold text-accent">
                 <div>K = N + N / L</div>
                 <div>t_BE = D &gt; 0 ? max(0, F / D) : null</div>
                 <div>Net(H) = D * H - F</div>
                 <div>Ann. RoC = (Net(H) / K) * (365 / H)</div>
               </div>
-              <p className="mt-2.5 text-[12.5px] leading-relaxed text-[#9aa7b6]">
-                Total capital <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">K</code> counts both full spot notional <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">N</code> and isolated perp margin <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">N / L</code>.
-                When <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">D &lt;= 0</code>, breakeven is strictly <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">null</code> (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">N/A</code>)—never dividing by zero.
+              <p className="mt-2.5 text-[12.5px] leading-relaxed text-ink-2">
+                Total capital <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">K</code> counts both full spot notional <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">N</code> and isolated perp margin <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">N / L</code>.
+                When <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">D &lt;= 0</code>, breakeven is strictly <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">null</code> (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">N/A</code>)—never dividing by zero.
               </p>
             </div>
 
-            <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
+            <div className="rounded-[12px] border border-line bg-surface p-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[14.5px] font-bold text-[#e8edf3]">
+                <h3 className="text-[14.5px] font-bold text-ink">
                   5. Isolated Short Liquidation Stress
                 </h3>
-                <code className="text-[11.5px] text-[#9aa7b6]">stress.ts</code>
+                <code className="text-[11.5px] text-ink-2">stress.ts</code>
               </div>
-              <div className="bd-num mt-3 space-y-1 rounded-[8px] border border-[#1f2733] bg-[#0b0f14] px-3.5 py-2.5 text-[12.5px] font-semibold text-[#fbbf24]">
+              <div className="bd-num mt-3 space-y-1 rounded-[8px] border border-line bg-canvas px-3.5 py-2.5 text-[12.5px] font-semibold text-warn">
                 <div>m = 1 / (2 * maxLeverage_tier)</div>
                 <div>x_liq = (1 + 1 / L) / (1 + m) - 1</div>
                 <div>T(x) = max(0, N*x + m*N*(1+x) - N/L)</div>
               </div>
-              <p className="mt-2.5 text-[12.5px] leading-relaxed text-[#9aa7b6]">
-                Maintenance margin <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">m</code> resolves live from Hyperliquid <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">meta.marginTables</code> (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">2.5%</code>
-                base on <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">SOL</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">5.0%</code> on <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">JUP</code>/<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">kBONK</code>/<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">PUMP</code>, flat <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">10.0%</code> fallback on <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">WIF</code>).
+              <p className="mt-2.5 text-[12.5px] leading-relaxed text-ink-2">
+                Maintenance margin <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">m</code> resolves live from Hyperliquid <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">meta.marginTables</code> (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">2.5%</code>
+                base on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOL</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">5.0%</code> on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUP</code>/<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code>/<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">PUMP</code>, flat <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">10.0%</code> fallback on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">WIF</code>).
                 Only the isolated short leg can be liquidated on upward rallies.
               </p>
             </div>
@@ -747,45 +748,45 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="verdicts-safety" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             04
           </span>
-          <ShieldCheck size={18} className="text-[#3ea6ff]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <ShieldCheck size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             Deterministic Verdicts &amp; Hard Risk Gates
           </h2>
         </div>
 
-        <p className="text-[15px] leading-relaxed text-[#cbd5e1]">
-          Every <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">(asset, notional, leverage, horizon, hurdle)</code> combination passes through a strict
+        <p className="text-[15px] leading-relaxed text-ink-body">
+          Every <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">(asset, notional, leverage, horizon, hurdle)</code> combination passes through a strict
           7-gate deterministic firewall in{' '}
-          <code className="rounded bg-[#121821] px-1.5 py-0.5 text-[13px] text-[#3ea6ff]">
+          <code className="rounded bg-surface px-1.5 py-0.5 text-[13px] text-accent">
             src/lib/math/verdict.ts
           </code>
-          . Every verdict is labeled <strong className="text-[#e8edf3]">Computed by BasisDesk · not CoinGecko</strong>.
+          . Every verdict is labeled <strong className="text-ink">Computed by BasisDesk · not CoinGecko</strong>.
         </p>
 
         {/* Strict 7-Gate Precedence Table */}
-        <div className="overflow-x-auto rounded-[12px] border border-[#1f2733] bg-[#121821]">
+        <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
           <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
             <thead>
-              <tr className="border-b border-[#1f2733] bg-[#0b0f14] text-[11px] font-semibold uppercase tracking-[0.07em] text-[#9aa7b6]">
+              <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
                 <th className="px-4 py-3">Priority</th>
                 <th className="px-4 py-3">Verdict</th>
                 <th className="px-4 py-3">Deterministic Trigger Rule</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1f2733]">
+            <tbody className="divide-y divide-line">
               {VERDICT_PRECEDENCE.map((row) => {
                 const badgeClass =
                   row.tone === 'good'
-                    ? 'border-[#34d399]/50 bg-[#0f2a22] text-[#34d399]'
+                    ? 'border-good/50 bg-good-bg text-good'
                     : row.tone === 'warn'
-                      ? 'border-[#fbbf24]/50 bg-[#241d0c] text-[#fcd679]'
-                      : 'border-[#2a3647] bg-[#0b0f14] text-[#9aa7b6]';
+                      ? 'border-warn/50 bg-warn-bg text-warn-ink'
+                      : 'border-line-strong bg-canvas text-ink-2';
                 return (
-                  <tr key={row.rank} className="hover:bg-[#0b0f14]/50">
-                    <td className="bd-num px-4 py-3 font-bold text-[#3ea6ff]">Gate {row.rank}</td>
+                  <tr key={row.rank} className="hover:bg-canvas/50">
+                    <td className="bd-num px-4 py-3 font-bold text-accent">Gate {row.rank}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex whitespace-nowrap rounded-[6px] border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}
@@ -793,7 +794,7 @@ export default function DocsPage() {
                         {row.label}
                       </span>
                     </td>
-                    <td className="px-4 py-3 leading-relaxed text-[#cbd5e1]">{row.trigger}</td>
+                    <td className="px-4 py-3 leading-relaxed text-ink-body">{row.trigger}</td>
                   </tr>
                 );
               })}
@@ -802,14 +803,14 @@ export default function DocsPage() {
         </div>
 
         {/* CoinGecko On-Chain Spot Safety Gate & Smart Money Card */}
-        <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
-          <h3 className="text-[15px] font-bold text-[#e8edf3]">
+        <div className="rounded-[12px] border border-line bg-surface p-5">
+          <h3 className="text-[15px] font-bold text-ink">
             CoinGecko On-Chain Spot-Leg Safety Gate &amp; Smart-Money Flow
           </h3>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-[#9aa7b6]">
-            Powered by <code className="text-[#3ea6ff]">src/lib/clients/coingecko-safety.ts</code>{' '}
-            (cached 6h in Redis at <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">cg:safety:{'{asset}'}</code>), BasisDesk evaluates four live on-chain
-            signals on every SPL spot mint before allowing a <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">VIABLE CARRY</code> verdict:
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-2">
+            Powered by <code className="text-accent">src/lib/clients/coingecko-safety.ts</code>{' '}
+            (cached 6h in Redis at <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">cg:safety:{'{asset}'}</code>), BasisDesk evaluates four live on-chain
+            signals on every SPL spot mint before allowing a <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">VIABLE CARRY</code> verdict:
           </p>
           <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[
@@ -832,10 +833,10 @@ export default function DocsPage() {
             ].map((item) => (
               <div
                 key={item.title}
-                className="rounded-[9px] border border-[#1f2733] bg-[#0b0f14] p-3.5"
+                className="rounded-[9px] border border-line bg-canvas p-3.5"
               >
-                <div className="text-[13px] font-semibold text-[#e8edf3]">{item.title}</div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-[#9aa7b6]">{item.body}</p>
+                <div className="text-[13px] font-semibold text-ink">{item.title}</div>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-2">{item.body}</p>
               </div>
             ))}
           </div>
@@ -850,50 +851,50 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="backtest-blotter" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             05
           </span>
-          <FileSpreadsheet size={18} className="text-[#3ea6ff]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <FileSpreadsheet size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             30-Day Historical Backtest, Paper Blotter &amp; Decision Log
           </h2>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-4">
-            <h3 className="text-[14px] font-bold text-[#e8edf3]">720-Hour Historical Replay</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
-              Replays every actual settled Hyperliquid hourly funding print stored in Turso (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">720</code>
+          <div className="rounded-[12px] border border-line bg-surface p-4">
+            <h3 className="text-[14px] font-bold text-ink">720-Hour Historical Replay</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+              Replays every actual settled Hyperliquid hourly funding print stored in Turso (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">720</code>
               prints) minus live round-trip Jupiter + Hyperliquid friction—reporting Net 30d PnL,
-              Realized RoC, Max Drawdown, Positive-Funding Hour %, and Squeeze Hours (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">&gt; p95</code>)
-              with <strong className="text-[#e8edf3]">zero extra upstream calls</strong>.
+              Realized RoC, Max Drawdown, Positive-Funding Hour %, and Squeeze Hours (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">&gt; p95</code>)
+              with <strong className="text-ink">zero extra upstream calls</strong>.
             </p>
           </div>
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-4">
-            <h3 className="text-[14px] font-bold text-[#e8edf3]">Isolated Paper Blotter</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
-              Scoped per connected Solana wallet (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">wallet:&lt;pubkey&gt;</code>) or <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">HttpOnly</code> browser
-              session (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">basisdesk_uid</code>). Tracks live spot + perp basis PnL, non-truncated entry/exit
+          <div className="rounded-[12px] border border-line bg-surface p-4">
+            <h3 className="text-[14px] font-bold text-ink">Isolated Paper Blotter</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+              Scoped per connected Solana wallet (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">wallet:&lt;pubkey&gt;</code>) or <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">HttpOnly</code> browser
+              session (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">basisdesk_uid</code>). Tracks live spot + perp basis PnL, non-truncated entry/exit
               trading costs, live liquidation headroom, and 1-click idempotent Hyperliquid hourly
               funding reconciliation.
             </p>
           </div>
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-4">
-            <h3 className="text-[14px] font-bold text-[#e8edf3]">17-Column Auditable Log</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
+          <div className="rounded-[12px] border border-line bg-surface p-4">
+            <h3 className="text-[14px] font-bold text-ink">17-Column Auditable Log</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
               Auto-logs every paper open/close plus manual &quot;Log decision&quot; clicks into Turso
-              <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">decision_log</code>, exportable in 1 click as RFC-4180 <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">CSV</code> or <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">JSONL</code> via{' '}
-              <code className="text-[#3ea6ff]">GET /api/blotter/decisions?format=csv</code>.
+              <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">decision_log</code>, exportable in 1 click as RFC-4180 <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">CSV</code> or <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JSONL</code> via{' '}
+              <code className="text-accent">GET /api/blotter/decisions?format=csv</code>.
             </p>
           </div>
         </div>
 
         {/* Exact 17 CSV Audit Columns */}
-        <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-4">
-          <div className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#9aa7b6]">
+        <div className="rounded-[12px] border border-line bg-surface p-4">
+          <div className="text-[11px] font-bold uppercase tracking-[0.07em] text-ink-2">
             Auditable CSV / JSONL Schema (17 Columns)
           </div>
-          <p className="bd-num mt-2 overflow-x-auto rounded-[8px] border border-[#1f2733] bg-[#0b0f14] px-3.5 py-2.5 text-[12px] text-[#cbd5e1]">
+          <p className="bd-num mt-2 overflow-x-auto rounded-[8px] border border-line bg-canvas px-3.5 py-2.5 text-[12px] text-ink-body">
             id, timestamp_utc, action, asset, size_usd, leverage, horizon_days, verdict,
             rule_fired, apr_7d_pct, apr_live_pct, friction_bps, gt_score, top10_ex_lp_pct,
             liquidation_rise_pct, position_id, computed_by
@@ -909,63 +910,63 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="solana" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             06
           </span>
-          <Wallet size={18} className="text-[#3ea6ff]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <Wallet size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             Solana Integration, Non-Custodial Swap &amp; Blinks
           </h2>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
-            <h3 className="text-[15px] font-bold text-[#e8edf3]">
+          <div className="rounded-[12px] border border-line bg-surface p-5">
+            <h3 className="text-[15px] font-bold text-ink">
               Wallet Standard &amp; Connected Wallet Carry Scanner
             </h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
               Lean Wallet Standard auto-discovery connects Phantom, Solflare, and Backpack with
-              minimal bundle overhead. Server-proxied balances (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">GET /api/solana/balances</code>, 15s
-              cache) and CoinGecko wallet holdings (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">GET /api/solana/wallet-carry</code>, 60s cache)
+              minimal bundle overhead. Server-proxied balances (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">GET /api/solana/balances</code>, 15s
+              cache) and CoinGecko wallet holdings (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">GET /api/solana/wallet-carry</code>, 60s cache)
               automatically surface idle SPL tokens you already hold—highlighting that hedging
               existing inventory waives buy-leg swap friction.
             </p>
           </div>
 
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
-            <h3 className="text-[15px] font-bold text-[#e8edf3]">
+          <div className="rounded-[12px] border border-line bg-surface p-5">
+            <h3 className="text-[15px] font-bold text-ink">
               Safety-First Mainnet Jupiter V2 Execution
             </h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
-              Both <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">/api/swap/order</code> and <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">/api/swap/execute</code> enforce <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">NEXT_PUBLIC_SOLANA_CLUSTER === &apos;mainnet-beta&apos;</code> server-side (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">403 MAINNET_ONLY</code> otherwise), default to a safe{' '}
-              <strong className="text-[#e8edf3]">$25 USDC</strong> notional with mandatory
-              high-notional confirmation at <strong className="text-[#e8edf3]">&gt;= $500</strong>,
-              and require 100% client-side <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">VersionedTransaction</code> signing inside the user&apos;s
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+              Both <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/api/swap/order</code> and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/api/swap/execute</code> enforce <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">NEXT_PUBLIC_SOLANA_CLUSTER === &apos;mainnet-beta&apos;</code> server-side (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">403 MAINNET_ONLY</code> otherwise), default to a safe{' '}
+              <strong className="text-ink">$25 USDC</strong> notional with mandatory
+              high-notional confirmation at <strong className="text-ink">&gt;= $500</strong>,
+              and require 100% client-side <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">VersionedTransaction</code> signing inside the user&apos;s
               wallet extension.
             </p>
           </div>
 
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
-            <h3 className="text-[15px] font-bold text-[#e8edf3]">Solana Actions / Blinks (v2.1.3)</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
-              Every asset page includes a 1-click <strong className="text-[#e8edf3]">Copy Blink</strong>{' '}
-              button backed by <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">/actions.json</code> and <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">/api/actions/spot-leg?asset=&lt;SYM&gt;&amp;amount=25</code>
-              with spec <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">v2.1.3</code> headers (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">X-Action-Version</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp</code>, CORS <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">*</code>) and <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">rl:jup</code>-gated unsigned
+          <div className="rounded-[12px] border border-line bg-surface p-5">
+            <h3 className="text-[15px] font-bold text-ink">Solana Actions / Blinks (v2.1.3)</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+              Every asset page includes a 1-click <strong className="text-ink">Copy Blink</strong>{' '}
+              button backed by <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/actions.json</code> and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/api/actions/spot-leg?asset=&lt;SYM&gt;&amp;amount=25</code>
+              with spec <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">v2.1.3</code> headers (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">X-Action-Version</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp</code>, CORS <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">*</code>) and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">rl:jup</code>-gated unsigned
               Jupiter V2 transaction generation.
             </p>
           </div>
 
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
-            <h3 className="text-[15px] font-bold text-[#e8edf3]">
+          <div className="rounded-[12px] border border-line bg-surface p-5">
+            <h3 className="text-[15px] font-bold text-ink">
               4-Venue Funding Including Pacifica (Solana DEX)
             </h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#9aa7b6]">
-              Normalizes <strong className="text-[#e8edf3]">Hyperliquid (1h)</strong>,{' '}
-              <strong className="text-[#34d399]">Pacifica Solana-native perp DEX (1h)</strong>,{' '}
-              <strong className="text-[#e8edf3]">Binance (4h/8h)</strong>, and{' '}
-              <strong className="text-[#e8edf3]">Bybit (4h/8h)</strong>. Transparent engineering
-              note: Drift&apos;s legacy endpoints (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">data.api.drift.trade</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">dlob.drift.trade</code>)
-              returned <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">NXDOMAIN</code> / <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">ENOTFOUND</code> during live verification on 2026-12-08; Pacifica
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+              Normalizes <strong className="text-ink">Hyperliquid (1h)</strong>,{' '}
+              <strong className="text-good">Pacifica Solana-native perp DEX (1h)</strong>,{' '}
+              <strong className="text-ink">Binance (4h/8h)</strong>, and{' '}
+              <strong className="text-ink">Bybit (4h/8h)</strong>. Transparent engineering
+              note: Drift&apos;s legacy endpoints (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">data.api.drift.trade</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">dlob.drift.trade</code>)
+              returned <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">NXDOMAIN</code> / <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">ENOTFOUND</code> during live verification on 2026-12-08; Pacifica
               provides live Solana-native perpetual DEX coverage across 8 tracked Solana perps.
             </p>
           </div>
@@ -980,21 +981,21 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="architecture-api" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             07
           </span>
-          <Database size={18} className="text-[#3ea6ff]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <Database size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             CoinGecko API Architecture, Caching &amp; Public API Reference
           </h2>
         </div>
 
-        <p className="text-[15px] leading-relaxed text-[#cbd5e1]">
-          All upstream keys (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">COINGECKO_API_KEY</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">JUPITER_API_KEY</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">REDIS_URL</code>,
-          <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">TURSO_AUTH_TOKEN</code>, <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">SOLANA_RPC_URL</code>) remain strictly server-only. Web requests read
-          directly from Upstash Redis (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">carry:matrix</code> <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">1200s</code> TTL spanning Vercel&apos;s 15-minute
-          schedule) with non-blocking Next.js <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">after()</code> SWR refreshes, single-flight locks, an
-          atomic Redis Lua <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">rl:jup &lt;= 1 RPS</code> token bucket, and durable Turso <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">matrix_snapshot</code>
+        <p className="text-[15px] leading-relaxed text-ink-body">
+          All upstream keys (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">COINGECKO_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUPITER_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">REDIS_URL</code>,
+          <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">TURSO_AUTH_TOKEN</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOLANA_RPC_URL</code>) remain strictly server-only. Web requests read
+          directly from Upstash Redis (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">carry:matrix</code> <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1200s</code> TTL spanning Vercel&apos;s 15-minute
+          schedule) with non-blocking Next.js <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">after()</code> SWR refreshes, single-flight locks, an
+          atomic Redis Lua <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">rl:jup &lt;= 1 RPS</code> token bucket, and durable Turso <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">matrix_snapshot</code>
           stale failover.
         </p>
 
@@ -1019,38 +1020,38 @@ export default function DocsPage() {
           ].map((b) => (
             <div
               key={b.title}
-              className="rounded-[10px] border border-[#1f2733] bg-[#121821] p-4"
+              className="rounded-[10px] border border-line bg-surface p-4"
             >
-              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#9aa7b6]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-2">
                 {b.title}
               </div>
-              <div className="bd-num mt-1 text-[17px] font-bold text-[#34d399]">{b.metric}</div>
-              <p className="mt-1 text-[12px] leading-relaxed text-[#9aa7b6]">{b.detail}</p>
+              <div className="bd-num mt-1 text-[17px] font-bold text-good">{b.metric}</div>
+              <p className="mt-1 text-[12px] leading-relaxed text-ink-2">{b.detail}</p>
             </div>
           ))}
         </div>
 
         {/* CoinGecko Pro + WS G1 Endpoint Table */}
-        <div className="overflow-x-auto rounded-[12px] border border-[#1f2733] bg-[#121821]">
-          <div className="border-b border-[#1f2733] px-4 py-3 text-[12px] font-bold uppercase tracking-[0.07em] text-[#e8edf3]">
+        <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
+          <div className="border-b border-line px-4 py-3 text-[12px] font-bold uppercase tracking-[0.07em] text-ink">
             CoinGecko Pro &amp; WebSocket G1 Integration Map
           </div>
           <table className="w-full min-w-[660px] border-collapse text-left text-[12.5px]">
             <thead>
-              <tr className="border-b border-[#1f2733] bg-[#0b0f14] text-[11px] font-semibold uppercase tracking-[0.07em] text-[#9aa7b6]">
+              <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
                 <th className="px-4 py-2.5">Endpoint</th>
                 <th className="px-4 py-2.5">Role in BasisDesk</th>
                 <th className="px-4 py-2.5">Redis TTL / Key</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1f2733]">
+            <tbody className="divide-y divide-line">
               {COINGECKO_ENDPOINTS.map((row) => (
-                <tr key={row.endpoint} className="hover:bg-[#0b0f14]/50">
-                  <td className="px-4 py-2.5 font-mono text-[11.5px] text-[#3ea6ff]">
+                <tr key={row.endpoint} className="hover:bg-canvas/50">
+                  <td className="px-4 py-2.5 font-mono text-[11.5px] text-accent">
                     {row.endpoint}
                   </td>
-                  <td className="px-4 py-2.5 text-[#cbd5e1]">{row.role}</td>
-                  <td className="bd-num whitespace-nowrap px-4 py-2.5 font-medium text-[#34d399]">
+                  <td className="px-4 py-2.5 text-ink-body">{row.role}</td>
+                  <td className="bd-num whitespace-nowrap px-4 py-2.5 font-medium text-good">
                     {row.ttl}
                   </td>
                 </tr>
@@ -1063,36 +1064,36 @@ export default function DocsPage() {
         <ArchitectureCacheMotion />
 
         {/* Public API Routes Reference */}
-        <div className="overflow-x-auto rounded-[12px] border border-[#1f2733] bg-[#121821]">
-          <div className="flex items-center justify-between gap-2 border-b border-[#1f2733] px-4 py-3">
-            <span className="text-[12px] font-bold uppercase tracking-[0.07em] text-[#e8edf3]">
+        <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
+          <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <span className="text-[12px] font-bold uppercase tracking-[0.07em] text-ink">
               Public Next.js API Route Reference (15 Routes)
             </span>
-            <span className="inline-flex items-center gap-1 text-[11.5px] text-[#9aa7b6]">
-              <Zap size={12} className="text-[#34d399]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 text-[11.5px] text-ink-2">
+              <Zap size={12} className="text-good" aria-hidden="true" />
               Inspect live calls in Footer -&gt; API Ledger
             </span>
           </div>
           <table className="w-full min-w-[680px] border-collapse text-left text-[12.5px]">
             <thead>
-              <tr className="border-b border-[#1f2733] bg-[#0b0f14] text-[11px] font-semibold uppercase tracking-[0.07em] text-[#9aa7b6]">
+              <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
                 <th className="px-4 py-2.5">Route</th>
                 <th className="px-4 py-2.5">Method</th>
                 <th className="px-4 py-2.5">Upstream</th>
                 <th className="px-4 py-2.5">Purpose</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1f2733]">
+            <tbody className="divide-y divide-line">
               {API_ROUTES.map((r) => (
-                <tr key={r.route} className="hover:bg-[#0b0f14]/50">
-                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] font-semibold text-[#e8edf3]">
+                <tr key={r.route} className="hover:bg-canvas/50">
+                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] font-semibold text-ink">
                     {r.route}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-[#3ea6ff]">
+                  <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-accent">
                     {r.method}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-[#9aa7b6]">{r.upstream}</td>
-                  <td className="px-4 py-2.5 leading-relaxed text-[#cbd5e1]">{r.desc}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-ink-2">{r.upstream}</td>
+                  <td className="px-4 py-2.5 leading-relaxed text-ink-body">{r.desc}</td>
                 </tr>
               ))}
             </tbody>
@@ -1105,52 +1106,52 @@ export default function DocsPage() {
       {/* ===================================================================== */}
       <section id="compliance" className="bd-docs-section space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1b2a3d] text-[12px] font-bold text-[#3ea6ff]">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
             08
           </span>
-          <ShieldAlert size={18} className="text-[#fbbf24]" aria-hidden="true" />
-          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-[#e8edf3]">
+          <ShieldAlert size={18} className="text-warn" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
             Scope Boundaries, Limitations &amp; Attribution
           </h2>
         </div>
 
-        <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-5">
-          <h3 className="text-[14.5px] font-bold text-[#e8edf3]">
+        <div className="rounded-[12px] border border-line bg-surface p-5">
+          <h3 className="text-[14.5px] font-bold text-ink">
             What BasisDesk Does NOT Do (Transparent Risk Boundaries)
           </h3>
-          <ul className="mt-3 space-y-2.5 text-[13.5px] leading-relaxed text-[#cbd5e1]">
+          <ul className="mt-3 space-y-2.5 text-[13.5px] leading-relaxed text-ink-body">
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[#3ea6ff]" aria-hidden="true" />
+              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
               <span>
-                <strong className="text-[#e8edf3]">Paper-traded perpetual legs only:</strong>{' '}
+                <strong className="text-ink">Paper-traded perpetual legs only:</strong>{' '}
                 BasisDesk never requests Hyperliquid, Binance, Bybit, or Pacifica API keys or
                 exchange custody. Perpetual hedges are simulated in Turso and reconciled against
                 real settled hourly Hyperliquid prints.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[#3ea6ff]" aria-hidden="true" />
+              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
               <span>
-                <strong className="text-[#e8edf3]">Historical funding is not predictive:</strong>{' '}
+                <strong className="text-ink">Historical funding is not predictive:</strong>{' '}
                 7-day trailing means and 30-day backtests quantify realized carry—funding rates can
                 invert rapidly during volatility spikes, which is why BasisDesk enforces live
-                <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">CAUTION · FLIPPING</code> and <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">SQUEEZE DANGER</code> checks.
+                <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">CAUTION · FLIPPING</code> and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SQUEEZE DANGER</code> checks.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[#3ea6ff]" aria-hidden="true" />
+              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
               <span>
-                <strong className="text-[#e8edf3]">Honest data gaps:</strong> Native wrapped SOL
-                (<code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">So11111111111111111111111111111111111111112</code>) does not return <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">top_traders</code> from
-                CoinGecko and is honestly marked <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">Insufficient data</code>. Likewise, Drift Protocol&apos;s
-                legacy APIs returned <code className="rounded bg-[#0b0f14] px-1.5 py-0.5 font-mono text-[12px] text-[#e8edf3]">ENOTFOUND</code> during live verification and are replaced by
+                <strong className="text-ink">Honest data gaps:</strong> Native wrapped SOL
+                (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">So11111111111111111111111111111111111111112</code>) does not return <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">top_traders</code> from
+                CoinGecko and is honestly marked <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">Insufficient data</code>. Likewise, Drift Protocol&apos;s
+                legacy APIs returned <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">ENOTFOUND</code> during live verification and are replaced by
                 Pacifica rather than simulated.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[#3ea6ff]" aria-hidden="true" />
+              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
               <span>
-                <strong className="text-[#e8edf3]">Mainnet spot swaps are real transactions:</strong>{' '}
+                <strong className="text-ink">Mainnet spot swaps are real transactions:</strong>{' '}
                 If you connect a wallet and sign a Jupiter Swap V2 spot leg or Solana Blink, you
                 are broadcasting a non-custodial Solana Mainnet transaction at your own risk.
               </span>
@@ -1158,48 +1159,88 @@ export default function DocsPage() {
           </ul>
         </div>
 
+        {/* Theme Modes (Dark / Light / System) Live Control & Spec */}
+        <div className="rounded-[12px] border border-line bg-surface p-5">
+          <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
+            <div>
+              <h3 className="text-[14.5px] font-bold text-ink">
+                Adaptive Appearance — Light, Dark &amp; System Modes
+              </h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
+                BasisDesk supports <strong className="text-ink">System</strong> (default, follows OS{' '}
+                <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">
+                  prefers-color-scheme
+                </code>
+                ), explicit <strong className="text-ink">Light</strong>, and explicit{' '}
+                <strong className="text-ink">Dark</strong> modes across every route (/,
+                /asset/[symbol], /blotter, and /docs). Theme state persists in{' '}
+                <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">
+                  localStorage
+                </code>{' '}
+                via{' '}
+                <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">
+                  &lt;meta name=&quot;color-scheme&quot;&gt;
+                </code>{' '}
+                and CSS{' '}
+                <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">
+                  light-dark()
+                </code>{' '}
+                with zero flash of unstyled content, syncing live across tabs while preserving dark
+                studio contrast on motion-graphics players.
+              </p>
+            </div>
+            <div className="rounded-[10px] border border-line bg-canvas p-3">
+              <ThemeToggle variant="labeled" />
+            </div>
+          </div>
+        </div>
+
         {/* Official Brand Attribution & Computed-By Boundary */}
-        <div className="rounded-[12px] border border-[#2a3647] bg-[#0b0f14] p-5">
+        <div className="rounded-[12px] border border-line-strong bg-canvas p-5">
           <div className="flex flex-wrap items-center gap-4">
             <a
               href="https://www.coingecko.com/en/api?utm_source=basisdesk&utm_medium=referral"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-[13px] font-medium text-[#9aa7b6] hover:text-[#e8edf3]"
+              className="inline-flex items-center gap-2 text-[13px] font-medium text-ink-2 hover:text-ink"
             >
               <span>Data provided by</span>
-              <Image
-                src="/brands/coingecko-api-dark.svg"
-                alt="CoinGecko API"
-                width={104}
-                height={20}
-                unoptimized
-                className="h-5 w-auto"
-              />
+              <span className="bd-brand-badge">
+                <Image
+                  src="/brands/coingecko-api-dark.svg"
+                  alt="CoinGecko API"
+                  width={104}
+                  height={20}
+                  unoptimized
+                  className="h-5 w-auto"
+                />
+              </span>
             </a>
-            <span className="text-[#2a3647]" aria-hidden="true">
+            <span className="text-line-strong" aria-hidden="true">
               |
             </span>
             <a
               href="https://www.geckoterminal.com/?utm_source=basisdesk&utm_medium=referral"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-[13px] font-medium text-[#9aa7b6] hover:text-[#e8edf3]"
+              className="inline-flex items-center gap-2 text-[13px] font-medium text-ink-2 hover:text-ink"
             >
               <span>On-chain data provided by</span>
-              <Image
-                src="/brands/geckoterminal-dark.svg"
-                alt="GeckoTerminal"
-                width={98}
-                height={20}
-                unoptimized
-                className="h-5 w-auto"
-              />
+              <span className="bd-brand-badge">
+                <Image
+                  src="/brands/geckoterminal-dark.svg"
+                  alt="GeckoTerminal"
+                  width={98}
+                  height={20}
+                  unoptimized
+                  className="h-5 w-auto"
+                />
+              </span>
             </a>
           </div>
-          <p className="mt-3 text-[12.5px] leading-relaxed text-[#9aa7b6]">
+          <p className="mt-3 text-[12.5px] leading-relaxed text-ink-2">
             Verdicts, safety gates, backtests, liquidation stress estimates, and workflow explainers
-            are computed exclusively by <strong className="text-[#e8edf3]">BasisDesk</strong>, not
+            are computed exclusively by <strong className="text-ink">BasisDesk</strong>, not
             CoinGecko, and are provided for informational and educational purposes only—not
             financial advice.
           </p>

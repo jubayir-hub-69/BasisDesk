@@ -144,27 +144,27 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
   return (
     <section
       aria-labelledby={`${uid}-title`}
-      className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]"
+      className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#1f2733] px-6 py-5">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-6 py-5">
         <div>
-          <h2 id={`${uid}-title`} className="text-[18px] font-bold text-[#e8edf3]">
+          <h2 id={`${uid}-title`} className="text-[18px] font-bold text-ink">
             30-day historical carry backtest
           </h2>
-          <p className="mt-1 text-[13px] text-[#9aa7b6]">
+          <p className="mt-1 text-[13px] text-ink-2">
             Hour-by-hour simulation of entering {fmtUsd(scenario.sizeUsd, 0)} {symbol} spot +{' '}
             {scenario.leverage}x short perp 30 days ago using real settled Hyperliquid prints minus
             live round-trip trading costs.
           </p>
         </div>
-        <span className="text-[12px] font-medium text-[#9aa7b6]">
+        <span className="text-[12px] font-medium text-ink-2">
           Computed by BasisDesk · not CoinGecko
         </span>
       </header>
 
       {!backtest || !chart ? (
         <div className="p-6">
-          <p className="m-0 rounded-[10px] border border-dashed border-[#1f2733] bg-[#0b0f14] px-4 py-5 text-center text-[13px] text-[#9aa7b6]">
+          <p className="m-0 rounded-[10px] border border-dashed border-line bg-canvas px-4 py-5 text-center text-[13px] text-ink-2">
             {totalFrictionUsd === null
               ? 'Live Jupiter buy and sell quotes are required to simulate net carry backtest after trading friction.'
               : `Insufficient historical Hyperliquid funding prints stored for ${symbol} yet.`}
@@ -172,7 +172,7 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
         </div>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-px border-b border-[#1f2733] bg-[#1f2733] sm:grid-cols-3 lg:grid-cols-5">
+          <dl className="grid grid-cols-2 gap-px border-b border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
             <Kpi
               label={`Net ${backtest.daysSimulated.toFixed(0)}d PnL`}
               value={fmtSignedUsd(backtest.netPnlUsd)}
@@ -188,13 +188,13 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
             <Kpi
               label="Max drawdown"
               value={fmtSignedUsd(backtest.maxDrawdownUsd)}
-              tone={backtest.maxDrawdownUsd < -1 ? 'text-[#fbbf24]' : 'text-[#e8edf3]'}
+              tone={backtest.maxDrawdownUsd < -1 ? 'text-warn' : 'text-ink'}
               sub={`${backtest.maxDrawdownPct.toFixed(2)}% of capital`}
             />
             <Kpi
               label="Positive funding hrs"
               value={fmtPct(backtest.positiveHourWinRatePct, 1)}
-              tone={backtest.positiveHourWinRatePct >= 50 ? 'text-[#34d399]' : 'text-[#fbbf24]'}
+              tone={backtest.positiveHourWinRatePct >= 50 ? 'text-good' : 'text-warn'}
               sub={`${backtest.positiveHours} / ${backtest.hoursSimulated} hrs`}
             />
             <Kpi
@@ -209,14 +209,14 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
           </dl>
 
           <div className="p-6">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#9aa7b6]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-2">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded bg-[#34d399]" aria-hidden="true" /> Net PnL
+                  <span className="h-0.5 w-4 rounded bg-good" aria-hidden="true" /> Net PnL
                   above $0
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded bg-[#fbbf24]" aria-hidden="true" /> Below $0
+                  <span className="h-0.5 w-4 rounded bg-warn" aria-hidden="true" /> Below $0
                   (unrecovered friction / negative funding)
                 </span>
               </div>
@@ -230,7 +230,7 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${VB_W} ${VB_H}`}
-                className="absolute inset-0 h-full w-full touch-pan-y select-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#3ea6ff]"
+                className="absolute inset-0 h-full w-full touch-pan-y select-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 role="img"
                 aria-label={`${symbol} 30-day historical carry equity curve over ${backtest.hoursSimulated} hourly prints`}
                 tabIndex={0}
@@ -269,14 +269,14 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
                         x2={M.left + PLOT_W}
                         y1={ty}
                         y2={ty}
-                        stroke={isZero ? '#2a3647' : '#1f2733'}
+                        stroke={isZero ? 'var(--border-btn)' : 'var(--border)'}
                         strokeWidth={isZero ? 1.25 : 1}
                       />
                       <text
                         x={M.left - 10}
                         y={ty + 3.5}
                         textAnchor="end"
-                        fill="#9aa7b6"
+                        fill="var(--muted)"
                         fontSize="11"
                       >
                         {tick >= 0 ? `$${tick.toFixed(0)}` : `-$${Math.abs(tick).toFixed(0)}`}
@@ -292,13 +292,13 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
                       x2={chart.x(t)}
                       y1={M.top + PLOT_H}
                       y2={M.top + PLOT_H + 5}
-                      stroke="#2a3647"
+                      stroke="var(--border-btn)"
                     />
                     <text
                       x={chart.x(t)}
                       y={M.top + PLOT_H + 20}
                       textAnchor="middle"
-                      fill="#9aa7b6"
+                      fill="var(--muted)"
                       fontSize="11"
                     >
                       {fmtUtcDay(t)}
@@ -308,20 +308,20 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
 
                 <path
                   d={chart.areaPath}
-                  fill="#34d399"
+                  fill="var(--good)"
                   fillOpacity="0.14"
                   clipPath={`url(#${uid}-eq-pos)`}
                 />
                 <path
                   d={chart.areaPath}
-                  fill="#fbbf24"
+                  fill="var(--warn)"
                   fillOpacity="0.14"
                   clipPath={`url(#${uid}-eq-neg)`}
                 />
                 <path
                   d={chart.linePath}
                   fill="none"
-                  stroke="#34d399"
+                  stroke="var(--good)"
                   strokeWidth="1.75"
                   clipPath={`url(#${uid}-eq-pos)`}
                   vectorEffect="non-scaling-stroke"
@@ -329,7 +329,7 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
                 <path
                   d={chart.linePath}
                   fill="none"
-                  stroke="#fbbf24"
+                  stroke="var(--warn)"
                   strokeWidth="1.75"
                   clipPath={`url(#${uid}-eq-neg)`}
                   vectorEffect="non-scaling-stroke"
@@ -342,7 +342,7 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
                       x2={activeX}
                       y1={M.top}
                       y2={M.top + PLOT_H}
-                      stroke="#3ea6ff"
+                      stroke="var(--accent)"
                       strokeOpacity="0.55"
                       strokeWidth="1"
                     />
@@ -350,8 +350,8 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
                       cx={activeX}
                       cy={activeY}
                       r="4"
-                      fill="#0b0f14"
-                      stroke="#3ea6ff"
+                      fill="var(--bg)"
+                      stroke="var(--accent)"
                       strokeWidth="2"
                     />
                   </g>
@@ -360,31 +360,31 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
 
               {active ? (
                 <div
-                  className="pointer-events-none absolute top-2 z-10 w-60 rounded-[10px] border border-[#2a3647] bg-[#0b0f14] p-3 text-[12.5px]"
+                  className="pointer-events-none absolute top-2 z-10 w-60 rounded-[10px] border border-line-strong bg-canvas p-3 text-[12.5px]"
                   style={{
                     left: `${tooltipLeftPct}%`,
                     transform: `translateX(${tooltipFlip ? 'calc(-100% - 12px)' : '12px'})`,
                   }}
                   role="status"
                 >
-                  <div className="font-semibold tabular-nums text-[#e8edf3]">
+                  <div className="font-semibold tabular-nums text-ink">
                     {fmtUtcMinute(active.ts)}
                   </div>
                   <div className="mt-1.5 flex justify-between gap-2">
-                    <span className="text-[#9aa7b6]">Net PnL if closed</span>
+                    <span className="text-ink-2">Net PnL if closed</span>
                     <span className={`font-semibold tabular-nums ${signTone(active.equityUsd)}`}>
                       {fmtSignedUsd(active.equityUsd)}
                     </span>
                   </div>
                   <div className="mt-1 flex justify-between gap-2">
-                    <span className="text-[#9aa7b6]">Cum. funding</span>
-                    <span className="tabular-nums text-[#e8edf3]">
+                    <span className="text-ink-2">Cum. funding</span>
+                    <span className="tabular-nums text-ink">
                       {fmtSignedUsd(active.cumulativeFundingUsd)}
                     </span>
                   </div>
                   <div className="mt-1 flex justify-between gap-2">
-                    <span className="text-[#9aa7b6]">Drawdown</span>
-                    <span className="tabular-nums text-[#fbbf24]">
+                    <span className="text-ink-2">Drawdown</span>
+                    <span className="tabular-nums text-warn">
                       {fmtSignedUsd(active.drawdownUsd)}
                     </span>
                   </div>
@@ -392,7 +392,7 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
               ) : null}
             </div>
 
-            <p className="mt-3 text-[12px] leading-relaxed text-[#9aa7b6]">{backtest.disclaimer}</p>
+            <p className="mt-3 text-[12px] leading-relaxed text-ink-2">{backtest.disclaimer}</p>
           </div>
         </>
       )}
@@ -412,12 +412,12 @@ function Kpi({
   tone?: string;
 }) {
   return (
-    <div className="bg-[#121821] px-4 py-4">
-      <dt className="text-[12px] font-medium text-[#9aa7b6]">{label}</dt>
-      <dd className={`mt-1 text-[19px] font-bold tabular-nums ${tone ?? 'text-[#e8edf3]'}`}>
+    <div className="bg-surface px-4 py-4">
+      <dt className="text-[12px] font-medium text-ink-2">{label}</dt>
+      <dd className={`mt-1 text-[19px] font-bold tabular-nums ${tone ?? 'text-ink'}`}>
         {value || DASH}
       </dd>
-      {sub ? <div className="mt-0.5 text-[11.5px] tabular-nums text-[#9aa7b6]">{sub}</div> : null}
+      {sub ? <div className="mt-0.5 text-[11.5px] tabular-nums text-ink-2">{sub}</div> : null}
     </div>
   );
 }

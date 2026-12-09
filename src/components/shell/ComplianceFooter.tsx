@@ -55,7 +55,7 @@ export function ComplianceFooter({
 
   return (
     <footer className="bd-wrap mt-7 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[13px] text-[#9aa7b6]">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[13px] text-ink-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="bd-num">{statusCopy}</span>
           {onRefresh ? (
@@ -63,7 +63,7 @@ export function ComplianceFooter({
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
-              className="inline-flex min-h-[44px] cursor-pointer items-center px-1 font-medium text-[#3ea6ff] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] cursor-pointer items-center px-1 font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-60"
             >
               {refreshing ? 'Refreshing…' : 'Refresh'}
             </button>
@@ -73,7 +73,7 @@ export function ComplianceFooter({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Link
             href="/docs"
-            className="inline-flex min-h-[44px] items-center px-1 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+            className="inline-flex min-h-[44px] items-center px-1 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink"
           >
             Docs
           </Link>
@@ -82,11 +82,11 @@ export function ComplianceFooter({
               type="button"
               onClick={onOpenLedger}
               aria-haspopup="dialog"
-              className="bd-num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-1 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+              className="bd-num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-1 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink"
             >
               <span>API Ledger</span>
               {typeof ledgerCount === 'number' && ledgerCount > 0 ? (
-                <span className="rounded-full border border-[#1f2733] bg-[#121821] px-2 py-0.5 text-[11px] font-semibold text-[#e8edf3]">
+                <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink">
                   {ledgerCount.toLocaleString('en-US')}
                 </span>
               ) : null}
@@ -95,39 +95,43 @@ export function ComplianceFooter({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#1f2733] pt-3 text-[12px] leading-relaxed text-[#9aa7b6]">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-[12px] leading-relaxed text-ink-2">
         <a
           href={`${COINGECKO_ATTRIBUTION_URL}?utm_source=basisdesk&utm_medium=referral`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-[28px] items-center gap-2 text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+          className="inline-flex min-h-[28px] items-center gap-2 text-ink-2 transition-colors hover:text-ink"
         >
           <span>Data provided by</span>
-          <Image
-            src="/brands/coingecko-api-dark.svg"
-            alt="CoinGecko API"
-            width={99}
-            height={18}
-            unoptimized
-            className="h-[18px] w-auto shrink-0"
-          />
+          <span className="bd-brand-badge">
+            <Image
+              src="/brands/coingecko-api-dark.svg"
+              alt="CoinGecko API"
+              width={99}
+              height={18}
+              unoptimized
+              className="h-[18px] w-auto shrink-0"
+            />
+          </span>
         </a>
         <span aria-hidden="true">·</span>
         <a
           href={`${GECKOTERMINAL_URL}?utm_source=basisdesk&utm_medium=referral`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-[28px] items-center gap-2 text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+          className="inline-flex min-h-[28px] items-center gap-2 text-ink-2 transition-colors hover:text-ink"
         >
           <span>On-chain data provided by</span>
-          <Image
-            src="/brands/geckoterminal-dark.svg"
-            alt="GeckoTerminal"
-            width={94}
-            height={18}
-            unoptimized
-            className="h-[18px] w-auto shrink-0"
-          />
+          <span className="bd-brand-badge">
+            <Image
+              src="/brands/geckoterminal-dark.svg"
+              alt="GeckoTerminal"
+              width={94}
+              height={18}
+              unoptimized
+              className="h-[18px] w-auto shrink-0"
+            />
+          </span>
         </a>
         <span aria-hidden="true">·</span>
         <span>{BASISDESK_COMPUTED_DISCLAIMER}</span>

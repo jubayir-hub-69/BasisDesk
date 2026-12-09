@@ -46,15 +46,15 @@ export function StaleBanner({
     <div
       role="status"
       aria-live="polite"
-      className={`border-b border-[#fbbf24]/30 bg-[#241d0c] text-[#fcd679] ${className}`}
+      className={`border-b border-warn/30 bg-warn-bg text-warn-ink ${className}`}
     >
       <div className="bd-wrap flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-[13px]">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#fbbf24]">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-warn">
             <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
             {sourceLabel}
           </span>
-          <span className="bd-num text-[#fcd679]">{detailText}</span>
+          <span className="bd-num text-warn-ink">{detailText}</span>
         </div>
 
         {onRefresh ? (
@@ -62,7 +62,7 @@ export function StaleBanner({
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#fbbf24]/40 bg-[#0b0f14]/50 px-3 text-[13px] font-semibold text-[#fcd679] transition-colors hover:border-[#fbbf24] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-warn/40 bg-canvas/50 px-3 text-[13px] font-semibold text-warn-ink transition-colors hover:border-warn hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw size={13} className={refreshing ? 'bd-spin' : ''} aria-hidden="true" />
             {refreshing ? 'Refreshing…' : 'Refresh'}

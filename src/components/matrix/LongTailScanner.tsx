@@ -32,9 +32,9 @@ function formatCompactUsd(value: number | null | undefined): string {
 
 function signedColor(value: number | null): string {
   if (value === null || !Number.isFinite(value) || Math.abs(value) < 1e-12) {
-    return 'text-[#9aa7b6]';
+    return 'text-ink-2';
   }
-  return value > 0 ? 'text-[#34d399]' : 'text-[#fbbf24]';
+  return value > 0 ? 'text-good' : 'text-warn';
 }
 
 export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerProps) {
@@ -78,15 +78,15 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
       className="bd-wrap mt-6"
     >
       <div className="bd-card overflow-hidden">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1f2733] p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line p-5 sm:p-6">
           <div>
-            <div className="text-[12px] font-semibold tracking-[0.08em] text-[#3ea6ff]">
+            <div className="text-[12px] font-semibold tracking-[0.08em] text-accent">
               TIER-1 + TIER-2 UNIVERSE · COINGECKO MEGAFILTER + HYPERLIQUID
             </div>
-            <h2 className="m-0 mt-1 text-[20px] font-bold text-[#e8edf3]">
+            <h2 className="m-0 mt-1 text-[20px] font-bold text-ink">
               Long-Tail Solana Perp Scanner ({entries.length} markets)
             </h2>
-            <p className="m-0 mt-1 max-w-[74ch] text-[14px] text-[#9aa7b6]">
+            <p className="m-0 mt-1 max-w-[74ch] text-[14px] text-ink-2">
               Screens all {entries.length} active Solana SPL perpetual markets with zero extra
               background Jupiter calls. Top {counts.deep} assets carry precomputed $1k–$50k quotes;
               all {counts.longTail} additional long-tail assets hydrate live Jupiter quotes and
@@ -106,7 +106,7 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f2733] bg-[#0b0f14] px-5 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-5 py-3 sm:px-6">
           <div className="bd-seg" role="group" aria-label="Filter scanner markets">
             {(
               [
@@ -127,7 +127,7 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
               </button>
             ))}
           </div>
-          <span className="bd-num text-[12px] text-[#9aa7b6]">
+          <span className="bd-num text-[12px] text-ink-2">
             Showing {filtered.length} of {entries.length} verified SPL markets · Computed by
             BasisDesk · not CoinGecko
           </span>
@@ -164,18 +164,18 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
                 <tr key={row.symbol}>
                   <th scope="row" className="whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[14px] font-bold text-[#e8edf3]">{row.symbol}</span>
-                      <span className="text-[12px] text-[#9aa7b6]">{row.name}</span>
+                      <span className="text-[14px] font-bold text-ink">{row.symbol}</span>
+                      <span className="text-[12px] text-ink-2">{row.name}</span>
                     </div>
                   </th>
                   <td className="whitespace-nowrap">
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
                         row.tier === 'core'
-                          ? 'bg-[#1b2a3d] text-[#3ea6ff]'
+                          ? 'bg-raised text-accent'
                           : row.tier === 'deep_long_tail'
-                            ? 'bg-[#0f2a22] text-[#34d399]'
-                            : 'bg-[#0b0f14] text-[#9aa7b6] ring-1 ring-[#1f2733]'
+                            ? 'bg-good-bg text-good'
+                            : 'bg-canvas text-ink-2 ring-1 ring-line'
                       }`}
                     >
                       {row.tier === 'core'
@@ -186,10 +186,10 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
                     </span>
                   </td>
                   <td className="bd-num whitespace-nowrap">
-                    <div className="text-[13px] font-medium text-[#e8edf3]">
+                    <div className="text-[13px] font-medium text-ink">
                       {formatPrice(row.spotMidPrice)}
                     </div>
-                    <div className="text-[11px] text-[#9aa7b6]">
+                    <div className="text-[11px] text-ink-2">
                       Perp {formatPrice(row.perpMarkPrice)} ·{' '}
                       <span className={signedColor(row.basisBps)}>
                         {formatBps(row.basisBps, { signed: true })}
@@ -202,19 +202,19 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
                   <td className={`bd-num whitespace-nowrap font-medium ${signedColor(row.trailing7dFundingApr)}`}>
                     {row.trailing7dFundingApr !== null ? formatApr(row.trailing7dFundingApr) : EM_DASH}
                   </td>
-                  <td className="bd-num whitespace-nowrap font-medium text-[#e8edf3]">
+                  <td className="bd-num whitespace-nowrap font-medium text-ink">
                     {formatCompactUsd(row.openInterestUsd)}
                   </td>
                   <td
                     className={`bd-num whitespace-nowrap ${
                       row.oiChange24hPct !== null && row.oiChange24hPct > 25
-                        ? 'font-semibold text-[#fbbf24]'
-                        : 'text-[#9aa7b6]'
+                        ? 'font-semibold text-warn'
+                        : 'text-ink-2'
                     }`}
                   >
                     {formatPctPoints(row.oiChange24hPct, { digits: 1, signed: true })}
                   </td>
-                  <td className="bd-num whitespace-nowrap text-[#9aa7b6]">
+                  <td className="bd-num whitespace-nowrap text-ink-2">
                     {formatCompactUsd(row.dayNotionalVolumeUsd)}
                   </td>
                   <td className="whitespace-nowrap">
@@ -225,7 +225,7 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
                           showComputedTag={false}
                         />
                       ) : (
-                        <span className="text-[12px] text-[#9aa7b6]">
+                        <span className="text-[12px] text-ink-2">
                           {row.liveFundingApr !== null && row.liveFundingApr > 0
                             ? 'Positive live carry'
                             : 'Negative live carry'}
@@ -235,8 +235,8 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
                             row.spotRiskFlagged
-                              ? 'bg-[#241d0c] text-[#fcd679]'
-                              : 'bg-[#0f2a22] text-[#34d399]'
+                              ? 'bg-warn-bg text-warn-ink'
+                              : 'bg-good-bg text-good'
                           }`}
                           title="GeckoTerminal GT Score (BasisDesk Spot Safety Gate threshold >= 60)"
                         >
@@ -253,7 +253,7 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
                   <td className="whitespace-nowrap text-right">
                     <Link
                       href={`/asset/${row.symbol}?size=${sizeUsd}&leverage=${leverage}`}
-                      className="inline-flex min-h-[36px] items-center rounded-[8px] border border-[#2a3647] px-3 text-[12.5px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]"
+                      className="inline-flex min-h-[36px] items-center rounded-[8px] border border-line-strong px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised"
                     >
                       {row.hasDeepQuotes ? 'Inspect' : 'Quote live'}
                     </Link>

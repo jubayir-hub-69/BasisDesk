@@ -69,10 +69,10 @@ export function MatrixControls({
     <section aria-label="Set up your trade" className="bd-wrap mt-8">
       <div className="bd-card p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">1 · Set up your trade</h2>
+          <h2 className="m-0 text-[20px] font-bold text-ink">1 · Set up your trade</h2>
           <span className="bd-lbl bd-num">
             Capital needed:{' '}
-            <strong className="font-bold text-[#e8edf3]">
+            <strong className="font-bold text-ink">
               {formatUsd(capitalRequiredUsd, { digits: 0 })}
             </strong>{' '}
             ({formatSizeLabel(sizeUsd)} in {featuredSymbol} +{' '}
@@ -89,7 +89,7 @@ export function MatrixControls({
                 <button
                   type="button"
                   onClick={onPrefillFromWallet}
-                  className="cursor-pointer text-[13px] font-medium text-[#3ea6ff] hover:underline"
+                  className="cursor-pointer text-[13px] font-medium text-accent hover:underline"
                   title={
                     walletUsdcBalance !== null
                       ? `Prefill from connected wallet (${formatUsd(walletUsdcBalance)} USDC)`
@@ -154,7 +154,7 @@ export function MatrixControls({
             type="button"
             onClick={() => setShowAdvanced((open) => !open)}
             aria-expanded={showAdvanced}
-            className="inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-medium text-[#3ea6ff] hover:underline"
+            className="inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-medium text-accent hover:underline"
           >
             {showAdvanced
               ? 'Hide advanced controls'
@@ -162,7 +162,7 @@ export function MatrixControls({
           </button>
 
           {showAdvanced ? (
-            <div className="mt-2 flex flex-wrap items-end gap-5 border-t border-[#1f2733] pt-4">
+            <div className="mt-2 flex flex-wrap items-end gap-5 border-t border-line pt-4">
               {onHurdleRateChange ? (
                 <div className="flex flex-col gap-1.5">
                   <div className="bd-lbl">Minimum annualized RoC hurdle (USDC benchmark)</div>
@@ -188,7 +188,7 @@ export function MatrixControls({
                 <div className="relative flex items-center">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3 text-[15px] text-[#9aa7b6]"
+                    className="pointer-events-none absolute left-3 text-[15px] text-ink-2"
                   >
                     $
                   </span>
@@ -218,7 +218,7 @@ export function MatrixControls({
               ) : null}
 
               {!fixedCostValid ? (
-                <p className="m-0 text-[13px] text-[#fbbf24]">
+                <p className="m-0 text-[13px] text-warn">
                   Enter zero or a positive dollar amount.
                 </p>
               ) : (

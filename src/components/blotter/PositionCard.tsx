@@ -99,51 +99,51 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
       : null;
 
   const liqWarn = isNum(distToLiqPct) && distToLiqPct <= 15;
-  const liqBarTone = liqWarn ? 'bg-[#fbbf24]' : 'bg-[#34d399]';
-  const liqTextTone = liqWarn ? 'text-[#fbbf24]' : 'text-[#34d399]';
+  const liqBarTone = liqWarn ? 'bg-warn' : 'bg-good';
+  const liqTextTone = liqWarn ? 'text-warn' : 'text-good';
 
   return (
-    <article className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
+    <article className="overflow-hidden rounded-[14px] border border-line bg-surface">
       {/* Top identity & primary profit strip */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1f2733] px-6 py-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href={`/asset/${position.asset}`}
-              className="group inline-flex items-center gap-1 text-[18px] font-bold tracking-[-0.01em] text-[#e8edf3] transition-colors hover:text-[#3ea6ff]"
+              className="group inline-flex items-center gap-1 text-[18px] font-bold tracking-[-0.01em] text-ink transition-colors hover:text-accent"
             >
               {position.asset}
               <ArrowUpRight
                 size={15}
-                className="text-[#9aa7b6] transition-colors group-hover:text-[#3ea6ff]"
+                className="text-ink-2 transition-colors group-hover:text-accent"
                 aria-hidden="true"
               />
             </Link>
-            <span className="text-[16px] font-semibold tabular-nums text-[#e8edf3]">
+            <span className="text-[16px] font-semibold tabular-nums text-ink">
               {fmtUsd(position.sizeUsd, 0)}
             </span>
-            <span className="rounded-[7px] border border-[#1f2733] bg-[#0b0f14] px-2 py-0.5 text-[13px] font-semibold tabular-nums text-[#9aa7b6]">
+            <span className="rounded-[7px] border border-line bg-canvas px-2 py-0.5 text-[13px] font-semibold tabular-nums text-ink-2">
               {position.leverage}x
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[12px] font-semibold ${
                 isOpen
-                  ? 'bg-[#0f2a22] text-[#34d399]'
-                  : 'bg-[#1b2a3d] text-[#9aa7b6]'
+                  ? 'bg-good-bg text-good'
+                  : 'bg-raised text-ink-2'
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${isOpen ? 'bg-[#34d399]' : 'bg-[#9aa7b6]'}`}
+                className={`h-2 w-2 rounded-full ${isOpen ? 'bg-good' : 'bg-ink-2'}`}
                 aria-hidden="true"
               />
               {isOpen ? 'Open' : 'Closed & reconciled'}
             </span>
-            <span className="hidden rounded-full bg-[#1b2a3d] px-3 py-0.5 text-[12px] font-medium text-[#e8edf3] sm:inline-flex">
+            <span className="hidden rounded-full bg-raised px-3 py-0.5 text-[12px] font-medium text-ink sm:inline-flex">
               Perp leg: paper traded
             </span>
             {walletOwnerPubkey ? (
               <span
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2a22] px-3 py-0.5 text-[12px] font-medium tabular-nums text-[#34d399]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-good-bg px-3 py-0.5 text-[12px] font-medium tabular-nums text-good"
                 title={`Bound to Solana wallet ${walletOwnerPubkey}`}
               >
                 <Wallet size={12} aria-hidden="true" />
@@ -151,7 +151,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
               </span>
             ) : null}
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] tabular-nums text-[#9aa7b6]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] tabular-nums text-ink-2">
             <span>Opened {fmtUtcMinute(position.openedAt)}</span>
             {position.closedAt !== null && (
               <span>· Closed {fmtUtcMinute(position.closedAt)}</span>
@@ -161,7 +161,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
         </div>
 
         <div className="shrink-0 text-right">
-          <div className="text-[13px] font-medium text-[#9aa7b6]">
+          <div className="text-[13px] font-medium text-ink-2">
             {isOpen ? 'Est. total profit' : 'Realized profit'}
           </div>
           <div
@@ -173,13 +173,13 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
           </div>
           <div className={`mt-0.5 text-[13px] font-medium tabular-nums ${signTone(position.returnPct)}`}>
             {fmtSignedPct(position.returnPct, 2)}{' '}
-            <span className="text-[#9aa7b6]">on {fmtUsd(position.capitalRequiredUsd, 0)} capital</span>
+            <span className="text-ink-2">on {fmtUsd(position.capitalRequiredUsd, 0)} capital</span>
           </div>
         </div>
       </div>
 
       {/* Structured metrics grid */}
-      <dl className="grid grid-cols-2 gap-px bg-[#1f2733] sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-px bg-line sm:grid-cols-3 lg:grid-cols-6">
         <Cell
           label="Spot leg"
           primary={fmtPrice(position.markSpot)}
@@ -224,12 +224,12 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
 
       {/* Distance to liquidation bar (open positions) */}
       {isOpen && (
-        <div className="border-t border-[#1f2733] bg-[#0b0f14] px-6 py-3.5">
+        <div className="border-t border-line bg-canvas px-6 py-3.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#e8edf3]">
-              {liqWarn && <ShieldAlert size={14} className="text-[#fbbf24]" aria-hidden="true" />}
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+              {liqWarn && <ShieldAlert size={14} className="text-warn" aria-hidden="true" />}
               Distance to short liquidation
-              <span className="tabular-nums text-[#9aa7b6]">
+              <span className="tabular-nums text-ink-2">
                 (liq {fmtPrice(position.liquidationPrice)} · max rise{' '}
                 {isNum(liqRisePct) ? `+${fmtPct(liqRisePct, 1)}` : DASH})
               </span>
@@ -244,7 +244,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
           </div>
 
           <div
-            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#1f2733]"
+            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-line"
             role="meter"
             aria-label="Distance to liquidation headroom"
             aria-valuemin={0}
@@ -265,18 +265,18 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
       {actionError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 border-t border-[#1f2733] bg-[#241d0c] px-6 py-3 text-[13px] text-[#fcd679]"
+          className="flex items-start gap-2.5 border-t border-line bg-warn-bg px-6 py-3 text-[13px] text-warn-ink"
         >
-          <AlertCircle size={15} className="mt-0.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
+          <AlertCircle size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
           <span>{actionError}</span>
         </div>
       )}
 
       {/* Footer actions */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2733] px-6 py-4">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
         {isOpen ? (
           <>
-            <span className="text-[13px] text-[#9aa7b6]">
+            <span className="text-[13px] text-ink-2">
               {confirmingClose
                 ? 'Closing locks live exit prices, swap costs, and reconciles settled Hyperliquid funding.'
                 : 'Sync checks settled Hyperliquid hourly prints against your saved ledger.'}
@@ -286,7 +286,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
                 <>
                   <button
                     type="button"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#fbbf24] bg-[#241d0c] px-5 text-[14px] font-semibold text-[#fcd679] transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-warn bg-warn-bg px-5 text-[14px] font-semibold text-warn-ink transition-opacity hover:opacity-90 disabled:opacity-50"
                     onClick={() => void handleAction('close')}
                     disabled={busyAction !== null}
                   >
@@ -304,7 +304,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[14px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 disabled:opacity-50"
                     onClick={() => {
                       setConfirmingClose(false);
                       setActionError(null);
@@ -318,7 +318,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
                 <>
                   <button
                     type="button"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d]/50 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-transparent px-5 text-[14px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 disabled:opacity-50"
                     onClick={() => void handleAction('reconcile')}
                     disabled={busyAction !== null}
                   >
@@ -331,7 +331,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#2a3647] bg-transparent px-5 text-[14px] font-semibold text-[#e8edf3] transition-colors hover:border-[#fbbf24] hover:text-[#fcd679] disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[14px] font-semibold text-ink transition-colors hover:border-warn hover:text-warn-ink disabled:opacity-50"
                     onClick={() => {
                       setConfirmingClose(true);
                       setActionError(null);
@@ -345,9 +345,9 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
             </div>
           </>
         ) : (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 text-[13px] text-[#9aa7b6]">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#e8edf3]">
-              <CheckCircle2 size={14} className="text-[#34d399]" aria-hidden="true" />
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 text-[13px] text-ink-2">
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+              <CheckCircle2 size={14} className="text-good" aria-hidden="true" />
               Finalized &amp; reconciled against Hyperliquid funding prints
             </span>
             <span className="tabular-nums">
@@ -377,17 +377,17 @@ function Cell({
   deltaTone?: string;
 }) {
   return (
-    <div className="bg-[#121821] px-4 py-3.5">
-      <dt className="text-[12px] font-medium text-[#9aa7b6]">{label}</dt>
-      <dd className={`mt-1 text-[15px] font-semibold tabular-nums ${primaryTone ?? 'text-[#e8edf3]'}`}>
+    <div className="bg-surface px-4 py-3.5">
+      <dt className="text-[12px] font-medium text-ink-2">{label}</dt>
+      <dd className={`mt-1 text-[15px] font-semibold tabular-nums ${primaryTone ?? 'text-ink'}`}>
         {primary}
       </dd>
       {delta && (
-        <div className={`mt-0.5 text-[12px] font-medium tabular-nums ${deltaTone ?? 'text-[#9aa7b6]'}`}>
+        <div className={`mt-0.5 text-[12px] font-medium tabular-nums ${deltaTone ?? 'text-ink-2'}`}>
           {delta}
         </div>
       )}
-      {sub && <div className="mt-0.5 break-words text-[12px] leading-snug tabular-nums text-[#9aa7b6]">{sub}</div>}
+      {sub && <div className="mt-0.5 break-words text-[12px] leading-snug tabular-nums text-ink-2">{sub}</div>}
     </div>
   );
 }

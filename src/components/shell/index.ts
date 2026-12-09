@@ -27,4 +27,12 @@ export {
   type ReportFeedInput,
 } from './FeedStatus';
 export { useNow } from './useNow';
+export {
+  ThemeToggle,
+  useThemePreference,
+  applyThemePreference,
+  type ThemePreference,
+  type ResolvedTheme,
+  type ThemeToggleProps,
+} from './ThemeToggle';
 export * from './formatters';

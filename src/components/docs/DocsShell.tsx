@@ -4,6 +4,7 @@ import { ChevronDown, ExternalLink } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
 
 export interface DocsNavSection {
   id: string;
@@ -97,13 +98,13 @@ export function DocsShell({ children }: DocsShellProps) {
       <div
         ref={progressRef}
         aria-hidden="true"
-        className="bd-docs-progress pointer-events-none fixed left-0 top-[72px] z-30 h-[2px] w-full origin-left bg-[#3ea6ff]"
+        className="bd-docs-progress pointer-events-none fixed left-0 top-[72px] z-30 h-[2px] w-full origin-left bg-accent"
       />
 
       <div className="bd-wrap py-6 sm:py-8">
         {/* Mobile & Tablet Collapsible Jump-to-Section Bar */}
         <div className="mb-6 lg:hidden">
-          <div className="rounded-[12px] border border-[#1f2733] bg-[#121821]">
+          <div className="rounded-[12px] border border-line bg-surface">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -111,17 +112,17 @@ export function DocsShell({ children }: DocsShellProps) {
               className="flex min-h-[46px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left"
             >
               <div className="min-w-0">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.07em] text-[#9aa7b6]">
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
                   Jump to section
                 </span>
-                <span className="block truncate text-[14px] font-semibold text-[#e8edf3]">
+                <span className="block truncate text-[14px] font-semibold text-ink">
                   {currentSection.number} · {currentSection.title}
                 </span>
               </div>
               <ChevronDown
                 size={18}
                 aria-hidden="true"
-                className={`shrink-0 text-[#9aa7b6] transition-transform ${
+                className={`shrink-0 text-ink-2 transition-transform ${
                   mobileMenuOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -130,7 +131,7 @@ export function DocsShell({ children }: DocsShellProps) {
             {mobileMenuOpen ? (
               <nav
                 aria-label="Documentation sections"
-                className="border-t border-[#1f2733] p-2"
+                className="border-t border-line p-2"
               >
                 <ul className="space-y-1">
                   {DOCS_SECTIONS.map((sec) => {
@@ -145,11 +146,11 @@ export function DocsShell({ children }: DocsShellProps) {
                           }}
                           className={`flex min-h-[44px] items-center gap-2.5 rounded-[8px] px-3 text-[13px] transition-colors ${
                             active
-                              ? 'bg-[#1b2a3d] font-semibold text-[#e8edf3]'
-                              : 'font-medium text-[#9aa7b6] hover:bg-[#0b0f14] hover:text-[#e8edf3]'
+                              ? 'bg-raised font-semibold text-ink'
+                              : 'font-medium text-ink-2 hover:bg-canvas hover:text-ink'
                           }`}
                         >
-                          <span className="bd-num text-[11px] font-bold text-[#3ea6ff]">
+                          <span className="bd-num text-[11px] font-bold text-accent">
                             {sec.number}
                           </span>
                           <span>{sec.title}</span>
@@ -158,6 +159,9 @@ export function DocsShell({ children }: DocsShellProps) {
                     );
                   })}
                 </ul>
+                <div className="mt-2 border-t border-line px-2 pt-3 pb-1">
+                  <ThemeToggle variant="labeled" />
+                </div>
               </nav>
             ) : null}
           </div>
@@ -167,8 +171,8 @@ export function DocsShell({ children }: DocsShellProps) {
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
           {/* Sticky Desktop Left Sidebar */}
           <aside className="hidden lg:sticky lg:top-[96px] lg:block">
-            <div className="rounded-[12px] border border-[#1f2733] bg-[#121821] p-4">
-              <div className="flex items-center gap-3 border-b border-[#1f2733] pb-3.5">
+            <div className="rounded-[12px] border border-line bg-surface p-4">
+              <div className="flex items-center gap-3 border-b border-line pb-3.5">
                 <Image
                   src="/brand/basisdesk-logo-192.png"
                   alt="BasisDesk"
@@ -178,17 +182,17 @@ export function DocsShell({ children }: DocsShellProps) {
                   className="h-9 w-9 shrink-0 rounded-[9px] object-cover ring-1 ring-[#d4a373]/35"
                 />
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-bold text-[#e8edf3]">
+                  <div className="truncate text-[14px] font-bold text-ink">
                     BasisDesk Docs
                   </div>
-                  <div className="truncate text-[11px] font-medium text-[#9aa7b6]">
+                  <div className="truncate text-[11px] font-medium text-ink-2">
                     v2 · Solana Carry Desk
                   </div>
                 </div>
               </div>
 
               <nav aria-label="Documentation contents" className="mt-3">
-                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9aa7b6]">
+                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">
                   On This Page
                 </p>
                 <ul className="space-y-1">
@@ -202,11 +206,11 @@ export function DocsShell({ children }: DocsShellProps) {
                           aria-current={active ? 'location' : undefined}
                           className={`flex min-h-[38px] items-center gap-2.5 rounded-[8px] border-l-2 px-2.5 py-1.5 text-[13px] transition-colors ${
                             active
-                              ? 'border-[#3ea6ff] bg-[#1b2a3d]/80 font-semibold text-[#e8edf3]'
-                              : 'border-transparent font-medium text-[#9aa7b6] hover:bg-[#0b0f14]/70 hover:text-[#e8edf3]'
+                              ? 'border-accent bg-raised/80 font-semibold text-ink'
+                              : 'border-transparent font-medium text-ink-2 hover:bg-canvas/70 hover:text-ink'
                           }`}
                         >
-                          <span className="bd-num text-[11px] font-bold text-[#3ea6ff]">
+                          <span className="bd-num text-[11px] font-bold text-accent">
                             {sec.number}
                           </span>
                           <span className="truncate">{sec.shortTitle}</span>
@@ -217,8 +221,12 @@ export function DocsShell({ children }: DocsShellProps) {
                 </ul>
               </nav>
 
-              <div className="mt-4 border-t border-[#1f2733] pt-3.5">
-                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9aa7b6]">
+              <div className="mt-4 border-t border-line pt-3.5">
+                <ThemeToggle variant="labeled" />
+              </div>
+
+              <div className="mt-4 border-t border-line pt-3.5">
+                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">
                   Live App Shortcuts
                 </p>
                 <div className="space-y-1">
@@ -235,7 +243,7 @@ export function DocsShell({ children }: DocsShellProps) {
                         href={item.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-between rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium text-[#9aa7b6] transition-colors hover:bg-[#0b0f14] hover:text-[#3ea6ff]"
+                        className="flex items-center justify-between rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium text-ink-2 transition-colors hover:bg-canvas hover:text-accent"
                       >
                         <span className="truncate">{item.label}</span>
                         <ExternalLink size={12} className="shrink-0" aria-hidden="true" />
@@ -244,7 +252,7 @@ export function DocsShell({ children }: DocsShellProps) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className="flex items-center justify-between rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium text-[#9aa7b6] transition-colors hover:bg-[#0b0f14] hover:text-[#3ea6ff]"
+                        className="flex items-center justify-between rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium text-ink-2 transition-colors hover:bg-canvas hover:text-accent"
                       >
                         <span className="truncate">{item.label}</span>
                       </Link>

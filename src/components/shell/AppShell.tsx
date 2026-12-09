@@ -32,10 +32,10 @@ function ShellFrame({ children, walletSlot }: AppShellProps) {
   const isStale = feed.stale || feed.state === 'stale';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0b0f14] text-[#e8edf3]">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-[10px] focus:border focus:border-[#3ea6ff] focus:bg-[#121821] focus:px-4 focus:py-2 focus:text-[14px] focus:font-semibold focus:text-[#e8edf3]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-[10px] focus:border focus:border-accent focus:bg-surface focus:px-4 focus:py-2 focus:text-[14px] focus:font-semibold focus:text-ink"
       >
         Skip to content
       </a>

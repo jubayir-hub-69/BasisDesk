@@ -97,11 +97,11 @@ export function DecisionLogPanel() {
   };
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-[#1f2733] bg-[#121821]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f2733] px-6 py-4">
+    <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
         <div>
-          <h2 className="m-0 text-[18px] font-bold text-[#e8edf3]">Auditable Decision Log</h2>
-          <p className="mt-0.5 text-[13px] text-[#9aa7b6]">
+          <h2 className="m-0 text-[18px] font-bold text-ink">Auditable Decision Log</h2>
+          <p className="mt-0.5 text-[13px] text-ink-2">
             Deterministic verdict snapshots logged on every paper trade open/close or manual save ·
             Computed by BasisDesk · not CoinGecko.
           </p>
@@ -112,24 +112,24 @@ export function DecisionLogPanel() {
             type="button"
             onClick={() => void handleDownload('csv')}
             disabled={rows.length === 0}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#2a3647] bg-[#0b0f14] px-3.5 text-[13px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-line-strong bg-canvas px-3.5 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <FileSpreadsheet size={14} className="text-[#34d399]" aria-hidden="true" />
+            <FileSpreadsheet size={14} className="text-good" aria-hidden="true" />
             Export CSV
           </button>
           <button
             type="button"
             onClick={() => void handleDownload('jsonl')}
             disabled={rows.length === 0}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#2a3647] bg-[#0b0f14] px-3.5 text-[13px] font-semibold text-[#e8edf3] transition-colors hover:border-[#3ea6ff] hover:bg-[#1b2a3d] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-line-strong bg-canvas px-3.5 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <FileText size={14} className="text-[#3ea6ff]" aria-hidden="true" />
+            <FileText size={14} className="text-accent" aria-hidden="true" />
             Export JSONL
           </button>
           <button
             type="button"
             onClick={() => setTick((t) => t + 1)}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#2a3647] px-3 text-[13px] font-medium text-[#9aa7b6] hover:border-[#3ea6ff] hover:text-[#e8edf3]"
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-line-strong px-3 text-[13px] font-medium text-ink-2 hover:border-accent hover:text-ink"
             aria-label="Refresh decision log"
           >
             <RefreshCw size={13} aria-hidden="true" />
@@ -144,12 +144,12 @@ export function DecisionLogPanel() {
           <div className="bd-skeleton h-10 w-full" />
         </div>
       ) : error ? (
-        <div className="p-6 text-[14px] text-[#fcd679]">{error}</div>
+        <div className="p-6 text-[14px] text-warn-ink">{error}</div>
       ) : rows.length === 0 ? (
         <div className="px-6 py-12 text-center">
-          <Download size={22} className="mx-auto text-[#9aa7b6]" aria-hidden="true" />
-          <p className="mt-3 text-[16px] font-semibold text-[#e8edf3]">No decisions logged yet</p>
-          <p className="mx-auto mt-1 max-w-md text-[13.5px] text-[#9aa7b6]">
+          <Download size={22} className="mx-auto text-ink-2" aria-hidden="true" />
+          <p className="mt-3 text-[16px] font-semibold text-ink">No decisions logged yet</p>
+          <p className="mx-auto mt-1 max-w-md text-[13.5px] text-ink-2">
             Open or close a paper position, or click &ldquo;Log decision&rdquo; from the Carry
             Matrix or any Asset Breakdown page to record a timestamped, exportable audit snapshot.
           </p>
@@ -171,19 +171,19 @@ export function DecisionLogPanel() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="bd-num whitespace-nowrap text-[12.5px] text-[#9aa7b6]">
+                  <td className="bd-num whitespace-nowrap text-[12.5px] text-ink-2">
                     {fmtUtcMinute(row.ts)}
                   </td>
                   <td className="whitespace-nowrap">
-                    <span className="rounded-full bg-[#0b0f14] px-2.5 py-0.5 text-[11.5px] font-medium text-[#e8edf3] ring-1 ring-[#1f2733]">
+                    <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11.5px] font-medium text-ink ring-1 ring-line">
                       {actionLabel(row.action)}
                     </span>
                   </td>
                   <td className="bd-num whitespace-nowrap">
-                    <div className="font-semibold text-[#e8edf3]">
+                    <div className="font-semibold text-ink">
                       {row.asset} · {formatUsd(row.sizeUsd, { digits: 0 })}
                     </div>
-                    <div className="text-[11.5px] text-[#9aa7b6]">
+                    <div className="text-[11.5px] text-ink-2">
                       {row.leverage}x · {row.horizonDays}d hold
                     </div>
                   </td>
@@ -198,22 +198,22 @@ export function DecisionLogPanel() {
                     ) : (
                       <div>
                         <span className="bd-pill tone-neutral !text-[11.5px]">{row.verdict}</span>
-                        <div className="mt-1 text-[12px] text-[#9aa7b6]">{row.ruleFired}</div>
+                        <div className="mt-1 text-[12px] text-ink-2">{row.ruleFired}</div>
                       </div>
                     )}
                   </td>
                   <td className="bd-num whitespace-nowrap">
-                    <div className="font-medium text-[#e8edf3]">
+                    <div className="font-medium text-ink">
                       {row.apr7d !== null ? formatApr(row.apr7d) : DASH}
                     </div>
-                    <div className="text-[11.5px] text-[#9aa7b6]">
+                    <div className="text-[11.5px] text-ink-2">
                       live {row.aprLive !== null ? formatApr(row.aprLive) : DASH}
                     </div>
                   </td>
-                  <td className="bd-num whitespace-nowrap text-[#e8edf3]">
+                  <td className="bd-num whitespace-nowrap text-ink">
                     {row.frictionBps !== null ? formatBps(row.frictionBps) : DASH}
                   </td>
-                  <td className="bd-num whitespace-nowrap text-[12px] text-[#9aa7b6]">
+                  <td className="bd-num whitespace-nowrap text-[12px] text-ink-2">
                     <div>GT {row.gtScore !== null ? row.gtScore.toFixed(0) : DASH}</div>
                     <div>
                       Liq{' '}

@@ -451,13 +451,13 @@ export function CarryMatrixView() {
     <main className="pb-4">
       {/* Hero */}
       <section className="bd-wrap pt-10 sm:pt-12">
-        <div className="text-[12px] font-semibold tracking-[0.08em] text-[#3ea6ff]">
+        <div className="text-[12px] font-semibold tracking-[0.08em] text-accent">
           SOLANA CARRY DESK
         </div>
-        <h1 className="mb-3 mt-2.5 max-w-[760px] text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-[#e8edf3] sm:text-[40px]">
+        <h1 className="mb-3 mt-2.5 max-w-[760px] text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[40px]">
           Is a Solana carry trade worth it right now?
         </h1>
-        <p className="m-0 max-w-[740px] text-[17px] leading-[1.5] text-[#9aa7b6]">
+        <p className="m-0 max-w-[740px] text-[17px] leading-[1.5] text-ink-2">
           Hold spot Solana SPL tokens and short the matching perpetual on Hyperliquid to earn the
           funding rate. BasisDesk screens 27 Solana-ecosystem perps via CoinGecko and computes exact
           net profit after real Jupiter Swap V2 quotes, Hyperliquid L2 depth, and on-chain safety gates.
@@ -530,7 +530,7 @@ export function CarryMatrixView() {
                 <div className="bd-skeleton h-11 w-40" />
               </div>
             </div>
-            <div className="flex flex-col justify-center gap-6 border-t border-[#1f2733] p-6 sm:p-7 lg:border-l lg:border-t-0">
+            <div className="flex flex-col justify-center gap-6 border-t border-line p-6 sm:p-7 lg:border-l lg:border-t-0">
               <div className="bd-skeleton h-12 w-44" />
               <div className="bd-skeleton h-12 w-48" />
               <div className="bd-skeleton h-12 w-40" />
@@ -538,11 +538,11 @@ export function CarryMatrixView() {
           </div>
         ) : state.status === 'cold' ? (
           <div role="status" className="bd-card p-6 sm:p-7">
-            <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
-            <p className="mb-2 mt-4 text-[22px] font-bold text-[#e8edf3]">
+            <h2 className="m-0 text-[20px] font-bold text-ink">2 · Your result</h2>
+            <p className="mb-2 mt-4 text-[22px] font-bold text-ink">
               Live data is not ready yet
             </p>
-            <p className="m-0 max-w-[64ch] text-[15px] text-[#9aa7b6]">
+            <p className="m-0 max-w-[64ch] text-[15px] text-ink-2">
               BasisDesk never displays sample or placeholder market numbers. The collector has not
               saved its first live snapshot yet ({state.message}).
             </p>
@@ -560,8 +560,8 @@ export function CarryMatrixView() {
           </div>
         ) : state.status === 'error' ? (
           <div role="alert" className="bd-card p-6 sm:p-7">
-            <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
-            <div className="mt-4 rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]">
+            <h2 className="m-0 text-[20px] font-bold text-ink">2 · Your result</h2>
+            <div className="mt-4 rounded-[10px] bg-warn-bg px-4 py-3.5 text-[14px] text-warn-ink">
               <strong className="font-bold">Could not load live carry data:</strong> {state.message}
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -581,12 +581,12 @@ export function CarryMatrixView() {
             {/* Left column */}
             <div className="p-6 sm:p-7">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="m-0 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
+                <h2 className="m-0 text-[20px] font-bold text-ink">2 · Your result</h2>
                 {selectedSymbol !== null && bestViableRow && selectedSymbol !== bestViableRow.symbol ? (
                   <button
                     type="button"
                     onClick={() => setSelectedSymbol(null)}
-                    className="cursor-pointer text-[13px] font-medium text-[#3ea6ff] hover:underline"
+                    className="cursor-pointer text-[13px] font-medium text-accent hover:underline"
                   >
                     Back to best viable ({bestViableRow.symbol})
                   </button>
@@ -594,9 +594,9 @@ export function CarryMatrixView() {
               </div>
 
               <div className="flex flex-wrap items-start gap-3">
-                <span className="pt-0.5 text-[18px] font-bold text-[#e8edf3]">
+                <span className="pt-0.5 text-[18px] font-bold text-ink">
                   {resultRow.symbol}{' '}
-                  <span className="font-normal text-[#9aa7b6]">
+                  <span className="font-normal text-ink-2">
                     {ASSET_REGISTRY[resultRow.symbol].name}
                   </span>
                 </span>
@@ -610,16 +610,16 @@ export function CarryMatrixView() {
               <div
                 className={`bd-num mt-[18px] text-[44px] font-bold leading-[1.1] tracking-[-0.02em] sm:text-[52px] ${
                   resultRow.netCarryUsd === null
-                    ? 'text-[#9aa7b6]'
+                    ? 'text-ink-2'
                     : resultRow.netCarryUsd >= 0
-                      ? 'text-[#34d399]'
-                      : 'text-[#fbbf24]'
+                      ? 'text-good'
+                      : 'text-warn'
                 }`}
               >
                 {formatUsd(resultRow.netCarryUsd, { signed: true })}
               </div>
 
-              <div className="bd-num mt-1.5 text-[16px] text-[#9aa7b6]">
+              <div className="bd-num mt-1.5 text-[16px] text-ink-2">
                 {resultRow.netCarryUsd !== null ? (
                   <>
                     {resultRow.netCarryUsd >= 0 ? 'profit' : 'net'} over {horizonDays} days ·{' '}
@@ -635,14 +635,14 @@ export function CarryMatrixView() {
               </div>
 
               {showHeadsUp ? (
-                <div className="bd-num mt-[22px] rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]">
+                <div className="bd-num mt-[22px] rounded-[10px] bg-warn-bg px-4 py-3.5 text-[14px] text-warn-ink">
                   <strong className="font-bold">Heads up:</strong> funding right now is{' '}
                   {formatApr(resultRow.currentFundingApr)} a year, below its 7-day average of{' '}
                   {formatApr(resultRow.trailing7dFundingApr)}. Your profit depends on it staying
                   positive.
                 </div>
               ) : resultRow.verdictLabel !== 'VIABLE CARRY' ? (
-                <div className="bd-num mt-[22px] rounded-[10px] bg-[#241d0c] px-4 py-3.5 text-[14px] text-[#fcd679]">
+                <div className="bd-num mt-[22px] rounded-[10px] bg-warn-bg px-4 py-3.5 text-[14px] text-warn-ink">
                   <strong className="font-bold">Why not viable:</strong> {resultRow.ruleFired}.
                 </div>
               ) : null}
@@ -707,10 +707,10 @@ export function CarryMatrixView() {
             </div>
 
             {/* Right column */}
-            <div className="flex flex-col justify-center gap-[22px] border-t border-[#1f2733] p-6 sm:p-7 lg:border-l lg:border-t-0">
+            <div className="flex flex-col justify-center gap-[22px] border-t border-line p-6 sm:p-7 lg:border-l lg:border-t-0">
               <div>
                 <div className="bd-lbl">Breaks even in</div>
-                <div className="bd-num text-[24px] font-bold text-[#e8edf3]">
+                <div className="bd-num text-[24px] font-bold text-ink">
                   {resultRow.breakevenDays !== null
                     ? `${resultRow.breakevenDays.toFixed(1)} days`
                     : EM_DASH}
@@ -726,7 +726,7 @@ export function CarryMatrixView() {
 
               <div>
                 <div className="bd-lbl">Trading costs (one-off)</div>
-                <div className="bd-num text-[24px] font-bold text-[#e8edf3]">
+                <div className="bd-num text-[24px] font-bold text-ink">
                   {formatUsd(resultRow.totalFrictionUsd)}
                 </div>
                 <div className="bd-lbl bd-num">
@@ -739,8 +739,8 @@ export function CarryMatrixView() {
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         resultRow.perpSlippageSource === 'orderbook'
-                          ? 'bg-[#0f2a22] text-[#34d399]'
-                          : 'bg-[#241d0c] text-[#fcd679]'
+                          ? 'bg-good-bg text-good'
+                          : 'bg-warn-bg text-warn-ink'
                       }`}
                     >
                       Perp slippage:{' '}
@@ -756,7 +756,7 @@ export function CarryMatrixView() {
 
               <div>
                 <div className="bd-lbl">Short is liquidated if {resultRow.symbol} rises</div>
-                <div className="bd-num text-[24px] font-bold text-[#e8edf3]">
+                <div className="bd-num text-[24px] font-bold text-ink">
                   {formatPctPoints(resultRow.liquidationRisePct, { digits: 1, signed: true })}
                 </div>
                 <div className="bd-lbl bd-num">at {leverage}x leverage</div>
@@ -766,15 +766,15 @@ export function CarryMatrixView() {
         ) : (
           /* Calm empty-result state when no tracked asset qualifies as VIABLE CARRY */
           <div className="bd-card p-6 sm:p-7">
-            <h2 className="m-0 mb-3 text-[20px] font-bold text-[#e8edf3]">2 · Your result</h2>
-            <p className="m-0 text-[22px] font-bold text-[#e8edf3]">
+            <h2 className="m-0 mb-3 text-[20px] font-bold text-ink">2 · Your result</h2>
+            <p className="m-0 text-[22px] font-bold text-ink">
               No carry trade qualifies right now
             </p>
             {closestRow ? (
               <div className="mt-3 flex flex-wrap items-start gap-3">
-                <span className="pt-0.5 text-[15px] font-semibold text-[#e8edf3]">
+                <span className="pt-0.5 text-[15px] font-semibold text-ink">
                   Closest asset: {closestRow.symbol}{' '}
-                  <span className="font-normal text-[#9aa7b6]">
+                  <span className="font-normal text-ink-2">
                     {ASSET_REGISTRY[closestRow.symbol].name}
                   </span>
                 </span>
@@ -785,7 +785,7 @@ export function CarryMatrixView() {
                 />
               </div>
             ) : (
-              <p className="bd-num mb-0 mt-2 max-w-[66ch] text-[15px] text-[#9aa7b6]">
+              <p className="bd-num mb-0 mt-2 max-w-[66ch] text-[15px] text-ink-2">
                 None of the tracked assets currently have positive 7-day carry that clears trading
                 costs within 14 days.
               </p>
@@ -818,18 +818,18 @@ export function CarryMatrixView() {
       {state.status === 'ready' ? (
         <section aria-label="Under the hood" className="bd-wrap mt-6">
           <div className="bd-card p-5 sm:p-6">
-            <h2 className="m-0 mb-4 text-[16px] font-semibold text-[#9aa7b6]">Under the hood</h2>
+            <h2 className="m-0 mb-4 text-[16px] font-semibold text-ink-2">Under the hood</h2>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
               <div>
                 <div className="bd-lbl">Spot price ({featuredSymbol})</div>
-                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                <div className="bd-num text-[18px] font-semibold text-ink">
                   {formatPrice(underHoodRow?.asset?.spotMidPrice)}
                 </div>
               </div>
               <div>
                 <div className="bd-lbl">Perp price ({featuredSymbol})</div>
-                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                <div className="bd-num text-[18px] font-semibold text-ink">
                   {formatPrice(underHoodRow?.asset?.perpMarkPrice)}
                 </div>
               </div>
@@ -838,10 +838,10 @@ export function CarryMatrixView() {
                 <div
                   className={`bd-num text-[18px] font-semibold ${
                     underHoodRow?.asset?.basisBps == null
-                      ? 'text-[#9aa7b6]'
+                      ? 'text-ink-2'
                       : underHoodRow.asset.basisBps >= 0
-                        ? 'text-[#34d399]'
-                        : 'text-[#fbbf24]'
+                        ? 'text-good'
+                        : 'text-warn'
                   }`}
                 >
                   {formatBps(underHoodRow?.asset?.basisBps, { signed: true })}
@@ -849,7 +849,7 @@ export function CarryMatrixView() {
               </div>
               <div>
                 <div className="bd-lbl">7-day avg funding</div>
-                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                <div className="bd-num text-[18px] font-semibold text-ink">
                   {underHoodRow?.trailing7dFundingApr != null
                     ? `${formatApr(underHoodRow.trailing7dFundingApr)} a year`
                     : EM_DASH}
@@ -857,26 +857,26 @@ export function CarryMatrixView() {
               </div>
               <div>
                 <div className="bd-lbl">Assets that work</div>
-                <div className="bd-num text-[18px] font-semibold text-[#e8edf3]">
+                <div className="bd-num text-[18px] font-semibold text-ink">
                   {viableCount} of {rows.length} tracked
                 </div>
               </div>
             </div>
 
-            <div className="mt-[18px] flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#1f2733] pt-2 text-[14px] text-[#9aa7b6]">
+            <div className="mt-[18px] flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-[14px] text-ink-2">
               <span>{buildUnderHoodSummary(rows, viableCount)}</span>
               <button
                 type="button"
                 onClick={() => setShowAllAssets((open) => !open)}
                 aria-expanded={showAllAssets}
-                className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#3ea6ff] hover:underline"
+                className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-accent hover:underline"
               >
                 {showAllAssets ? 'Hide all assets' : 'Show all assets'}
               </button>
             </div>
 
             {showAllAssets ? (
-              <div id="all-assets-matrix" className="mt-4 scroll-mt-24 border-t border-[#1f2733] pt-4">
+              <div id="all-assets-matrix" className="mt-4 scroll-mt-24 border-t border-line pt-4">
                 <MatrixTable
                   rows={rows}
                   sizeUsd={sizeUsd}
@@ -890,7 +890,7 @@ export function CarryMatrixView() {
                 />
 
                 {payload?.sourceTimestamps ? (
-                  <div className="bd-num mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#1f2733] pt-3 text-[12px] text-[#9aa7b6]">
+                  <div className="bd-num mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line pt-3 text-[12px] text-ink-2">
                     <span>Source timestamps:</span>
                     <span>CoinGecko {formatTimestampUtc(payload.sourceTimestamps.coingecko)}</span>
                     <span>Hyperliquid {formatTimestampUtc(payload.sourceTimestamps.hyperliquid)}</span>
