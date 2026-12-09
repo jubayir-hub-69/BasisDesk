@@ -151,16 +151,19 @@ export function LongTailScannerMotion() {
               <text x="69" y="29" textAnchor="middle" fill="#34d399" fontSize="10" fontWeight="700">
                 TIER 2 · 10 DEEP
               </text>
-              <text x="14" y="58" fill="#e8edf3" fontSize="13" fontWeight="700">
+              <text x="14" y="54" fill="#e8edf3" fontSize="12" fontWeight="700">
                 SOL · JUP · BONK · WIF
               </text>
-              <text x="14" y="76" fill="#34d399" fontSize="12" fontWeight="600">
-                PUMP · FART · GRASS · PYTH · JTO · MET
+              <text x="14" y="71" fill="#34d399" fontSize="10.5" fontWeight="600">
+                PUMP · FART · GRASS · PYTH
               </text>
-              <text x="14" y="106" fill="#9aa7b6" fontSize="11">
+              <text x="14" y="86" fill="#34d399" fontSize="10.5" fontWeight="600">
+                JTO · MET (6 Deep Long-Tail)
+              </text>
+              <text x="14" y="108" fill="#9aa7b6" fontSize="11">
                 60 Jupiter V2 quotes / 120s
               </text>
-              <text x="14" y="124" fill="#9aa7b6" fontSize="11">
+              <text x="14" y="125" fill="#9aa7b6" fontSize="11">
                 10 L2 books · 720h Turso history
               </text>
               <text x="14" y="142" fill="#34d399" fontSize="11" fontWeight="600">
@@ -215,7 +218,7 @@ export function LongTailScannerMotion() {
                   { label: 'Jupiter $1k/$10k/$50k (rl:jup)', w: 200, done: seg(timeSec, 12.1, 13.0) },
                   { label: 'Hyperliquid L2 + 720h History', w: 200, done: seg(timeSec, 12.5, 13.4) },
                   { label: 'CoinGecko On-Chain Safety Gate', w: 200, done: seg(timeSec, 12.9, 13.8) },
-                  { label: 'Cached Redis asset:ondemand:TRUMP (180s)', w: 200, done: seg(timeSec, 13.3, 14.3) },
+                  { label: 'Redis on-demand cache (180s TTL)', w: 200, done: seg(timeSec, 13.3, 14.3) },
                 ].map((item, idx) => {
                   const col = idx % 2;
                   const row = Math.floor(idx / 2);

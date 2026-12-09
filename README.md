@@ -1,6 +1,8 @@
 # BasisDesk — Solana Spot-Perp Carry Calculator & Paper Execution Desk
 
 > **Long Tail: A Solana Hackathon** — *Track 4: Trading & Financial Markets*
+>
+> **Live App:** https://basisdesk-theta.vercel.app/ · **Interactive Docs & 7 Motion Explainers:** https://basisdesk-theta.vercel.app/docs · **License:** [Apache-2.0](LICENSE)
 
 **BasisDesk** is an institutional-grade Solana cash-and-carry workbench screening **27 live Solana-ecosystem perpetual markets** — **10 Tier-2 deep-quoted assets** (`SOL`, `JUP`, `BONK`, `WIF`, `PUMP`, `FARTCOIN`, `GRASS`, `PYTH`, `JTO`, `MET`) with precomputed `$1k / $10k / $50k` Jupiter Swap V2 quotes, live Hyperliquid L2 order-book depth, 30-day historical funding backtests, and CoinGecko on-chain spot safety gates, plus **17 Tier-1 long-tail assets** (`TRUMP`, `PENGU`, `RENDER`, `MELANIA`, `W`, `GOAT`, `GRIFFAIN`, `POPCAT`, `PNUT`, `MOODENG`, `ME`, `BOME`, `TNSR`, `IO`, `LAYER`, `SPX`, `BIO`) hydrated live on-demand.
 
@@ -366,3 +368,9 @@ npm run lint      # ESLint checks
 - Solana spot execution quotes, optional non-custodial Mainnet spot swap routing, and Solana Actions / Blinks powered by [Jupiter Swap V2](https://jup.ag/).
 
 **Important Disclaimer:** All carry yields, friction breakdowns, breakeven horizons, liquidation stress estimates, Squeeze Radar indicators, Spot-Leg Safety Gates, 30-day Historical Backtests, and verdicts (`NO CARRY`, `SPOT RISK GATE`, `LOW LIQUIDITY`, `SQUEEZE DANGER`, `HIGH FRICTION`, `CAUTION · FLIPPING`, `BELOW HURDLE`, `VIABLE CARRY`) are **computed exclusively by BasisDesk** from public market data — **not by CoinGecko** — and are provided strictly for informational and educational purposes. Nothing in BasisDesk constitutes financial, investment, or trading advice. Perpetual legs in BasisDesk are paper-traded only; if you choose to sign a non-custodial Solana Mainnet spot swap through your own wallet or Blink, you are executing a real on-chain transaction at your own risk.
+
+---
+
+## License
+
+BasisDesk is released under the **Apache License 2.0**. See [LICENSE](LICENSE) for full terms.

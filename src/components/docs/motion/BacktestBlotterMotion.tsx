@@ -46,10 +46,10 @@ export function BacktestBlotterMotion() {
                 stroke={timeSec < 6.5 ? '#34d399' : '#1f2733'}
                 strokeOpacity={timeSec < 6.5 ? 0.75 : 1}
               />
-              <text x="18" y="28" fill="#9aa7b6" fontSize="11" fontWeight="600" letterSpacing="0.06em">
-                01 · 30-DAY HISTORICAL BACKTEST (720 TURSO PRINTS)
+              <text x="18" y="27" fill="#9aa7b6" fontSize="10.5" fontWeight="600" letterSpacing="0.05em">
+                01 · 30-DAY BACKTEST (720 TURSO PRINTS)
               </text>
-              <text x="446" y="28" textAnchor="end" fill="#34d399" fontSize="12" fontWeight="700">
+              <text x="446" y="27" textAnchor="end" fill="#34d399" fontSize="11.5" fontWeight="700">
                 {curveDraw > 0.65 ? 'Net +$19.32' : 'Recovering friction...'}
               </text>
 

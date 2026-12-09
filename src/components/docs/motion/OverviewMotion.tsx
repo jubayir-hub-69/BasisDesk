@@ -133,8 +133,8 @@ export function OverviewMotion() {
                 <text x="12" y="23" fill="#fcd679" fontSize="12" fontWeight="600">
                   SPL Mint Risk &amp; Live Flip
                 </text>
-                <text x="12" y="43" fill="#9aa7b6" fontSize="11">
-                  Whale concentration or negative funding
+                <text x="12" y="43" fill="#9aa7b6" fontSize="10.5">
+                  Whale risk or live negative funding
                 </text>
               </g>
 
@@ -247,17 +247,17 @@ export function OverviewMotion() {
               {/* Metric Rows */}
               {[
                 { k: 'Net 30d Profit', v: '+$39.95', tone: '#34d399', y: 102 },
-                { k: 'Round-Trip Friction', v: '$37.27 (37.3 bps)', tone: '#e8edf3', y: 148 },
-                { k: 'Breakeven Horizon', v: '12.6 days <= 14d', tone: '#3ea6ff', y: 194 },
-                { k: '2x Liq. Headroom', v: '+42.9% buffer', tone: '#34d399', y: 240 },
-                { k: 'Spot Safety Gate', v: 'PASSED (GT 87)', tone: '#34d399', y: 286 },
+                { k: 'RT Friction', v: '$37.27 (37.3 bps)', tone: '#e8edf3', y: 148 },
+                { k: 'Breakeven', v: '12.6d <= 14d', tone: '#3ea6ff', y: 194 },
+                { k: '2x Liq. Buffer', v: '+42.9% headroom', tone: '#34d399', y: 240 },
+                { k: 'Spot Safety', v: 'PASSED (GT 87)', tone: '#34d399', y: 286 },
               ].map((m) => (
                 <g key={m.k} transform={`translate(20, ${m.y})`} opacity={s3Card}>
                   <rect width="212" height="36" rx="7" fill="#0b0f14" stroke="#1f2733" />
-                  <text x="12" y="22" fill="#9aa7b6" fontSize="11">
+                  <text x="10" y="22" fill="#9aa7b6" fontSize="10.5">
                     {m.k}
                   </text>
-                  <text x="200" y="22" textAnchor="end" fill={m.tone} fontSize="12" fontWeight="700">
+                  <text x="202" y="22" textAnchor="end" fill={m.tone} fontSize="11" fontWeight="700">
                     {m.v}
                   </text>
                 </g>
