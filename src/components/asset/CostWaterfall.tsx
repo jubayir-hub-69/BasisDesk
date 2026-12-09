@@ -20,6 +20,76 @@ interface CostWaterfallProps {
   scenario: Scenario;
 }
 
+/**
+ * Computes 1-decimal percentage shares (in `[0..100]`) that always sum to `100.0%`
+ * when total > 0 while preserving symmetry when two legs (e.g. buy & sell) have identical USD costs.
+ */
+export function computeBalancedPercentageShares(values: readonly number[]): number[] {
+  const sanitized = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
+  const total = sanitized.reduce((acc, v) => acc + v, 0);
+  if (total <= 0) {
+    return sanitized.map(() => 0);
+  }
+
+  const exactTenths = sanitized.map((v) => (v / total) * 1000);
+  const tenths = exactTenths.map((x) => Math.floor(x));
+  let deficit = 1000 - tenths.reduce((acc, t) => acc + t, 0);
+
+  if (deficit > 0) {
+    const candidates = exactTenths
+      .map((x, idx) => ({ idx, value: sanitized[idx]!, rem: x - tenths[idx]! }))
+      .filter((c) => c.value > 0)
+      .sort((a, b) => b.rem - a.rem || b.value - a.value || a.idx - b.idx);
+
+    // If a single remaining tenth would split two equal-cost legs asymmetrically (e.g. equal buy/sell),
+    // assign it to the largest distinct positive segment so identical USD costs display identical %.
+    if (deficit > 0 && deficit < candidates.length) {
+      const lastIncluded = candidates[deficit - 1]!;
+      const firstExcluded = candidates[deficit]!;
+      if (Math.abs(lastIncluded.value - firstExcluded.value) <= 1e-9) {
+        const tieValue = lastIncluded.value;
+        const tiedBefore = candidates
+          .slice(0, deficit)
+          .filter((c) => Math.abs(c.value - tieValue) <= 1e-9);
+        const nonTiedBefore = candidates
+          .slice(0, deficit)
+          .filter((c) => Math.abs(c.value - tieValue) > 1e-9);
+
+        for (const c of nonTiedBefore) {
+          tenths[c.idx] += 1;
+          deficit -= 1;
+        }
+
+        const largestOther = candidates
+          .filter(
+            (c) =>
+              Math.abs(c.value - tieValue) > 1e-9 &&
+              !nonTiedBefore.some((n) => n.idx === c.idx),
+          )
+          .sort((a, b) => b.value - a.value)[0];
+
+        if (largestOther && deficit > 0) {
+          tenths[largestOther.idx] += deficit;
+          deficit = 0;
+        } else {
+          for (const c of tiedBefore) {
+            if (deficit <= 0) break;
+            tenths[c.idx] += 1;
+            deficit -= 1;
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < candidates.length && deficit > 0; i += 1) {
+      tenths[candidates[i]!.idx] += 1;
+      deficit -= 1;
+    }
+  }
+
+  return tenths.map((t) => t / 10);
+}
+
 function LegDetailRow({ leg, label }: { leg: SpotLegDetail | null; label: string }) {
   if (!leg) {
     return (
@@ -38,14 +108,14 @@ function CostLine({
   title,
   badge,
   usd,
-  share,
+  sharePct,
   barTone,
   children,
 }: {
   title: string;
   badge?: string;
   usd: number;
-  share: number;
+  sharePct: number;
   barTone: string;
   children: ReactNode;
 }) {
@@ -64,13 +134,13 @@ function CostLine({
         </div>
         <div className="shrink-0 text-right">
           <div className="text-[15px] font-bold tabular-nums text-ink">{fmtUsd(usd)}</div>
-          <div className="text-[12px] tabular-nums text-ink-2">{fmtPct(share * 100, 1)} of costs</div>
+          <div className="text-[12px] tabular-nums text-ink-2">{fmtPct(sharePct, 1)} of costs</div>
         </div>
       </div>
       <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line">
         <div
           className={`h-full rounded-full transition-[width] duration-200 ${barTone}`}
-          style={{ width: `${Math.min(100, Math.max(0, share * 100))}%` }}
+          style={{ width: `${Math.min(100, Math.max(0, sharePct))}%` }}
         />
       </div>
       <div className="mt-3 text-[13px] text-ink-2">{children}</div>
@@ -130,6 +200,13 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
         { key: 'fixed', label: 'Fixed / bridge', usd: friction.fixedCostUsd, tone: 'bg-ink-2' },
       ]
     : [];
+  const [buySharePct, sellSharePct, perpSharePct, fixedSharePct] =
+    computeBalancedPercentageShares([
+      buyLeg?.costUsd ?? 0,
+      sellLeg?.costUsd ?? 0,
+      friction?.perpTotalUsd ?? 0,
+      friction?.fixedCostUsd ?? 0,
+    ]);
 
   const primary = carry?.trailing7d ?? null;
   const current = carry?.current ?? null;
@@ -223,7 +300,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             title="Jupiter spot buy leg"
             badge="USDC → token"
             usd={buyLeg.costUsd}
-            share={Math.max(0, buyLeg.costUsd) / denom}
+            sharePct={buySharePct ?? 0}
             barTone="bg-accent"
           >
             <SpotLegBody leg={buyLeg} jupiterImpliedMid={scenario.jupiterImpliedMid} />
@@ -237,7 +314,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             title="Jupiter spot sell leg"
             badge="token → USDC"
             usd={sellLeg.costUsd}
-            share={Math.max(0, sellLeg.costUsd) / denom}
+            sharePct={sellSharePct ?? 0}
             barTone="bg-good"
           >
             <SpotLegBody leg={sellLeg} jupiterImpliedMid={scenario.jupiterImpliedMid} />
@@ -251,7 +328,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             title="Hyperliquid perp leg"
             badge="entry + exit"
             usd={friction.perpTotalUsd}
-            share={Math.max(0, friction.perpTotalUsd) / denom}
+            sharePct={perpSharePct ?? 0}
             barTone="bg-warn"
           >
             <div className="space-y-0.5">
@@ -289,7 +366,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             title="Fixed / bridge cost"
             badge="user input"
             usd={friction.fixedCostUsd}
-            share={Math.max(0, friction.fixedCostUsd) / denom}
+            sharePct={fixedSharePct ?? 0}
             barTone="bg-ink-2"
           >
             <p className="text-ink-2">

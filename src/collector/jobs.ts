@@ -852,6 +852,14 @@ export async function runJupiterQuotesJob(
 
         for (const sizeUsd of STANDARD_SIZES_USD) {
           for (const side of QUOTE_SIDES) {
+            if (typeof redis.get === 'function') {
+              const interactivePriority = await redis
+                .get(REDIS_KEYS.RL_JUP_PRIORITY)
+                .catch(() => null);
+              if (interactivePriority) {
+                await new Promise((resolve) => setTimeout(resolve, 1_200));
+              }
+            }
             attempted += 1;
             try {
               const quote = await fetchJupiterCarryQuote({

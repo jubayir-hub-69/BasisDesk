@@ -548,7 +548,7 @@ function EmptyBlotterState({
           </b>
           <div className="font-semibold text-ink">Pick an asset and size</div>
           <div className="mt-0.5 text-[13px] font-medium text-ink-2">
-            Choose SOL, JUP, BONK, or WIF and how much spot to hold against the matching short perp.
+            Choose any tracked Solana asset (SOL, JUP, BONK, WIF, PUMP, and more) and how much spot to hold against the matching short perp.
           </div>
         </div>
         <div>

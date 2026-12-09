@@ -2,11 +2,36 @@ import { ASSET_REGISTRY, USDC_DECIMALS } from '@/lib/assets';
 import { STANDARD_SIZES_USD, type AssetSymbol, type StandardSizeUsd } from '@/lib/types';
 
 /** Tokens returned by `GET /api/solana/balances`. */
-export const TRACKED_TOKENS = ['SOL', 'WSOL', 'USDC', 'JUP', 'BONK', 'WIF'] as const;
+export const TRACKED_TOKENS = [
+  'SOL',
+  'WSOL',
+  'USDC',
+  'JUP',
+  'BONK',
+  'WIF',
+  'PUMP',
+  'FARTCOIN',
+  'GRASS',
+  'PYTH',
+  'JTO',
+  'MET',
+] as const;
 export type TrackedToken = (typeof TRACKED_TOKENS)[number];
 
-/** Tokens surfaced in the wallet panel (WSOL folds into SOL when non-zero). */
-export const DISPLAY_TOKENS: readonly TrackedToken[] = ['USDC', 'SOL', 'JUP', 'BONK', 'WIF'];
+/** Tokens surfaced in the wallet panel (non-primary tokens render only when held > 0). */
+export const DISPLAY_TOKENS: readonly TrackedToken[] = [
+  'USDC',
+  'SOL',
+  'JUP',
+  'BONK',
+  'WIF',
+  'PUMP',
+  'FARTCOIN',
+  'GRASS',
+  'PYTH',
+  'JTO',
+  'MET',
+];
 
 export type SwapSide = 'buy' | 'sell';
 

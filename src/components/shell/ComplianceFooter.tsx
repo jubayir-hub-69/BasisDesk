@@ -109,8 +109,9 @@ export function ComplianceFooter({
               alt="CoinGecko API"
               width={99}
               height={18}
+              loading="eager"
               unoptimized
-              className="h-[18px] w-auto shrink-0"
+              className="h-[18px] w-[99px] shrink-0"
             />
           </span>
         </a>
@@ -128,8 +129,9 @@ export function ComplianceFooter({
               alt="GeckoTerminal"
               width={94}
               height={18}
+              loading="eager"
               unoptimized
-              className="h-[18px] w-auto shrink-0"
+              className="h-[18px] w-[94px] shrink-0"
             />
           </span>
         </a>

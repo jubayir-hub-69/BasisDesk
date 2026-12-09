@@ -47,6 +47,13 @@ export function WalletCarryBanner() {
     return best === null || h.breakevenImprovementDays > best ? h.breakevenImprovementDays : best;
   }, null);
 
+  const anyPositiveLiveFunding = topHoldings.some(
+    (h) => h.liveFundingApr !== null && h.liveFundingApr > 0,
+  );
+  const allNonPositiveLiveFunding =
+    topHoldings.length > 0 &&
+    topHoldings.every((h) => h.liveFundingApr !== null && h.liveFundingApr <= 0);
+
   return (
     <section
       aria-label="Wallet spot inventory carry scanner"
@@ -59,33 +66,47 @@ export function WalletCarryBanner() {
             WALLET CARRY SCANNER · COINGECKO ON-CHAIN BALANCES
           </div>
           <p className="m-0 mt-1 text-[14px] leading-snug text-ink">
-            Your wallet holds <strong className="font-semibold">{holdingsSummary}</strong> — hedging
-            existing spot inventory eliminates spot buy friction
-            {bestImprovement !== null && bestImprovement > 0.05
-              ? ` and improves breakeven by up to ${bestImprovement.toFixed(1)} days.`
-              : ' compared to buying spot from USDC.'}
+            Your wallet holds <strong className="font-semibold">{holdingsSummary}</strong> —{' '}
+            {allNonPositiveLiveFunding ? (
+              <>
+                hedging existing spot inventory waives buy-leg swap friction,{' '}
+                <span className="font-medium text-warn">
+                  but live funding is currently negative — wait for positive carry before hedging.
+                </span>
+              </>
+            ) : (
+              <>
+                hedging existing spot inventory eliminates spot buy friction
+                {anyPositiveLiveFunding && bestImprovement !== null && bestImprovement > 0.05
+                  ? ` and improves breakeven by up to ${bestImprovement.toFixed(1)} days.`
+                  : ' compared to buying spot from USDC.'}
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {topHoldings.map((h) => (
-            <Link
-              key={h.symbol}
-              href={`/asset/${h.symbol}`}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-canvas px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised"
-            >
-              <span>Hedge {h.symbol}</span>
-              {h.liveFundingApr !== null ? (
-                <span
-                  className={`tabular-nums ${
-                    h.liveFundingApr > 0 ? 'text-good' : 'text-warn'
-                  }`}
-                >
-                  {formatApr(h.liveFundingApr, { digits: 1 })}
-                </span>
-              ) : null}
-            </Link>
-          ))}
+          {topHoldings.map((h) => {
+            const isPositive = h.liveFundingApr !== null && h.liveFundingApr > 0;
+            return (
+              <Link
+                key={h.symbol}
+                href={`/asset/${h.symbol}`}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-canvas px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised"
+              >
+                <span>{isPositive ? `Hedge ${h.symbol}` : `Inspect ${h.symbol}`}</span>
+                {h.liveFundingApr !== null ? (
+                  <span
+                    className={`tabular-nums ${
+                      isPositive ? 'text-good' : 'text-warn'
+                    }`}
+                  >
+                    {formatApr(h.liveFundingApr, { digits: 1 })}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
         </div>
       </div>
     </section>

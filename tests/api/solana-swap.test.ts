@@ -604,6 +604,68 @@ describe('Solana RPC balance proxy & Jupiter Swap V2 API', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('resolves Tier-1 long-tail spotMidPrice from longTailScanner on POST /api/swap/order and signals rl:jup:priority', async () => {
+    const redis = mockState.redis!;
+    const matrixWithTier1 = {
+      ...makeMatrixSnapshot(Date.now()),
+      longTailScanner: [
+        {
+          symbol: 'TRUMP',
+          name: 'Official Trump',
+          tier: 'long_tail',
+          hasDeepQuotes: false,
+          spotMidPrice: 12.5,
+          perpMarkPrice: 12.52,
+          basisBps: 16,
+          liveFundingApr: 0.14,
+          openInterestUsd: 80_000_000,
+          oiChange24hPct: 2.1,
+          marketCapUsd: 2_500_000_000,
+          priceChange24hPct: 1.5,
+          verdictLabel: null,
+          spotSafetyStatus: null,
+          gtScore: null,
+        },
+      ],
+    };
+    redis.kv.set(REDIS_KEYS.CARRY_MATRIX, JSON.stringify(matrixWithTier1));
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse({
+        requestId: 'req-buy-trump-25',
+        transaction: SAMPLE_SIGNED_TX_B64,
+        inAmount: '25000000',
+        outAmount: '1998000',
+        inputMint: USDC_MINT,
+        outputMint: ASSET_REGISTRY.TRUMP.solanaMint,
+        feeBps: 0,
+        router: 'jupiterz',
+        swapType: 'rfq',
+        priceImpactPct: '0.0',
+      }),
+    );
+
+    const res = await swapOrderRoute.POST(
+      new Request('http://localhost/api/swap/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asset: 'TRUMP',
+          side: 'buy',
+          amountUsd: 25,
+          taker: SAMPLE_WALLET,
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Awaited<ReturnType<typeof requestJupiterSwapOrder>>;
+    expect(body.asset).toBe('TRUMP');
+    expect(body.midPrice).toBeCloseTo(12.5, 6);
+    expect(body.transaction).toBe(SAMPLE_SIGNED_TX_B64);
+    expect(redis.kv.get(REDIS_KEYS.RL_JUP_PRIORITY)).toBe('1');
+  });
+
   it('honestly returns transaction: null and errorMessage when Jupiter V2 reports insufficient taker balance, and returns 503 MATRIX_COLD when cold', async () => {
     const redis = mockState.redis!;
 

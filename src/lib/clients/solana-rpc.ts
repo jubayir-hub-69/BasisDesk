@@ -31,7 +31,19 @@ const BASE58_LOOKUP = (() => {
 
 const SOLANA_PUBKEY_BYTE_LENGTH = 32;
 
-export type WalletTokenSymbol = 'SOL' | 'WSOL' | 'USDC' | 'JUP' | 'BONK' | 'WIF';
+export type WalletTokenSymbol =
+  | 'SOL'
+  | 'WSOL'
+  | 'USDC'
+  | 'JUP'
+  | 'BONK'
+  | 'WIF'
+  | 'PUMP'
+  | 'FARTCOIN'
+  | 'GRASS'
+  | 'PYTH'
+  | 'JTO'
+  | 'MET';
 
 export const TRACKED_WALLET_TOKENS: readonly WalletTokenSymbol[] = [
   'SOL',
@@ -40,6 +52,12 @@ export const TRACKED_WALLET_TOKENS: readonly WalletTokenSymbol[] = [
   'JUP',
   'BONK',
   'WIF',
+  'PUMP',
+  'FARTCOIN',
+  'GRASS',
+  'PYTH',
+  'JTO',
+  'MET',
 ];
 
 interface TrackedSplMintConfig {
@@ -54,6 +72,16 @@ const TRACKED_SPL_MINTS: readonly TrackedSplMintConfig[] = [
   { symbol: 'JUP', mint: ASSET_REGISTRY.JUP.solanaMint, decimals: ASSET_REGISTRY.JUP.decimals },
   { symbol: 'BONK', mint: ASSET_REGISTRY.BONK.solanaMint, decimals: ASSET_REGISTRY.BONK.decimals },
   { symbol: 'WIF', mint: ASSET_REGISTRY.WIF.solanaMint, decimals: ASSET_REGISTRY.WIF.decimals },
+  { symbol: 'PUMP', mint: ASSET_REGISTRY.PUMP.solanaMint, decimals: ASSET_REGISTRY.PUMP.decimals },
+  {
+    symbol: 'FARTCOIN',
+    mint: ASSET_REGISTRY.FARTCOIN.solanaMint,
+    decimals: ASSET_REGISTRY.FARTCOIN.decimals,
+  },
+  { symbol: 'GRASS', mint: ASSET_REGISTRY.GRASS.solanaMint, decimals: ASSET_REGISTRY.GRASS.decimals },
+  { symbol: 'PYTH', mint: ASSET_REGISTRY.PYTH.solanaMint, decimals: ASSET_REGISTRY.PYTH.decimals },
+  { symbol: 'JTO', mint: ASSET_REGISTRY.JTO.solanaMint, decimals: ASSET_REGISTRY.JTO.decimals },
+  { symbol: 'MET', mint: ASSET_REGISTRY.MET.solanaMint, decimals: ASSET_REGISTRY.MET.decimals },
 ];
 
 const TRACKED_SPL_BY_MINT = new Map<string, TrackedSplMintConfig>(
@@ -717,6 +745,12 @@ export async function fetchWalletBalances(
     JUP: 0n,
     BONK: 0n,
     WIF: 0n,
+    PUMP: 0n,
+    FARTCOIN: 0n,
+    GRASS: 0n,
+    PYTH: 0n,
+    JTO: 0n,
+    MET: 0n,
   };
 
   for (const item of tokenAccountsResult.value) {
@@ -736,9 +770,8 @@ export async function fetchWalletBalances(
   }
 
   const solMidPrice = parsePositivePrice(matrix?.payload.assets.SOL?.spotMidPrice);
-  const jupMidPrice = parsePositivePrice(matrix?.payload.assets.JUP?.spotMidPrice);
-  const bonkMidPrice = parsePositivePrice(matrix?.payload.assets.BONK?.spotMidPrice);
-  const wifMidPrice = parsePositivePrice(matrix?.payload.assets.WIF?.spotMidPrice);
+  const priceFor = (sym: Exclude<WalletTokenSymbol, 'SOL' | 'WSOL' | 'USDC'>): number | null =>
+    parsePositivePrice(matrix?.payload.assets[sym]?.spotMidPrice);
 
   const balances: Record<WalletTokenSymbol, WalletTokenBalance> = {
     SOL: buildTokenBalance({
@@ -767,21 +800,63 @@ export async function fetchWalletBalances(
       mint: ASSET_REGISTRY.JUP.solanaMint,
       decimals: ASSET_REGISTRY.JUP.decimals,
       atomic: splAtomicTotals.JUP,
-      priceUsd: jupMidPrice,
+      priceUsd: priceFor('JUP'),
     }),
     BONK: buildTokenBalance({
       symbol: 'BONK',
       mint: ASSET_REGISTRY.BONK.solanaMint,
       decimals: ASSET_REGISTRY.BONK.decimals,
       atomic: splAtomicTotals.BONK,
-      priceUsd: bonkMidPrice,
+      priceUsd: priceFor('BONK'),
     }),
     WIF: buildTokenBalance({
       symbol: 'WIF',
       mint: ASSET_REGISTRY.WIF.solanaMint,
       decimals: ASSET_REGISTRY.WIF.decimals,
       atomic: splAtomicTotals.WIF,
-      priceUsd: wifMidPrice,
+      priceUsd: priceFor('WIF'),
+    }),
+    PUMP: buildTokenBalance({
+      symbol: 'PUMP',
+      mint: ASSET_REGISTRY.PUMP.solanaMint,
+      decimals: ASSET_REGISTRY.PUMP.decimals,
+      atomic: splAtomicTotals.PUMP,
+      priceUsd: priceFor('PUMP'),
+    }),
+    FARTCOIN: buildTokenBalance({
+      symbol: 'FARTCOIN',
+      mint: ASSET_REGISTRY.FARTCOIN.solanaMint,
+      decimals: ASSET_REGISTRY.FARTCOIN.decimals,
+      atomic: splAtomicTotals.FARTCOIN,
+      priceUsd: priceFor('FARTCOIN'),
+    }),
+    GRASS: buildTokenBalance({
+      symbol: 'GRASS',
+      mint: ASSET_REGISTRY.GRASS.solanaMint,
+      decimals: ASSET_REGISTRY.GRASS.decimals,
+      atomic: splAtomicTotals.GRASS,
+      priceUsd: priceFor('GRASS'),
+    }),
+    PYTH: buildTokenBalance({
+      symbol: 'PYTH',
+      mint: ASSET_REGISTRY.PYTH.solanaMint,
+      decimals: ASSET_REGISTRY.PYTH.decimals,
+      atomic: splAtomicTotals.PYTH,
+      priceUsd: priceFor('PYTH'),
+    }),
+    JTO: buildTokenBalance({
+      symbol: 'JTO',
+      mint: ASSET_REGISTRY.JTO.solanaMint,
+      decimals: ASSET_REGISTRY.JTO.decimals,
+      atomic: splAtomicTotals.JTO,
+      priceUsd: priceFor('JTO'),
+    }),
+    MET: buildTokenBalance({
+      symbol: 'MET',
+      mint: ASSET_REGISTRY.MET.solanaMint,
+      decimals: ASSET_REGISTRY.MET.decimals,
+      atomic: splAtomicTotals.MET,
+      priceUsd: priceFor('MET'),
     }),
   };
 

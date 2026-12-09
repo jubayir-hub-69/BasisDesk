@@ -42,6 +42,13 @@ export interface LedgerCacheTelemetry {
   upstreamMisses: number;
   /** Combined apples-to-apples cache hit ratio `[0..1]` across hits vs misses + fallbacks. */
   effectiveHitRate: number | null;
+  /**
+   * Unfiltered web-tier Redis read-cache hit ratio `[0..1]`:
+   * `(redisReadHits + entryHits) / (redisReadHits + entryHits + tursoFallbacks)`.
+   * Reflects how often user/web requests were served directly from Redis without Turso fallback
+   * (separate from background collector upstream polling). `null` when filtered to one upstream source.
+   */
+  webReadCacheHitRate: number | null;
 }
 
 export interface LedgerResponsePayload {
@@ -225,6 +232,11 @@ export async function loadApiLedger(
     combinedHits + combinedMisses > 0
       ? Number((combinedHits / (combinedHits + combinedMisses)).toFixed(4))
       : null;
+  const webReadTotal = combinedHits + tursoFallbacks;
+  const webReadCacheHitRate =
+    source === null && webReadTotal > 0
+      ? Number((combinedHits / webReadTotal).toFixed(4))
+      : null;
 
   const cacheTelemetry: LedgerCacheTelemetry = {
     entryHits,
@@ -232,6 +244,7 @@ export async function loadApiLedger(
     tursoFallbacks,
     upstreamMisses,
     effectiveHitRate,
+    webReadCacheHitRate,
   };
 
   const newestTs =

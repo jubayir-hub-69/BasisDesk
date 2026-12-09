@@ -36,7 +36,12 @@ export function WalletBalanceBar({
 
   if (!isClient || !connected || !address) return null;
 
-  const suggestedTier = balances?.suggestedCarryTierUsd ?? null;
+const MIN_WALLET_PREFILL_USD = 100;
+
+  const suggestedTier =
+    balances && (balances.totalTrackedUsd ?? 0) >= MIN_WALLET_PREFILL_USD
+      ? balances.suggestedCarryTierUsd
+      : null;
   const tierMatched = suggestedTier !== null && currentSizeUsd === suggestedTier;
   const wsolAmount = balances?.tokens.WSOL.amount ?? 0;
 

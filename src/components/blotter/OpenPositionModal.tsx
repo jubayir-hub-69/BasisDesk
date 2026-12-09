@@ -14,6 +14,7 @@ import {
   resolveMaintenanceMarginRate,
 } from '@/lib/math';
 import type { EnrichedPaperPosition } from '@/lib/server/blotter-service';
+import type { AssetDetailPayload } from '@/lib/server/matrix-service';
 import {
   ASSETS,
   STANDARD_LEVERAGES,
@@ -120,6 +121,8 @@ export function OpenPositionModal({
   const [matrix, setMatrix] = useState<MatrixSnapshotPayload | null>(null);
   const [matrixLoading, setMatrixLoading] = useState(false);
   const [matrixError, setMatrixError] = useState<string | null>(null);
+  const [tier1Detail, setTier1Detail] = useState<AssetDetailPayload | null>(null);
+  const [tier1Loading, setTier1Loading] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -184,14 +187,71 @@ export function OpenPositionModal({
 
   const leverageValid = Number.isFinite(leverage) && leverage >= 1 && leverage <= 5;
 
-  const preview = useMemo(() => {
+  const closestSizeForFetch: StandardSizeUsd = useMemo(() => {
+    const target = sizeValid ? parsedSize : 10000;
+    let best: StandardSizeUsd = STANDARD_SIZES_USD[0];
+    for (const s of STANDARD_SIZES_USD) {
+      if (Math.abs(s - target) < Math.abs(best - target)) {
+        best = s;
+      }
+    }
+    return best;
+  }, [sizeValid, parsedSize]);
+
+  // Hydrate Tier-1 on-demand assets (not in the 10-asset Tier-2 matrix) via `/api/assets/[symbol]`
+  useEffect(() => {
+    if (!open || !matrix || matrix.assets[asset]) {
+      setTier1Detail(null);
+      setTier1Loading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setTier1Loading(true);
+    fetch(`/api/assets/${encodeURIComponent(asset)}?size=${closestSizeForFetch}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as AssetDetailPayload;
+      })
+      .then((detail) => {
+        if (detail && detail.symbol === asset) {
+          setTier1Detail(detail);
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTier1Loading(false);
+      });
+    return () => controller.abort();
+  }, [open, matrix, asset, closestSizeForFetch]);
+
+  const effectiveMatrix = useMemo<MatrixSnapshotPayload | null>(() => {
     if (!matrix) return null;
-    const snap = matrix.assets[asset] ?? null;
+    if (matrix.assets[asset] || !tier1Detail || tier1Detail.symbol !== asset || !tier1Detail.asset) {
+      return matrix;
+    }
+    return {
+      ...matrix,
+      assets: { ...matrix.assets, [asset]: tier1Detail.asset },
+      quotes: { ...matrix.quotes, [asset]: tier1Detail.quotes },
+      venues: { ...matrix.venues, [asset]: tier1Detail.venues },
+      verdicts: { ...matrix.verdicts, [asset]: tier1Detail.verdicts },
+    };
+  }, [matrix, tier1Detail, asset]);
+
+  const preview = useMemo(() => {
+    if (!effectiveMatrix) return null;
+    const snap = effectiveMatrix.assets[asset] ?? null;
     if (!snap) return null;
 
     const effectiveSize = sizeValid ? parsedSize : 10000;
     const effectiveLev = leverageValid ? leverage : 2;
-    const selectedBuy = selectClosestBuyQuote(matrix, asset, effectiveSize);
+    const selectedBuy = selectClosestBuyQuote(effectiveMatrix, asset, effectiveSize);
 
     let spotBuyCostUsd: number | null = null;
     let perpEntryFeeUsd: number | null = null;
@@ -207,9 +267,9 @@ export function OpenPositionModal({
       const slipRate =
         isNum(slipBps) && slipBps >= 0 ? slipBps / BPS_PER_UNIT : DEFAULT_PERP_SLIPPAGE;
       const verdictForSize =
-        matrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[2] ??
-        matrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[3] ??
-        matrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[5];
+        effectiveMatrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[2] ??
+        effectiveMatrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[3] ??
+        effectiveMatrix.verdicts[asset]?.[selectedBuy.matchedSizeUsd]?.[5];
       const perSizeSlipSource =
         snap.perpSlippageSourceBySize?.[selectedBuy.matchedSizeUsd] ??
         verdictForSize?.perpSlippageSource;
@@ -246,7 +306,7 @@ export function OpenPositionModal({
     const capitalRequiredUsd = computeCapitalRequiredUsd(effectiveSize, effectiveLev);
     const verdict =
       matchedQuoteSize !== null
-        ? (matrix.verdicts[asset]?.[matchedQuoteSize]?.[closestLeveragePreset(effectiveLev)] ?? null)
+        ? (effectiveMatrix.verdicts[asset]?.[matchedQuoteSize]?.[closestLeveragePreset(effectiveLev)] ?? null)
         : null;
 
     const readyToOpen =
@@ -274,10 +334,10 @@ export function OpenPositionModal({
       liquidationPrice,
       verdict,
       readyToOpen,
-      stale: matrix.stale,
-      updatedAt: matrix.updatedAt,
+      stale: effectiveMatrix.stale,
+      updatedAt: effectiveMatrix.updatedAt,
     };
-  }, [matrix, asset, sizeValid, parsedSize, leverageValid, leverage]);
+  }, [effectiveMatrix, asset, sizeValid, parsedSize, leverageValid, leverage]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -368,10 +428,14 @@ export function OpenPositionModal({
           <div>
             <div className="mb-2 text-[13px] font-medium text-ink-2">Asset</div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" role="group" aria-label="Select asset">
-              {ASSETS.map((sym) => {
+              {([...(!(ASSETS as readonly string[]).includes(asset) ? [asset] : []), ...ASSETS] as AssetSymbol[]).map((sym) => {
                 const selected = sym === asset;
-                const spot = matrix?.assets[sym]?.spotMidPrice ?? null;
+                const spot =
+                  effectiveMatrix?.assets[sym]?.spotMidPrice ??
+                  matrix?.longTailScanner?.find((r) => r.symbol === sym)?.spotMidPrice ??
+                  null;
                 const symCfg = ASSET_REGISTRY[sym];
+                const isTier1 = !(ASSETS as readonly string[]).includes(sym);
                 return (
                   <button
                     key={sym}
@@ -390,11 +454,15 @@ export function OpenPositionModal({
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[15px] font-semibold text-ink">{sym}</span>
-                      {symCfg.hyperliquidPriceScale > 1 && (
+                      {symCfg.hyperliquidPriceScale > 1 ? (
                         <span className="rounded bg-warn-bg px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-warn-ink">
                           1000x
                         </span>
-                      )}
+                      ) : isTier1 ? (
+                        <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-accent ring-1 ring-accent/40">
+                          Tier-1
+                        </span>
+                      ) : null}
                     </div>
                     <div className="mt-0.5 truncate text-[13px] tabular-nums text-ink-2">
                       {fmtPrice(spot)}
@@ -559,7 +627,7 @@ export function OpenPositionModal({
               ) : null}
             </div>
 
-            {matrixLoading ? (
+            {matrixLoading || tier1Loading ? (
               <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3" aria-busy="true">
                 {Array.from({ length: 6 }, (_, i) => (
                   <div key={i} className="bd-skeleton h-12" />

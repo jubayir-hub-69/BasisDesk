@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { computeBalancedPercentageShares } from '@/components/asset/CostWaterfall';
 import {
   computeJupiterImpliedMidPair,
   computeSpotLegCostFromQuote,
@@ -253,6 +254,19 @@ describe('Step 2 — Total Friction / Net-Cost Engine (src/lib/math/friction.ts)
       expect(impact.slippageBps).toBeNull();
       expect(impact.availableDepthUsd).toBeCloseTo(40 * 100.1 + 50 * 100.3, 6);
       expect(impact.worstLevelSlippageBps).toBeCloseTo(30, 6);
+    });
+
+    it('balances displayed 1-decimal waterfall shares to exact 100.0% while keeping equal buy/sell legs symmetric', () => {
+      const shares = computeBalancedPercentageShares([0.05, 0.05, 11.31, 0]);
+      expect(shares).toEqual([0.4, 0.4, 99.2, 0]);
+      const sum = Number(shares.reduce((a, b) => a + b, 0).toFixed(1));
+      expect(sum).toBe(100.0);
+
+      const symmetricBoth = computeBalancedPercentageShares([0.16, 0.16, 11.31, 0]);
+      expect(symmetricBoth[0]).toBe(symmetricBoth[1]);
+      expect(Number(symmetricBoth.reduce((a, b) => a + b, 0).toFixed(1))).toBe(100.0);
+
+      expect(computeBalancedPercentageShares([0, 0, 0, 0])).toEqual([0, 0, 0, 0]);
     });
   });
 });

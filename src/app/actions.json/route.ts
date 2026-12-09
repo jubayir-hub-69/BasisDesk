@@ -25,7 +25,7 @@ export function GET(): NextResponse {
     {
       rules: [
         { pathPattern: '/api/actions/**', apiPath: '/api/actions/**' },
-        { pathPattern: '/asset/*', apiPath: '/api/actions/spot-leg' },
+        { pathPattern: '/asset/*', apiPath: '/api/actions/spot-leg/*' },
       ],
     },
     {

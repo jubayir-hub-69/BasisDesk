@@ -94,6 +94,28 @@ function cacheTone(status: CacheStatus): string {
   }
 }
 
+function formatLedgerEndpoint(endpoint: string): string {
+  const multiPrefix = '/onchain/networks/solana/tokens/multi/';
+  const idx = endpoint.indexOf(multiPrefix);
+  if (idx !== -1) {
+    const rest = endpoint.slice(idx + multiPrefix.length);
+    const [mintSegment] = rest.split('?');
+    const mintCount = mintSegment ? mintSegment.split(',').filter(Boolean).length : 0;
+    if (mintCount > 2) {
+      return `${endpoint.slice(0, idx)}${multiPrefix}{${mintCount} Solana mints}`;
+    }
+  }
+  const marketsPrefix = '/coins/markets';
+  if (endpoint.includes(marketsPrefix) && endpoint.includes('ids=')) {
+    const match = endpoint.match(/ids=([^&]+)/);
+    const idCount = match?.[1] ? match[1].split(',').filter(Boolean).length : 0;
+    if (idCount > 2) {
+      return `${marketsPrefix}?vs_currency=usd&ids={${idCount} tracked assets}`;
+    }
+  }
+  return endpoint;
+}
+
 export interface ApiLedgerDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -188,15 +210,21 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
   const stats = payload?.stats;
   const cacheTelemetry = payload?.cacheTelemetry;
   const entries = payload?.entries ?? [];
-  const hitRate =
-    cacheTelemetry?.effectiveHitRate !== undefined
+  const showingWebReadHitRate =
+    source === 'all' &&
+    cacheTelemetry?.webReadCacheHitRate !== undefined &&
+    cacheTelemetry.webReadCacheHitRate !== null;
+  const hitRate = showingWebReadHitRate
+    ? cacheTelemetry!.webReadCacheHitRate
+    : cacheTelemetry?.effectiveHitRate !== undefined
       ? cacheTelemetry.effectiveHitRate
       : stats && stats.hitCount + stats.missCount > 0
         ? stats.hitCount / (stats.hitCount + stats.missCount)
         : null;
+  const cacheHitLabel = showingWebReadHitRate ? 'Web cache hit' : 'Cache hit rate';
   const cacheHitTooltip = cacheTelemetry
     ? source === 'all'
-      ? `Lifetime: ${(cacheTelemetry.entryHits + cacheTelemetry.redisReadHits).toLocaleString('en-US')} Redis cache hits (${cacheTelemetry.redisReadHits.toLocaleString('en-US')} read-cache + ${cacheTelemetry.entryHits.toLocaleString('en-US')} balance-cache) vs ${cacheTelemetry.upstreamMisses.toLocaleString('en-US')} upstream calls${cacheTelemetry.tursoFallbacks > 0 ? ` + ${cacheTelemetry.tursoFallbacks.toLocaleString('en-US')} Turso fallbacks` : ''}`
+      ? `Web tier: ${(cacheTelemetry.entryHits + cacheTelemetry.redisReadHits).toLocaleString('en-US')} Redis cache hits (${cacheTelemetry.redisReadHits.toLocaleString('en-US')} matrix + ${cacheTelemetry.entryHits.toLocaleString('en-US')} balance) vs ${cacheTelemetry.tursoFallbacks.toLocaleString('en-US')} Turso fallbacks (0 blocking upstream calls). Background collector: ${cacheTelemetry.upstreamMisses.toLocaleString('en-US')} upstream polls.`
       : `Window: ${cacheTelemetry.entryHits.toLocaleString('en-US')} cache hits vs ${cacheTelemetry.upstreamMisses.toLocaleString('en-US')} upstream calls`
     : undefined;
 
@@ -304,7 +332,7 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
             ) : null}
           </span>
         </SummaryCell>
-        <SummaryCell label="Cache hit rate">
+        <SummaryCell label={cacheHitLabel}>
           <span
             className="bd-num text-[20px] font-bold text-ink"
             title={cacheHitTooltip}
@@ -427,7 +455,7 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
                       className="bd-num block truncate text-ink"
                       title={entry.error ? `${entry.endpoint} — ${entry.error}` : entry.endpoint}
                     >
-                      {entry.endpoint}
+                      {formatLedgerEndpoint(entry.endpoint)}
                     </span>
                   </td>
                   <td className={`bd-num text-right font-semibold ${statusTone(entry)}`}>

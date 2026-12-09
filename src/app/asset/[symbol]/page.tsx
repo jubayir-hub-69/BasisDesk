@@ -32,7 +32,7 @@ function parseInitialLeverage(raw: string | undefined): LeverageTier {
 
 export async function generateMetadata({ params }: AssetPageProps): Promise<Metadata> {
   const { symbol } = await params;
-  return { title: `${symbol.toUpperCase()} Carry Detail — BasisDesk` };
+  return { title: `${symbol.toUpperCase()} Carry Detail` };
 }
 
 export default async function AssetPage({ params, searchParams }: AssetPageProps) {

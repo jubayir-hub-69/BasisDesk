@@ -22,11 +22,17 @@ import {
   type PerpSlippageSource,
 } from '@/lib/math';
 import {
+  getJson,
   getRedisClient,
+  onDemandAssetKey,
   type RedisJsonClient,
   type RedisLedgerClient,
 } from '@/lib/redis';
-import { loadMatrixWithFallback } from '@/lib/server/matrix-service';
+import {
+  loadAssetDetail,
+  loadMatrixWithFallback,
+  type AssetDetailPayload,
+} from '@/lib/server/matrix-service';
 import {
   ALL_TRACKED_ASSETS,
   ASSETS,
@@ -396,6 +402,70 @@ export function computeSideFrictionUsd(params: {
   };
 }
 
+function closestStandardSize(sizeUsd: number): StandardSizeUsd {
+  let best: StandardSizeUsd = STANDARD_SIZES_USD[0];
+  let bestDist = Math.abs(best - sizeUsd);
+  for (const candidate of STANDARD_SIZES_USD) {
+    const dist = Math.abs(candidate - sizeUsd);
+    if (dist < bestDist || (dist === bestDist && candidate > best)) {
+      best = candidate;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function mergeOnDemandDetailIntoMatrix(
+  base: MatrixSnapshotPayload,
+  detail: AssetDetailPayload,
+): MatrixSnapshotPayload {
+  if (!detail.asset) {
+    return base;
+  }
+  const sym = detail.symbol;
+  return {
+    ...base,
+    assets: { ...base.assets, [sym]: detail.asset },
+    quotes: { ...base.quotes, [sym]: detail.quotes },
+    venues: { ...base.venues, [sym]: detail.venues },
+    verdicts: { ...base.verdicts, [sym]: detail.verdicts },
+    spotSafetyByAsset: {
+      ...base.spotSafetyByAsset,
+      ...(detail.spotSafety ? { [sym]: detail.spotSafety } : {}),
+    },
+  };
+}
+
+async function resolveEffectiveMatrixForAsset(params: {
+  matrix: MatrixSnapshotPayload;
+  asset: AssetSymbol;
+  sizeUsd: number;
+  redis: BlotterRedisClient | null;
+  db: DbClient;
+  nowMs: number;
+}): Promise<MatrixSnapshotPayload> {
+  const { matrix, asset, sizeUsd, redis, db, nowMs } = params;
+  if (matrix.assets[asset]) {
+    return matrix;
+  }
+  const detail = await loadAssetDetail({
+    symbol: asset,
+    redis: redis ?? undefined,
+    db,
+    nowMs,
+    allowOnDemandFetch: true,
+    requestedSizeUsd: closestStandardSize(sizeUsd),
+  }).catch(() => null);
+  return detail ? mergeOnDemandDetailIntoMatrix(matrix, detail) : matrix;
+}
+
+function formatSignedUsdForLog(value: number): string {
+  const normalized = normalizeZero(value);
+  return normalized < 0
+    ? `-$${Math.abs(normalized).toFixed(2)}`
+    : `$${normalized.toFixed(2)}`;
+}
+
 /**
  * Enrich a persisted `PaperPositionRow` with accrued Hyperliquid funding, live/exit
  * mark-to-market basis PnL, net PnL, return on capital, and liquidation headroom.
@@ -416,6 +486,10 @@ export function enrichPaperPosition(
   const capitalRequiredUsd = computeCapitalRequiredUsd(pos.sizeUsd, pos.leverage);
 
   const assetSnap = matrix?.assets[pos.asset] ?? null;
+  const scannerSnap =
+    !assetSnap && matrix?.longTailScanner
+      ? (matrix.longTailScanner.find((row) => row.symbol === pos.asset) ?? null)
+      : null;
 
   const markSpot = isClosed
     ? isPositiveFinite(pos.exitSpot)
@@ -423,7 +497,9 @@ export function enrichPaperPosition(
       : null
     : isPositiveFinite(assetSnap?.spotMidPrice)
       ? assetSnap.spotMidPrice
-      : null;
+      : isPositiveFinite(scannerSnap?.spotMidPrice)
+        ? scannerSnap.spotMidPrice
+        : null;
 
   const markPerp = isClosed
     ? isPositiveFinite(pos.exitPerp)
@@ -431,7 +507,9 @@ export function enrichPaperPosition(
       : null
     : isPositiveFinite(assetSnap?.perpMarkPrice)
       ? assetSnap.perpMarkPrice
-      : null;
+      : isPositiveFinite(scannerSnap?.perpMarkPrice)
+        ? scannerSnap.perpMarkPrice
+        : null;
 
   const spotPnlUsd =
     markSpot !== null && isPositiveFinite(pos.entrySpot)
@@ -552,7 +630,16 @@ export async function openPaperPosition(
     );
   }
 
-  const assetSnap = matrixResult.payload.assets[asset];
+  const effectiveMatrix = await resolveEffectiveMatrixForAsset({
+    matrix: matrixResult.payload,
+    asset,
+    sizeUsd,
+    redis,
+    db,
+    nowMs,
+  });
+
+  const assetSnap = effectiveMatrix.assets[asset];
   if (
     !assetSnap ||
     !isPositiveFinite(assetSnap.spotMidPrice) ||
@@ -566,7 +653,7 @@ export async function openPaperPosition(
   }
 
   const entryFriction = computeSideFrictionUsd({
-    matrix: matrixResult.payload,
+    matrix: effectiveMatrix,
     asset,
     sizeUsd,
     side: 'buy',
@@ -591,15 +678,15 @@ export async function openPaperPosition(
     entryCostUsd: entryFriction.totalCostUsd,
   });
 
-  const enriched = enrichPaperPosition(created, [], matrixResult.payload);
+  const enriched = enrichPaperPosition(created, [], effectiveMatrix);
 
   // Persist auditable decision log snapshot (non-fatal)
   const matchedVerdict =
-    matrixResult.payload.verdicts[asset]?.[entryFriction.matchedQuoteSizeUsd]?.[
+    effectiveMatrix.verdicts[asset]?.[entryFriction.matchedQuoteSizeUsd]?.[
       leverage <= 2.5 ? 2 : leverage <= 4 ? 3 : 5
     ] ?? null;
-  const hlVenue = matrixResult.payload.venues[asset]?.hyperliquid ?? null;
-  const safety = matrixResult.payload.spotSafetyByAsset?.[asset] ?? null;
+  const hlVenue = effectiveMatrix.venues[asset]?.hyperliquid ?? null;
+  const safety = effectiveMatrix.spotSafetyByAsset?.[asset] ?? null;
   await insertDecisionLog(db, {
     ownerId,
     ts: nowMs,
@@ -646,7 +733,28 @@ export async function listEnrichedPositions(
     positions.map((pos) => getPaperFundingForPosition(db, pos.id)),
   );
 
-  const matrixPayload = matrixResult?.payload ?? null;
+  let matrixPayload: MatrixSnapshotPayload | null = matrixResult?.payload ?? null;
+  if (matrixPayload && redis) {
+    const missingOpenAssets = [
+      ...new Set(
+        positions
+          .filter((pos) => pos.closedAt === null && !matrixPayload!.assets[pos.asset])
+          .map((pos) => pos.asset),
+      ),
+    ];
+    if (missingOpenAssets.length > 0) {
+      const cachedDetails = await Promise.all(
+        missingOpenAssets.map((sym) =>
+          getJson<AssetDetailPayload>(redis, onDemandAssetKey(sym)).catch(() => null),
+        ),
+      );
+      for (const detail of cachedDetails) {
+        if (detail && detail.asset && matrixPayload) {
+          matrixPayload = mergeOnDemandDetailIntoMatrix(matrixPayload, detail);
+        }
+      }
+    }
+  }
   const enriched = positions.map((pos, index) =>
     enrichPaperPosition(pos, fundingByPosition[index] ?? [], matrixPayload),
   );
@@ -900,7 +1008,16 @@ export async function closePaperPositionWithReconciliation(
     );
   }
 
-  const assetSnap = matrixResult.payload.assets[existing.asset];
+  const effectiveMatrix = await resolveEffectiveMatrixForAsset({
+    matrix: matrixResult.payload,
+    asset: existing.asset,
+    sizeUsd: existing.sizeUsd,
+    redis,
+    db,
+    nowMs,
+  });
+
+  const assetSnap = effectiveMatrix.assets[existing.asset];
   if (
     !assetSnap ||
     !isPositiveFinite(assetSnap.spotMidPrice) ||
@@ -914,7 +1031,7 @@ export async function closePaperPositionWithReconciliation(
   }
 
   const exitFriction = computeSideFrictionUsd({
-    matrix: matrixResult.payload,
+    matrix: effectiveMatrix,
     asset: existing.asset,
     sizeUsd: existing.sizeUsd,
     side: 'sell',
@@ -949,14 +1066,14 @@ export async function closePaperPositionWithReconciliation(
   }
 
   const fundingRows = await getPaperFundingForPosition(db, closedRow.id);
-  const enrichedClosed = enrichPaperPosition(closedRow, fundingRows, matrixResult.payload);
+  const enrichedClosed = enrichPaperPosition(closedRow, fundingRows, effectiveMatrix);
 
   const matchedVerdict =
-    matrixResult.payload.verdicts[existing.asset]?.[exitFriction.matchedQuoteSizeUsd]?.[
+    effectiveMatrix.verdicts[existing.asset]?.[exitFriction.matchedQuoteSizeUsd]?.[
       existing.leverage <= 2.5 ? 2 : existing.leverage <= 4 ? 3 : 5
     ] ?? null;
-  const hlVenue = matrixResult.payload.venues[existing.asset]?.hyperliquid ?? null;
-  const safety = matrixResult.payload.spotSafetyByAsset?.[existing.asset] ?? null;
+  const hlVenue = effectiveMatrix.venues[existing.asset]?.hyperliquid ?? null;
+  const safety = effectiveMatrix.spotSafetyByAsset?.[existing.asset] ?? null;
   await insertDecisionLog(db, {
     ownerId,
     ts: closedAt,
@@ -966,7 +1083,7 @@ export async function closePaperPositionWithReconciliation(
     leverage: existing.leverage,
     horizonDays: 30,
     verdict: matchedVerdict?.label ?? 'CLOSED',
-    ruleFired: `Closed & reconciled paper trade (${reconciliation.totalSettledPrints} HL prints, realized net ${enrichedClosed.netPnlUsd !== null ? `$${enrichedClosed.netPnlUsd.toFixed(2)}` : 'N/A'})`,
+    ruleFired: `Closed & reconciled paper trade (${reconciliation.totalSettledPrints} HL prints, realized net ${enrichedClosed.netPnlUsd !== null ? formatSignedUsdForLog(enrichedClosed.netPnlUsd) : 'N/A'})`,
     apr7d: hlVenue?.trailing7dApr ?? null,
     aprLive: hlVenue?.current?.apr ?? null,
     frictionBps:

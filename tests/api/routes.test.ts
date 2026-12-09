@@ -529,6 +529,7 @@ describe('Phase 2 read-only Next.js API routes', () => {
         tursoFallbacks: 0,
         upstreamMisses: 1,
         effectiveHitRate: Number((2 / 3).toFixed(4)),
+        webReadCacheHitRate: 1,
       });
     });
 
@@ -566,6 +567,7 @@ describe('Phase 2 read-only Next.js API routes', () => {
         tursoFallbacks: 0,
         upstreamMisses: 1200,
         effectiveHitRate: 0.25,
+        webReadCacheHitRate: 1,
       });
 
       // Filtered to a single source -> uses that source's window-scoped counts (0 hits / 250 misses = 0%)
@@ -580,7 +582,17 @@ describe('Phase 2 read-only Next.js API routes', () => {
         tursoFallbacks: 0,
         upstreamMisses: 250,
         effectiveHitRate: 0,
+        webReadCacheHitRate: null,
       });
+
+      // When Turso fallbacks occurred, webReadCacheHitRate accurately reflects web read-cache reliability
+      await mockState.redis.hincrby(REDIS_KEYS.CACHE_STATS, 'turso_fallbacks', 100);
+      const mixedRes = await ledgerRoute.GET(
+        new Request('http://localhost:3000/api/ledger?limit=250'),
+      );
+      const mixedBody = await mixedRes.json();
+      expect(mixedRes.status).toBe(200);
+      expect(mixedBody.cacheTelemetry.webReadCacheHitRate).toBe(0.8);
     });
 
     it('returns HTTP 503 cleanly without crashing when Redis is unreachable', async () => {

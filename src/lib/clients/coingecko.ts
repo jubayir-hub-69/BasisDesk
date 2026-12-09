@@ -443,15 +443,16 @@ interface RawMegafilterCoinRow {
 }
 
 /**
- * Fetch CoinGecko Pro `/coins/megafilter` scoped to Solana-ecosystem tokens
- * (`asset_platform_id=solana`, ordered by market cap) to enrich the 27-asset
- * Long-Tail Scanner with market cap, 24h volume, and 24h price change in 1 call.
+ * Fetch CoinGecko Pro `/coins/markets` for ALL 27 tracked Solana assets in 1 single API call
+ * (`ids` covers native `solana` plus all 26 SPL tokens) so every Long-Tail Scanner row gets live
+ * market cap, 24h volume, and 24h price change.
  */
 export async function fetchCoinGeckoSolanaMegafilter(
   redis?: RedisLedgerClient | null,
 ): Promise<CoinGeckoSolanaMegafilterResult> {
+  const ids = ALL_TRACKED_ASSETS.map((symbol) => ASSET_REGISTRY[symbol].coingeckoId).join(',');
   const raw = await fetchCoinGeckoJson<unknown>(
-    '/coins/megafilter?vs_currency=usd&asset_platform_id=solana&order=market_cap_desc&per_page=100&page=1',
+    `/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&per_page=50&page=1`,
     redis,
   );
 

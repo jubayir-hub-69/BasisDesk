@@ -10,6 +10,7 @@ import { getServerEnv } from '@/lib/env';
 import { computeSpotLegCostFromQuote } from '@/lib/math';
 import {
   acquireJupiterToken,
+  REDIS_KEYS,
   recordApiCall,
   type AcquireJupiterTokenOptions,
   type RedisJsonClient,
@@ -20,6 +21,8 @@ import type { ApiLedgerEntry, AssetSymbol, TradeSide } from '@/lib/types';
 
 const ORDER_REQUEST_TIMEOUT_MS = 15_000;
 const EXECUTE_REQUEST_TIMEOUT_MS = 25_000;
+const INTERACTIVE_RATE_LIMIT_MAX_WAIT_MS = 25_000;
+const INTERACTIVE_PRIORITY_TTL_SEC = 4;
 const UNSIGNED_INT_REGEX = /^\d+$/;
 const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 
@@ -176,6 +179,23 @@ async function safeRecordLedger(
   }
 }
 
+/**
+ * Signal a short-lived Redis priority hint so background collector quote sweeps
+ * yield between requests and let interactive wallet swaps acquire `rl:jup` promptly.
+ */
+async function signalInteractiveJupiterPriority(
+  redis: JupiterSwapRedisClient | null | undefined,
+): Promise<void> {
+  if (!hasJsonGet(redis)) {
+    return;
+  }
+  try {
+    await redis.set(REDIS_KEYS.RL_JUP_PRIORITY, '1', 'EX', INTERACTIVE_PRIORITY_TTL_SEC);
+  } catch {
+    // Non-fatal: priority hint is best-effort.
+  }
+}
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -316,7 +336,9 @@ export async function requestJupiterSwapOrder(
     db: input.db,
   }).catch(() => null);
 
-  const rawMid = matrix?.payload.assets[input.asset]?.spotMidPrice;
+  const rawMid =
+    matrix?.payload.assets[input.asset]?.spotMidPrice ??
+    matrix?.payload.longTailScanner?.find((entry) => entry.symbol === input.asset)?.spotMidPrice;
   const midPrice =
     typeof rawMid === 'number' && Number.isFinite(rawMid) && rawMid > 0 ? rawMid : null;
 
@@ -337,8 +359,12 @@ export async function requestJupiterSwapOrder(
     amountAtomic = toAtomicAmountString(input.amountUsd / (midPrice as number), cfg.decimals);
   }
 
-  // MANDATORY RATE LIMIT: Acquire `rl:jup` <= 1 RPS token BEFORE any HTTP fetch.
-  await acquireJupiterToken(input.redis, input.rateLimitOptions);
+  // MANDATORY RATE LIMIT: Signal interactive priority and acquire `rl:jup` <= 1 RPS token BEFORE any HTTP fetch.
+  await signalInteractiveJupiterPriority(input.redis);
+  await acquireJupiterToken(input.redis, {
+    maxWaitMs: INTERACTIVE_RATE_LIMIT_MAX_WAIT_MS,
+    ...input.rateLimitOptions,
+  });
 
   const env = getServerEnv();
   const baseUrl = env.JUPITER_API_BASE_URL.replace(/\/+$/, '');
@@ -595,8 +621,12 @@ export async function executeJupiterSwapTransaction(
     );
   }
 
-  // MANDATORY RATE LIMIT: Acquire `rl:jup` <= 1 RPS token BEFORE any HTTP fetch.
-  await acquireJupiterToken(input.redis, input.rateLimitOptions);
+  // MANDATORY RATE LIMIT: Signal interactive priority and acquire `rl:jup` <= 1 RPS token BEFORE any HTTP fetch.
+  await signalInteractiveJupiterPriority(input.redis);
+  await acquireJupiterToken(input.redis, {
+    maxWaitMs: INTERACTIVE_RATE_LIMIT_MAX_WAIT_MS,
+    ...input.rateLimitOptions,
+  });
 
   const env = getServerEnv();
   const baseUrl = env.JUPITER_API_BASE_URL.replace(/\/+$/, '');

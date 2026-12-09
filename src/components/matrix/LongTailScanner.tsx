@@ -81,7 +81,7 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line p-5 sm:p-6">
           <div>
             <div className="text-[12px] font-semibold tracking-[0.08em] text-accent">
-              TIER-1 + TIER-2 UNIVERSE · COINGECKO MEGAFILTER + HYPERLIQUID
+              TIER-1 + TIER-2 UNIVERSE · COINGECKO MARKETS + HYPERLIQUID
             </div>
             <h2 className="m-0 mt-1 text-[20px] font-bold text-ink">
               Long-Tail Solana Perp Scanner ({entries.length} markets)
@@ -96,6 +96,8 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <input
+              id="longtail-scanner-search"
+              name="scannerSearch"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

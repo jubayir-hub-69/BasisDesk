@@ -1,10 +1,17 @@
 import { ASSET_REGISTRY, isDeepAssetSymbol } from '@/lib/assets';
+import type {
+  CoinGeckoDerivativeTickerSnapshot,
+  HyperliquidPredictedVenueFunding,
+} from '@/lib/clients';
 import {
+  fetchCoinGeckoPacificaDerivatives,
   fetchCoinGeckoSpotSafety,
   fetchHyperliquidFundingHistory,
   fetchHyperliquidL2Book,
   fetchHyperliquidMetaAndAssetCtxs,
+  fetchHyperliquidPredictedFundings,
   fetchJupiterCarryQuote,
+  type CoinGeckoDerivativesResult,
   type JupiterRedisClient,
 } from '@/lib/clients';
 import {
@@ -582,28 +589,56 @@ async function loadOnDemandTier1AssetDetail(params: {
   const scannerRow = matrix.payload.longTailScanner?.find((row) => row.symbol === symbol) ?? null;
   const ledgerRedis = redis as (RedisJsonClient & Partial<RedisLedgerClient>) | null;
 
-  const [hlMetaCtx, l2Book, fundingHistory30d, spotSafety] = await Promise.all([
-    fetchHyperliquidMetaAndAssetCtxs(
-      ledgerRedis && typeof ledgerRedis.pipeline === 'function'
-        ? (ledgerRedis as RedisLedgerClient)
-        : null,
-    ).catch(() => null),
-    fetchHyperliquidL2Book(
-      symbol,
-      ledgerRedis && typeof ledgerRedis.pipeline === 'function'
-        ? (ledgerRedis as RedisLedgerClient)
-        : null,
-    ).catch(() => null),
-    fetchHyperliquidFundingHistory(
-      symbol,
-      nowMs - THIRTY_DAYS_MS,
-      nowMs,
-      ledgerRedis && typeof ledgerRedis.pipeline === 'function'
-        ? (ledgerRedis as RedisLedgerClient)
-        : null,
-    ).catch(() => []),
-    fetchCoinGeckoSpotSafety(symbol, ledgerRedis).catch(() => null),
+  const ledgerClient =
+    ledgerRedis && typeof ledgerRedis.pipeline === 'function'
+      ? (ledgerRedis as RedisLedgerClient)
+      : null;
+
+  const [hlMetaCtx, l2Book, fundingHistory30d, spotSafety, cachedCgDeriv, cachedHlCtx] =
+    await Promise.all([
+      fetchHyperliquidMetaAndAssetCtxs(ledgerClient).catch(() => null),
+      fetchHyperliquidL2Book(symbol, ledgerClient).catch(() => null),
+      fetchHyperliquidFundingHistory(symbol, nowMs - THIRTY_DAYS_MS, nowMs, ledgerClient).catch(
+        () => [],
+      ),
+      fetchCoinGeckoSpotSafety(symbol, ledgerRedis).catch(() => null),
+      redis
+        ? getJson<{ derivatives?: CoinGeckoDerivativesResult | null }>(
+            redis,
+            REDIS_KEYS.CG_DERIVATIVES,
+          ).catch(() => null)
+        : Promise.resolve(null),
+      redis
+        ? getJson<{
+            predictedFundings?: Partial<
+              Record<AssetSymbol, Partial<Record<VenueId, HyperliquidPredictedVenueFunding>>>
+            >;
+          }>(redis, REDIS_KEYS.HL_CTX).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+  // If 60s Redis collector keys expired between cron ticks, lazily fetch predictedFundings (Binance + Bybit)
+  // and (only when asset is listed on Pacifica, e.g. TRUMP/PENGU) Pacifica tickers — cached 180s in asset:ondemand:{sym}.
+  const cachedByAsset = cachedCgDeriv?.derivatives?.byAsset?.[symbol] ?? null;
+  const cachedPredicted = cachedHlCtx?.predictedFundings?.[symbol] ?? null;
+
+  const [livePredicted, livePacifica] = await Promise.all([
+    !cachedPredicted
+      ? fetchHyperliquidPredictedFundings(ledgerClient)
+          .then((res) => res.byAsset[symbol] ?? null)
+          .catch(() => null)
+      : Promise.resolve(null),
+    !cachedByAsset?.pacifica && cfg.coingeckoPacificaSymbol
+      ? fetchCoinGeckoPacificaDerivatives(ledgerClient)
+          .then((byAsset) => byAsset[symbol] ?? null)
+          .catch(() => null)
+      : Promise.resolve(null),
   ]);
+
+  const predictedForAsset = cachedPredicted ?? livePredicted;
+  const pacTicker: CoinGeckoDerivativeTickerSnapshot | null =
+    cachedByAsset?.pacifica ?? livePacifica ?? null;
+  const binTicker: CoinGeckoDerivativeTickerSnapshot | null = cachedByAsset?.binance ?? null;
 
   const hlCtx = hlMetaCtx?.assetCtxs?.[symbol] ?? null;
   const hlMeta = hlMetaCtx?.meta?.[symbol] ?? null;
@@ -782,6 +817,93 @@ async function loadOnDemandTier1AssetDetail(params: {
       oraclePrice: perpOraclePrice,
     },
   };
+
+  // Enrich cross-venue funding (Pacifica, Binance, Bybit) from Redis collector keys or on-demand fallback (cached 180s)
+  if (pacTicker && pacTicker.fundingRatePerPeriod !== null) {
+    venues.pacifica = {
+      venue: 'pacifica',
+      current: normalizeFundingRate({
+        venue: 'pacifica',
+        rawRatePerPeriod: pacTicker.fundingRatePerPeriod,
+        intervalHours: 1,
+        ts: pacTicker.lastTradedAtMs ?? nowMs,
+      }),
+      trailing7dHourlyRate: null,
+      trailing7dApr: null,
+      trailing7dSampleCount: 0,
+      openInterestUsd: pacTicker.openInterestUsd,
+      oiChange24hPct: null,
+      fundingPercentile30d: null,
+      markPrice: pacTicker.lastPrice,
+      oraclePrice: pacTicker.indexPrice,
+    };
+  }
+
+  const binPred = predictedForAsset?.binance ?? null;
+  if (binPred && Number.isFinite(binPred.hourlyRate)) {
+    venues.binance = {
+      venue: 'binance',
+      current: {
+        venue: 'binance',
+        rawRatePerPeriod: binPred.rawRatePerPeriod,
+        intervalHours: binPred.intervalHours,
+        hourlyRate: binPred.hourlyRate,
+        dailyRate: binPred.dailyRate,
+        apr: binPred.apr,
+        ts: binPred.ts,
+      },
+      trailing7dHourlyRate: null,
+      trailing7dApr: null,
+      trailing7dSampleCount: 0,
+      openInterestUsd: binTicker?.openInterestUsd ?? null,
+      oiChange24hPct: null,
+      fundingPercentile30d: null,
+      markPrice: binTicker?.lastPrice ?? null,
+      oraclePrice: binTicker?.indexPrice ?? null,
+    };
+  } else if (binTicker && binTicker.fundingRatePerPeriod !== null) {
+    venues.binance = {
+      venue: 'binance',
+      current: normalizeFundingRate({
+        venue: 'binance',
+        rawRatePerPeriod: binTicker.fundingRatePerPeriod,
+        intervalHours: 8,
+        ts: binTicker.lastTradedAtMs ?? nowMs,
+      }),
+      trailing7dHourlyRate: null,
+      trailing7dApr: null,
+      trailing7dSampleCount: 0,
+      openInterestUsd: binTicker.openInterestUsd,
+      oiChange24hPct: null,
+      fundingPercentile30d: null,
+      markPrice: binTicker.lastPrice,
+      oraclePrice: binTicker.indexPrice,
+    };
+  }
+
+  const bybPred = predictedForAsset?.bybit ?? null;
+  if (bybPred && Number.isFinite(bybPred.hourlyRate)) {
+    venues.bybit = {
+      venue: 'bybit',
+      current: {
+        venue: 'bybit',
+        rawRatePerPeriod: bybPred.rawRatePerPeriod,
+        intervalHours: bybPred.intervalHours,
+        hourlyRate: bybPred.hourlyRate,
+        dailyRate: bybPred.dailyRate,
+        apr: bybPred.apr,
+        ts: bybPred.ts,
+      },
+      trailing7dHourlyRate: null,
+      trailing7dApr: null,
+      trailing7dSampleCount: 0,
+      openInterestUsd: null,
+      oiChange24hPct: null,
+      fundingPercentile30d: null,
+      markPrice: null,
+      oraclePrice: null,
+    };
+  }
 
   const verdicts: AssetDetailPayload['verdicts'] = {};
   for (const s of STANDARD_SIZES_USD) {

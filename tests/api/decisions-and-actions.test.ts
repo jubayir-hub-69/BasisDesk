@@ -4,6 +4,7 @@ import {
   GET as getSpotLegAction,
   POST as postSpotLegAction,
 } from '@/app/api/actions/spot-leg/route';
+import { GET as getSpotLegBySymbolAction } from '@/app/api/actions/spot-leg/[symbol]/route';
 import {
   formatDecisionsAsCsv,
   formatDecisionsAsJsonl,
@@ -92,6 +93,10 @@ describe('Sprint 3 — Auditable Decision Log & Solana Actions / Blinks', () => 
     const body = (await res.json()) as { rules: Array<{ pathPattern: string; apiPath: string }> };
     expect(body.rules.length).toBeGreaterThanOrEqual(2);
     expect(body.rules[0]?.pathPattern).toBe('/api/actions/**');
+    expect(body.rules).toContainEqual({
+      pathPattern: '/asset/*',
+      apiPath: '/api/actions/spot-leg/*',
+    });
 
     const optRes = optionsActionsJson();
     expect(optRes.status).toBe(204);
@@ -119,6 +124,17 @@ describe('Sprint 3 — Auditable Decision Log & Solana Actions / Blinks', () => 
       new Request('https://basisdesk-theta.vercel.app/api/actions/spot-leg?asset=UNKNOWN'),
     );
     expect(badRes.status).toBe(400);
+
+    // Wildcard path-parameter route (/api/actions/spot-leg/[symbol]) used by /actions.json `/asset/*` rule
+    const symbolRes = await getSpotLegBySymbolAction(
+      new Request('https://basisdesk-theta.vercel.app/api/actions/spot-leg/TRUMP'),
+      { params: Promise.resolve({ symbol: 'TRUMP' }) },
+    );
+    expect(symbolRes.status).toBe(200);
+    expect(symbolRes.headers.get('X-Action-Version')).toBe('2.1.3');
+    const symbolBody = (await symbolRes.json()) as { title: string; type: string };
+    expect(symbolBody.type).toBe('action');
+    expect(symbolBody.title).toContain('TRUMP');
   });
 
   it('validates account pubkey on POST /api/actions/spot-leg', async () => {

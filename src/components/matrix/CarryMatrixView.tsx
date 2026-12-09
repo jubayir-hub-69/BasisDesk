@@ -504,9 +504,13 @@ export function CarryMatrixView() {
         onHurdleRateChange={setHurdleRatePct}
         walletConnected={connected}
         walletUsdcBalance={balances?.usdcBalance ?? null}
-        suggestedWalletTier={balances?.suggestedCarryTierUsd ?? null}
+        suggestedWalletTier={
+          balances && (balances.totalTrackedUsd ?? 0) >= 100
+            ? balances.suggestedCarryTierUsd
+            : null
+        }
         onPrefillFromWallet={
-          balances?.suggestedCarryTierUsd
+          balances && (balances.totalTrackedUsd ?? 0) >= 100 && balances.suggestedCarryTierUsd
             ? () => setSizeUsd(balances.suggestedCarryTierUsd!)
             : undefined
         }

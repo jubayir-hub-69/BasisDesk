@@ -144,8 +144,8 @@ const COINGECKO_ENDPOINTS = [
     ttl: '60s (cg:derivatives)',
   },
   {
-    endpoint: 'GET /coins/megafilter?vs_currency=usd&asset_platform_id=solana&per_page=100',
-    role: 'Solana market cap & 24h price-change enrichment for 27-market scanner',
+    endpoint: 'GET /coins/markets?vs_currency=usd&ids={27 tracked IDs}&per_page=50',
+    role: 'Complete 27/27 Solana asset market cap, 24h volume & 24h price change enrichment in 1 call',
     ttl: '600s (cg:megafilter)',
   },
   {
@@ -206,7 +206,7 @@ const API_ROUTES = [
     route: '/api/solana/balances',
     method: 'GET',
     upstream: 'Cached 15s RPC',
-    desc: 'Server-proxied Solana Mainnet read-only balances (SOL, WSOL, USDC, JUP, BONK, WIF) keeping SOLANA_RPC_URL strictly server-only.',
+    desc: 'Server-proxied Solana Mainnet read-only balances (SOL, WSOL, USDC, and all 10 Tier-2 SPL tokens) keeping SOLANA_RPC_URL strictly server-only.',
   },
   {
     route: '/api/solana/wallet-carry',
@@ -233,10 +233,10 @@ const API_ROUTES = [
     desc: 'Solana Actions / Blinks discovery manifest with CORS (*) and v2.1.3 action headers.',
   },
   {
-    route: '/api/actions/spot-leg',
+    route: '/api/actions/spot-leg (and /[symbol])',
     method: 'GET / POST',
     upstream: 'rl:jup gated (POST)',
-    desc: 'Shareable Solana Blink (v2.1.3, Mainnet chain ID) returning live carry context and unsigned Jupiter V2 spot-leg transactions.',
+    desc: 'Shareable Solana Blink (v2.1.3, Mainnet chain ID) returning live carry context and unsigned Jupiter V2 spot-leg transactions for every tracked asset.',
   },
   {
     route: '/api/schedules/collect',
@@ -612,7 +612,7 @@ export default function DocsPage() {
         <p className="text-[15px] leading-relaxed text-ink-body">
           Every financial figure in BasisDesk is produced by pure, deterministic, unit-tested
           modules under <code className="rounded bg-surface px-1.5 py-0.5 text-[13px] text-accent">src/lib/math/</code>{' '}
-          (21 Vitest suites / 169 passing tests). Every equation below matches the live production
+          (21 Vitest suites / 171 passing tests). Every equation below matches the live production
           code 1-to-1.
         </p>
 
@@ -638,11 +638,11 @@ export default function DocsPage() {
               <li>
                 <strong className="text-ink">Dynamic settlement intervals:</strong> Hyperliquid
                 and Pacifica (Solana) settle every <strong className="text-ink">1h</strong>;
-                Binance and Bybit intervals are read dynamically per market (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">8h</code> on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOL</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">4h</code> on
+                Binance and Bybit intervals are read dynamically per market (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">8h</code> on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOL</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">4h</code> on{' '}
                 <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUP</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">WIF</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">PUMP</code>, etc.).
               </li>
               <li>
-                <strong className="text-ink"><code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code> 1,000x scaling:</strong> Hyperliquid
+                <strong className="text-ink"><code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code> 1,000x scaling:</strong> Hyperliquid{' '}
                 <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code> and CoinGecko <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1000bonk</code> prices are divided by <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1000</code> to align with
                 1-token Solana spot pricing.
               </li>
@@ -739,7 +739,7 @@ export default function DocsPage() {
                 <div>T(x) = max(0, N*x + m*N*(1+x) - N/L)</div>
               </div>
               <p className="mt-2.5 text-[12.5px] leading-relaxed text-ink-2">
-                Maintenance margin <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">m</code> resolves live from Hyperliquid <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">meta.marginTables</code> (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">2.5%</code>
+                Maintenance margin <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">m</code> resolves live from Hyperliquid <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">meta.marginTables</code> (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">2.5%</code>{' '}
                 base on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOL</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">5.0%</code> on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUP</code>/<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">kBONK</code>/<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">PUMP</code>, flat <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">10.0%</code> fallback on <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">WIF</code>).
                 Only the isolated short leg can be liquidated on upward rallies.
               </p>
@@ -900,7 +900,7 @@ export default function DocsPage() {
           <div className="rounded-[12px] border border-line bg-surface p-4">
             <h3 className="text-[14px] font-bold text-ink">720-Hour Historical Replay</h3>
             <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
-              Replays every actual settled Hyperliquid hourly funding print stored in Turso (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">720</code>
+              Replays every actual settled Hyperliquid hourly funding print stored in Turso (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">720</code>{' '}
               prints) minus live round-trip Jupiter + Hyperliquid friction—reporting Net 30d PnL,
               Realized RoC, Max Drawdown, Positive-Funding Hour %, and Squeeze Hours (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">&gt; p95</code>)
               with <strong className="text-ink">zero extra upstream calls</strong>.
@@ -918,7 +918,7 @@ export default function DocsPage() {
           <div className="rounded-[12px] border border-line bg-surface p-4">
             <h3 className="text-[14px] font-bold text-ink">17-Column Auditable Log</h3>
             <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
-              Auto-logs every paper open/close plus manual &quot;Log decision&quot; clicks into Turso
+              Auto-logs every paper open/close plus manual &quot;Log decision&quot; clicks into Turso{' '}
               <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">decision_log</code>, exportable in 1 click as RFC-4180 <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">CSV</code> or <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JSONL</code> via{' '}
               <code className="text-accent">GET /api/blotter/decisions?format=csv</code>.
             </p>
@@ -986,7 +986,7 @@ export default function DocsPage() {
             <h3 className="text-[15px] font-bold text-ink">Solana Actions / Blinks (v2.1.3)</h3>
             <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
               Every asset page includes a 1-click <strong className="text-ink">Copy Blink</strong>{' '}
-              button backed by <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/actions.json</code> and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/api/actions/spot-leg?asset=&lt;SYM&gt;&amp;amount=25</code>
+              button backed by <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/actions.json</code> and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">/api/actions/spot-leg?asset=&lt;SYM&gt;&amp;amount=25</code>{' '}
               with spec <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">v2.1.3</code> headers (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">X-Action-Version</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp</code>, CORS <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">*</code>) and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">rl:jup</code>-gated unsigned
               Jupiter V2 transaction generation.
             </p>
@@ -1027,11 +1027,11 @@ export default function DocsPage() {
         </div>
 
         <p className="text-[15px] leading-relaxed text-ink-body">
-          All upstream keys (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">COINGECKO_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUPITER_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">REDIS_URL</code>,
+          All upstream keys (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">COINGECKO_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUPITER_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">REDIS_URL</code>,{' '}
           <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">TURSO_AUTH_TOKEN</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOLANA_RPC_URL</code>) remain strictly server-only. Web requests read
           directly from Upstash Redis (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">carry:matrix</code> <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1200s</code> TTL spanning Vercel&apos;s 15-minute
           schedule) with non-blocking Next.js <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">after()</code> SWR refreshes, single-flight locks, an
-          atomic Redis Lua <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">rl:jup &lt;= 1 RPS</code> token bucket, and durable Turso <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">matrix_snapshot</code>
+          atomic Redis Lua <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">rl:jup &lt;= 1 RPS</code> token bucket, and durable Turso <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">matrix_snapshot</code>{' '}
           stale failover.
         </p>
 
@@ -1209,7 +1209,7 @@ export default function DocsPage() {
               <span>
                 <strong className="text-ink">Historical funding is not predictive:</strong>{' '}
                 7-day trailing means and 30-day backtests quantify realized carry—funding rates can
-                invert rapidly during volatility spikes, which is why BasisDesk enforces live
+                invert rapidly during volatility spikes, which is why BasisDesk enforces live{' '}
                 <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">CAUTION · FLIPPING</code> and <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SQUEEZE DANGER</code> checks.
               </span>
             </li>
@@ -1284,10 +1284,11 @@ export default function DocsPage() {
                 <Image
                   src="/brands/coingecko-api-dark.svg"
                   alt="CoinGecko API"
-                  width={104}
+                  width={110}
                   height={20}
+                  loading="eager"
                   unoptimized
-                  className="h-5 w-auto"
+                  className="h-5 w-[110px] shrink-0"
                 />
               </span>
             </a>
@@ -1305,10 +1306,11 @@ export default function DocsPage() {
                 <Image
                   src="/brands/geckoterminal-dark.svg"
                   alt="GeckoTerminal"
-                  width={98}
+                  width={105}
                   height={20}
+                  loading="eager"
                   unoptimized
-                  className="h-5 w-auto"
+                  className="h-5 w-[105px] shrink-0"
                 />
               </span>
             </a>

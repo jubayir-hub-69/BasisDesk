@@ -13,6 +13,7 @@ export const REDIS_KEYS = {
   HL_CTX: 'hl:ctx',
   HL_META: 'hl:meta',
   RL_JUP: 'rl:jup',
+  RL_JUP_PRIORITY: 'rl:jup:priority',
   LEDGER: 'ledger',
   CACHE_STATS: 'ledger:cache_stats',
 } as const;

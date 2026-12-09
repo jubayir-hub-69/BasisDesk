@@ -47,6 +47,7 @@ const MIN_SWAP_USD = 1;
 const MAX_SWAP_USD = 100_000;
 const HIGH_NOTIONAL_GUARD_USD = 500;
 const QUOTE_DEBOUNCE_MS = 380;
+const QUOTE_AUTO_REFRESH_SEC = 18;
 const QUOTE_STALE_WARN_SEC = 30;
 
 interface SwapOrderQuote {
@@ -97,6 +98,7 @@ interface SwapReceipt {
 function formatPriceImpact(pct: number | null): { text: string; tone: string } {
   if (pct === null || !Number.isFinite(pct)) return { text: EM_DASH, tone: 'text-ink-2' };
   const abs = Math.abs(pct);
+  if (abs < 0.0005) return { text: '0.000%', tone: 'text-ink' };
   const formatted = `${pct > 0 ? '+' : ''}${pct.toFixed(abs < 0.1 ? 3 : 2)}%`;
   if (abs >= 0.35) return { text: formatted, tone: 'text-warn' };
   return { text: formatted, tone: 'text-ink' };
@@ -176,7 +178,7 @@ function SpotSwapBody({
   const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
   const immediateQuoteRef = useRef(true);
 
-  const [execPhase, setExecPhase] = useState<'idle' | 'signing' | 'executing'>('idle');
+  const [execPhase, setExecPhase] = useState<'idle' | 'refreshing' | 'signing' | 'executing'>('idle');
   const [execError, setExecError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SwapReceipt | null>(null);
   const [sigCopied, setSigCopied] = useState(false);
@@ -310,14 +312,75 @@ function SpotSwapBody({
     execPhase === 'idle';
 
   const handleSignAndExecute = async () => {
-    if (!canSign || !liveQuote?.transaction || !signTransaction) return;
+    if (!canSign || !liveQuote?.transaction || !signTransaction || !address) return;
 
     setExecError(null);
-    setExecPhase('signing');
     onBusyChange(true);
 
     try {
-      const txBytes = base64ToBytes(liveQuote.transaction);
+      let quoteToSign = liveQuote;
+      const ageSec = activeQuote ? (Date.now() - activeQuote.fetchedAt) / 1000 : 0;
+
+      // Jupiter Swap V2 RFQ quotes expire quickly (~30–45s). Auto-refresh before prompting
+      // the wallet whenever the current quote is >= 18s old so signing never submits a stale RFQ.
+      if (ageSec >= QUOTE_AUTO_REFRESH_SEC) {
+        setExecPhase('refreshing');
+        const refreshRes = await fetch('/api/swap/order', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            asset,
+            side,
+            amountUsd: parsedAmount,
+            taker: address,
+          }),
+        });
+        const refreshBody = (await refreshRes.json().catch(() => null)) as
+          | Record<string, unknown>
+          | null;
+        refreshLedgerCount();
+
+        if (!refreshRes.ok || !refreshBody) {
+          const message =
+            (refreshBody && typeof refreshBody.error === 'string' && refreshBody.error) ||
+            `Could not refresh quote before signing (HTTP ${refreshRes.status}).`;
+          setExecError(message);
+          return;
+        }
+
+        const freshQuote = refreshBody as unknown as SwapOrderQuote;
+        setQuoteResult({
+          key: quoteKey,
+          kind: 'ok',
+          quote: freshQuote,
+          fetchedAt: Date.now(),
+        });
+
+        if (!freshQuote.transaction || freshQuote.errorMessage) {
+          setExecError(
+            freshQuote.errorMessage ??
+              'Refreshed quote did not include a signable transaction — please check wallet balances.',
+          );
+          return;
+        }
+
+        // Guard against unexpected price slippage (> 1% worse output) before prompting signature.
+        if (
+          liveQuote.outAmountDecimal > 0 &&
+          freshQuote.outAmountDecimal < liveQuote.outAmountDecimal * 0.99
+        ) {
+          setExecError(
+            'Live output moved by more than 1% while refreshing the quote. Review the updated quote above and click Sign & execute again.',
+          );
+          return;
+        }
+
+        quoteToSign = freshQuote;
+      }
+
+      setExecPhase('signing');
+      const txBytes = base64ToBytes(quoteToSign.transaction!);
       const versionedTx = VersionedTransaction.deserialize(txBytes);
       const signedTx = await signTransaction(versionedTx);
       const signedTransaction = bytesToBase64(signedTx.serialize());
@@ -329,7 +392,7 @@ function SpotSwapBody({
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           signedTransaction,
-          requestId: liveQuote.requestId,
+          requestId: quoteToSign.requestId,
         }),
       });
 
@@ -350,7 +413,18 @@ function SpotSwapBody({
         (Boolean(execution.error) && !execution.signature);
 
       if (isFailed && !execution.signature) {
-        setExecError(execution.error ?? `Jupiter reported status: ${execution.status}.`);
+        const isExpired =
+          execution.code === -2003 ||
+          (typeof execution.error === 'string' && /expired/i.test(execution.error));
+        if (isExpired) {
+          immediateQuoteRef.current = true;
+          setQuoteTick((n) => n + 1);
+          setExecError(
+            'Previous quote expired before execution — fetching a fresh live quote now. Once loaded, click Sign & execute.',
+          );
+        } else {
+          setExecError(execution.error ?? `Jupiter reported status: ${execution.status}.`);
+        }
         return;
       }
 
@@ -358,7 +432,7 @@ function SpotSwapBody({
         asset,
         side,
         amountUsd: parsedAmount,
-        quote: liveQuote,
+        quote: quoteToSign,
         execution,
         completedAt: Date.now(),
       });
@@ -391,6 +465,12 @@ function SpotSwapBody({
 
   const cfg = ASSET_REGISTRY[asset];
   const isBusy = execPhase !== 'idle';
+  const pickerAssets = useMemo<AssetSymbol[]>(() => {
+    if ((ASSETS as readonly string[]).includes(asset)) {
+      return [...ASSETS];
+    }
+    return [asset, ...ASSETS];
+  }, [asset]);
 
   /* ------------------------------------------------ Post-swap receipt view */
   if (receipt) {
@@ -655,8 +735,9 @@ function SpotSwapBody({
         <div>
           <div className="mb-2 text-[13px] font-medium text-ink-2">Asset</div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Select spot asset">
-            {ASSETS.map((sym) => {
+            {pickerAssets.map((sym) => {
               const selected = sym === asset;
+              const isTier1 = !(ASSETS as readonly string[]).includes(sym);
               const held =
                 balances && sym in balances.tokens
                   ? (balances.tokens[sym as keyof typeof balances.tokens]?.amount ?? null)
@@ -674,7 +755,14 @@ function SpotSwapBody({
                       : 'border-line bg-canvas text-ink-2 hover:border-line-strong hover:text-ink'
                   }`}
                 >
-                  <div className="text-[15px] font-bold text-ink">{sym}</div>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[15px] font-bold text-ink">{sym}</span>
+                    {isTier1 ? (
+                      <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+                        Tier-1
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="mt-0.5 truncate text-[12px] tabular-nums text-ink-2">
                     {held !== null ? formatTokenAmount(held, sym) : ASSET_REGISTRY[sym].name}
                   </div>
@@ -1042,7 +1130,12 @@ function SpotSwapBody({
             onClick={() => void handleSignAndExecute()}
             disabled={!canSign}
           >
-            {execPhase === 'signing' ? (
+            {execPhase === 'refreshing' ? (
+              <>
+                <Loader2 size={15} className="bd-spin" aria-hidden="true" />
+                <span>Refreshing live quote…</span>
+              </>
+            ) : execPhase === 'signing' ? (
               <>
                 <Loader2 size={15} className="bd-spin" aria-hidden="true" />
                 <span>Approve in wallet…</span>
