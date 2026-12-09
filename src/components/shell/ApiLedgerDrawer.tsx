@@ -318,7 +318,11 @@ export function ApiLedgerDrawer({ open, onClose }: ApiLedgerDrawerProps) {
             <span
               className={`bd-pill bd-num ${stats.errorCount === 0 ? 'tone-viable' : 'tone-friction'}`}
             >
-              {stats.errorCount === 0 ? '0 errors' : `${formatInt(stats.errorCount)} errors`}
+              {stats.errorCount === 0
+                ? '0 errors'
+                : stats.errorCount === 1
+                  ? '1 error'
+                  : `${formatInt(stats.errorCount)} errors`}
             </span>
           ) : (
             <span className="bd-num text-[20px] text-ink-2">—</span>
