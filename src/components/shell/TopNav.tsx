@@ -66,18 +66,20 @@ export function TopNav({ feed, walletSlot }: TopNavProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas">
-      <div className="bd-wrap flex flex-wrap items-center justify-between gap-x-4 sm:h-[72px] sm:flex-nowrap">
+      <div className="bd-wrap flex flex-wrap items-center justify-between gap-x-2 lg:h-[72px] lg:flex-nowrap lg:gap-x-4">
         <Link
           href="/"
-          className="order-1 flex min-h-[54px] shrink-0 items-center gap-2.5 rounded-[8px] sm:min-h-[44px]"
+          className="order-1 flex min-h-[50px] shrink-0 items-center gap-2 rounded-[8px] sm:min-h-[52px] sm:gap-2.5 lg:min-h-[44px]"
           aria-label="BasisDesk — Carry Matrix"
         >
-          <BrandMark />
-          <span className="text-[18px] font-bold leading-none text-ink">BasisDesk</span>
+          <BrandMark size={28} />
+          <span className="text-[16px] font-bold leading-none text-ink sm:text-[18px]">
+            BasisDesk
+          </span>
         </Link>
 
-        <div className="order-3 flex w-full items-center justify-between gap-2 border-t border-line/80 sm:order-2 sm:ml-6 sm:h-[72px] sm:w-auto sm:flex-1 sm:border-t-0">
-          <nav aria-label="Primary" className="flex h-full items-stretch gap-0.5 sm:gap-1">
+        <div className="order-3 flex w-full items-center justify-between gap-1.5 border-t border-line/80 lg:order-2 lg:ml-6 lg:h-[72px] lg:w-auto lg:flex-1 lg:gap-2 lg:border-t-0">
+          <nav aria-label="Primary" className="flex h-full items-stretch gap-0 sm:gap-1">
             {NAV_ITEMS.map((item) => {
               const active = item.match(pathname);
               return (
@@ -85,7 +87,7 @@ export function TopNav({ feed, walletSlot }: TopNavProps) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-[44px] items-center whitespace-nowrap border-b-[3px] px-2 text-[13.5px] transition-colors sm:px-3.5 sm:text-[15px] ${
+                  className={`flex min-h-[42px] items-center whitespace-nowrap border-b-[3px] px-1.5 text-[13px] transition-colors sm:min-h-[44px] sm:px-3.5 sm:text-[15px] ${
                     active
                       ? 'border-accent font-semibold text-ink'
                       : 'border-transparent font-medium text-ink-2 hover:text-ink'
@@ -97,12 +99,12 @@ export function TopNav({ feed, walletSlot }: TopNavProps) {
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center sm:ml-auto sm:mr-1">
+          <div className="flex shrink-0 items-center lg:ml-auto lg:mr-1">
             <ThemeToggle variant="compact" />
           </div>
         </div>
 
-        <div className="order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3 sm:ml-2 sm:gap-3">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-2 lg:order-3 lg:ml-2 lg:gap-3">
           <FeedIndicator feed={feed} />
           {walletSlot ? <div className="flex items-center">{walletSlot}</div> : null}
         </div>

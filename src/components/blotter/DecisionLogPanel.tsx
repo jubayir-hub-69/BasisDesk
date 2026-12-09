@@ -98,7 +98,7 @@ export function DecisionLogPanel() {
 
   return (
     <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
         <div>
           <h2 className="m-0 text-[18px] font-bold text-ink">Auditable Decision Log</h2>
           <p className="mt-0.5 text-[13px] text-ink-2">
@@ -155,78 +155,148 @@ export function DecisionLogPanel() {
           </p>
         </div>
       ) : (
-        <div className="bd-table-wrap px-4 py-2">
-          <table className="bd-table">
-            <thead>
-              <tr>
-                <th scope="col">Time (UTC)</th>
-                <th scope="col">Action</th>
-                <th scope="col">Trade</th>
-                <th scope="col">Verdict &amp; Rule</th>
-                <th scope="col">7d / Live APR</th>
-                <th scope="col">Friction</th>
-                <th scope="col">Safety / Liq.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="bd-num whitespace-nowrap text-[12.5px] text-ink-2">
-                    {fmtUtcMinute(row.ts)}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11.5px] font-medium text-ink ring-1 ring-line">
+        <>
+          {/* Mobile & tablet stacked decision audit cards (0px horizontal scroll) */}
+          <div className="divide-y divide-line lg:hidden">
+            {rows.map((row) => (
+              <div key={row.id} className="space-y-2.5 p-4 tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[15px] font-bold text-ink">{row.asset}</span>
+                    <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink ring-1 ring-line">
                       {actionLabel(row.action)}
                     </span>
-                  </td>
-                  <td className="bd-num whitespace-nowrap">
-                    <div className="font-semibold text-ink">
-                      {row.asset} · {formatUsd(row.sizeUsd, { digits: 0 })}
-                    </div>
-                    <div className="text-[11.5px] text-ink-2">
-                      {row.leverage}x · {row.horizonDays}d hold
-                    </div>
-                  </td>
-                  <td className="max-w-[260px]">
-                    {KNOWN_VERDICTS.has(row.verdict as VerdictLabel) ? (
-                      <VerdictBadge
-                        label={row.verdict as VerdictLabel}
-                        ruleFired={row.ruleFired}
-                        showRule
-                        showComputedInline={false}
-                      />
-                    ) : (
-                      <div>
-                        <span className="bd-pill tone-neutral !text-[11.5px]">{row.verdict}</span>
-                        <div className="mt-1 text-[12px] text-ink-2">{row.ruleFired}</div>
-                      </div>
-                    )}
-                  </td>
-                  <td className="bd-num whitespace-nowrap">
-                    <div className="font-medium text-ink">
-                      {row.apr7d !== null ? formatApr(row.apr7d) : DASH}
-                    </div>
-                    <div className="text-[11.5px] text-ink-2">
-                      live {row.aprLive !== null ? formatApr(row.aprLive) : DASH}
-                    </div>
-                  </td>
-                  <td className="bd-num whitespace-nowrap text-ink">
-                    {row.frictionBps !== null ? formatBps(row.frictionBps) : DASH}
-                  </td>
-                  <td className="bd-num whitespace-nowrap text-[12px] text-ink-2">
-                    <div>GT {row.gtScore !== null ? row.gtScore.toFixed(0) : DASH}</div>
+                  </div>
+                  <span className="text-[11.5px] text-ink-2">{fmtUtcMinute(row.ts)}</span>
+                </div>
+
+                <div className="text-[12.5px] text-ink-2">
+                  {formatUsd(row.sizeUsd, { digits: 0 })} · {row.leverage}x · {row.horizonDays}d hold
+                </div>
+
+                <div>
+                  {KNOWN_VERDICTS.has(row.verdict as VerdictLabel) ? (
+                    <VerdictBadge
+                      label={row.verdict as VerdictLabel}
+                      ruleFired={row.ruleFired}
+                      showRule
+                      showComputedInline={false}
+                    />
+                  ) : (
                     <div>
+                      <span className="bd-pill tone-neutral !text-[11.5px]">{row.verdict}</span>
+                      <div className="mt-1 text-[12px] text-ink-2">{row.ruleFired}</div>
+                    </div>
+                  )}
+                </div>
+
+                <dl className="grid grid-cols-3 gap-2 rounded-[9px] border border-line bg-canvas p-2.5 text-[11.5px]">
+                  <div>
+                    <dt className="text-[10.5px] text-ink-2">7d / Live APR</dt>
+                    <dd className="mt-0.5 font-semibold text-ink">
+                      {row.apr7d !== null ? formatApr(row.apr7d) : DASH}
+                    </dd>
+                    <dd className="text-[10.5px] text-ink-2">
+                      live {row.aprLive !== null ? formatApr(row.aprLive) : DASH}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10.5px] text-ink-2">Friction</dt>
+                    <dd className="mt-0.5 font-semibold text-ink">
+                      {row.frictionBps !== null ? formatBps(row.frictionBps) : DASH}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10.5px] text-ink-2">Safety / Liq</dt>
+                    <dd className="mt-0.5 text-ink">
+                      GT {row.gtScore !== null ? row.gtScore.toFixed(0) : DASH}
+                    </dd>
+                    <dd className="text-[10.5px] text-ink-2">
                       Liq{' '}
                       {row.liquidationRisePct !== null
                         ? `+${fmtPct(row.liquidationRisePct, 1)}`
                         : DASH}
-                    </div>
-                  </td>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop 7-column decision log table */}
+          <div className="bd-table-wrap hidden px-4 py-2 lg:block">
+            <table className="bd-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time (UTC)</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Trade</th>
+                  <th scope="col">Verdict &amp; Rule</th>
+                  <th scope="col">7d / Live APR</th>
+                  <th scope="col">Friction</th>
+                  <th scope="col">Safety / Liq.</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="bd-num whitespace-nowrap text-[12.5px] text-ink-2">
+                      {fmtUtcMinute(row.ts)}
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11.5px] font-medium text-ink ring-1 ring-line">
+                        {actionLabel(row.action)}
+                      </span>
+                    </td>
+                    <td className="bd-num whitespace-nowrap">
+                      <div className="font-semibold text-ink">
+                        {row.asset} · {formatUsd(row.sizeUsd, { digits: 0 })}
+                      </div>
+                      <div className="text-[11.5px] text-ink-2">
+                        {row.leverage}x · {row.horizonDays}d hold
+                      </div>
+                    </td>
+                    <td className="max-w-[260px]">
+                      {KNOWN_VERDICTS.has(row.verdict as VerdictLabel) ? (
+                        <VerdictBadge
+                          label={row.verdict as VerdictLabel}
+                          ruleFired={row.ruleFired}
+                          showRule
+                          showComputedInline={false}
+                        />
+                      ) : (
+                        <div>
+                          <span className="bd-pill tone-neutral !text-[11.5px]">{row.verdict}</span>
+                          <div className="mt-1 text-[12px] text-ink-2">{row.ruleFired}</div>
+                        </div>
+                      )}
+                    </td>
+                    <td className="bd-num whitespace-nowrap">
+                      <div className="font-medium text-ink">
+                        {row.apr7d !== null ? formatApr(row.apr7d) : DASH}
+                      </div>
+                      <div className="text-[11.5px] text-ink-2">
+                        live {row.aprLive !== null ? formatApr(row.aprLive) : DASH}
+                      </div>
+                    </td>
+                    <td className="bd-num whitespace-nowrap text-ink">
+                      {row.frictionBps !== null ? formatBps(row.frictionBps) : DASH}
+                    </td>
+                    <td className="bd-num whitespace-nowrap text-[12px] text-ink-2">
+                      <div>GT {row.gtScore !== null ? row.gtScore.toFixed(0) : DASH}</div>
+                      <div>
+                        Liq{' '}
+                        {row.liquidationRisePct !== null
+                          ? `+${fmtPct(row.liquidationRisePct, 1)}`
+                          : DASH}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

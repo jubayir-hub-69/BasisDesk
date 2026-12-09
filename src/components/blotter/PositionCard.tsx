@@ -105,7 +105,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
   return (
     <article className="overflow-hidden rounded-[14px] border border-line bg-surface">
       {/* Top identity & primary profit strip */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-4 py-4 sm:px-6 sm:py-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
@@ -160,7 +160,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
           </div>
         </div>
 
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-left sm:text-right">
           <div className="text-[13px] font-medium text-ink-2">
             {isOpen ? 'Est. total profit' : 'Realized profit'}
           </div>
@@ -224,7 +224,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
 
       {/* Distance to liquidation bar (open positions) */}
       {isOpen && (
-        <div className="border-t border-line bg-canvas px-6 py-3.5">
+        <div className="border-t border-line bg-canvas px-4 py-3.5 sm:px-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
             <span className="inline-flex items-center gap-1.5 font-medium text-ink">
               {liqWarn && <ShieldAlert size={14} className="text-warn" aria-hidden="true" />}
@@ -273,7 +273,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
       )}
 
       {/* Footer actions */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-4 sm:px-6">
         {isOpen ? (
           <>
             <span className="text-[13px] text-ink-2">
@@ -281,7 +281,7 @@ export function PositionCard({ position, onUpdated }: PositionCardProps) {
                 ? 'Closing locks live exit prices, swap costs, and reconciles settled Hyperliquid funding.'
                 : 'Sync checks settled Hyperliquid hourly prints against your saved ledger.'}
             </span>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
               {confirmingClose ? (
                 <>
                   <button

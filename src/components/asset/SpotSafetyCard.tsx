@@ -47,7 +47,7 @@ export function SpotSafetyCard({ symbol, safety }: SpotSafetyCardProps) {
     return (
       <section
         aria-label="On-chain spot safety gate"
-        className="overflow-hidden rounded-[14px] border border-line bg-surface p-6"
+        className="overflow-hidden rounded-[14px] border border-line bg-surface p-4 sm:p-6"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -78,7 +78,7 @@ export function SpotSafetyCard({ symbol, safety }: SpotSafetyCardProps) {
       aria-label="On-chain spot safety gate and smart money flow"
       className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="m-0 text-[18px] font-bold text-ink">
@@ -110,7 +110,7 @@ export function SpotSafetyCard({ symbol, safety }: SpotSafetyCardProps) {
       </header>
 
       {!safety.passed && safety.riskReasons.length > 0 ? (
-        <div className="border-b border-line bg-warn-bg px-6 py-3.5 text-[13px] text-warn-ink">
+        <div className="border-b border-line bg-warn-bg px-4 py-3.5 text-[13px] text-warn-ink sm:px-6">
           <strong className="font-semibold">Hard risk gate triggered:</strong>{' '}
           {safety.riskReasons.join(' · ')}
         </div>
@@ -118,7 +118,7 @@ export function SpotSafetyCard({ symbol, safety }: SpotSafetyCardProps) {
 
       <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-3">
         {/* Column 1: GT Score & Contract Authorities */}
-        <div className="bg-surface p-5">
+        <div className="bg-surface p-4 sm:p-5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[13px] font-medium text-ink-2">GeckoTerminal GT Score</span>
             <span
@@ -187,7 +187,7 @@ export function SpotSafetyCard({ symbol, safety }: SpotSafetyCardProps) {
         </div>
 
         {/* Column 2: Holder Concentration (Top-10 ex-LP) */}
-        <div className="bg-surface p-5">
+        <div className="bg-surface p-4 sm:p-5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-2">
               <Users size={13} aria-hidden="true" />
@@ -257,7 +257,7 @@ export function SpotSafetyCard({ symbol, safety }: SpotSafetyCardProps) {
         </div>
 
         {/* Column 3: Smart-Money Flow (Top 20 Profitable Solana Wallets) */}
-        <div className="bg-surface p-5">
+        <div className="bg-surface p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-ink-2">Smart-money flow (top 20)</span>
             <span
@@ -301,7 +301,7 @@ export function SpotSafetyCard({ symbol, safety }: SpotSafetyCardProps) {
         </div>
       </div>
 
-      <footer className="border-t border-line bg-canvas px-6 py-2.5 text-[11.5px] text-ink-2">
+      <footer className="border-t border-line bg-canvas px-4 py-2.5 text-[11.5px] text-ink-2 sm:px-6">
         {safety.disclaimer}
       </footer>
     </section>

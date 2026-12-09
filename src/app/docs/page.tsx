@@ -262,8 +262,8 @@ export default function DocsPage() {
   return (
     <DocsShell>
       {/* HERO HEADER */}
-      <header className="rounded-[14px] border border-line bg-surface p-6 sm:p-8">
-        <div className="flex flex-wrap items-start gap-5">
+      <header className="rounded-[14px] border border-line bg-surface p-4 sm:p-8">
+        <div className="flex flex-wrap items-start gap-4 sm:gap-5">
           <Image
             src="/brand/basisdesk-logo.webp"
             alt="BasisDesk Monogram"
@@ -271,13 +271,13 @@ export default function DocsPage() {
             height={68}
             unoptimized
             priority
-            className="h-[68px] w-[68px] shrink-0 rounded-[14px] object-cover ring-1 ring-[#d4a373]/40"
+            className="h-14 w-14 shrink-0 rounded-[14px] object-cover ring-1 ring-[#d4a373]/40 sm:h-[68px] sm:w-[68px]"
           />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-accent">
               BASISDESK V2 · INSTITUTIONAL DOCUMENTATION
             </p>
-            <h1 className="mt-1.5 text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">
+            <h1 className="mt-1.5 text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">
               Solana Spot-Perp Carry Architecture &amp; Reference
             </h1>
             <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-ink-2">
@@ -627,8 +627,12 @@ export default function DocsPage() {
                 src/lib/math/funding.ts
               </code>
             </div>
-            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-line bg-canvas px-4 py-3 text-[13.5px] font-semibold text-accent">
-              h = r / T &nbsp;&nbsp;|&nbsp;&nbsp; Daily USD (D) = N * h * 24 &nbsp;&nbsp;|&nbsp;&nbsp; APR = h * 24 * 365
+            <div className="bd-num mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-[8px] border border-line bg-canvas px-3.5 py-3 text-[13px] font-semibold text-accent sm:px-4 sm:text-[13.5px]">
+              <span>h = r / T</span>
+              <span aria-hidden="true" className="hidden text-ink-2 sm:inline">|</span>
+              <span>Daily USD (D) = N * h * 24</span>
+              <span aria-hidden="true" className="hidden text-ink-2 sm:inline">|</span>
+              <span>APR = h * 24 * 365</span>
             </div>
             <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-ink-2">
               <li>
@@ -660,8 +664,10 @@ export default function DocsPage() {
                 src/lib/math/friction.ts
               </code>
             </div>
-            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-line bg-canvas px-4 py-3 text-[13.5px] font-semibold text-good">
-              P_jupMid = (P_buy + P_sell) / 2 &nbsp;&nbsp;|&nbsp;&nbsp; F = C_spot + 2 * N * (f_taker + s_perp) + C_fixed
+            <div className="bd-num mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-[8px] border border-line bg-canvas px-3.5 py-3 text-[13px] font-semibold text-good sm:px-4 sm:text-[13.5px]">
+              <span>P_jupMid = (P_buy + P_sell) / 2</span>
+              <span aria-hidden="true" className="hidden text-ink-2 sm:inline">|</span>
+              <span>F = C_spot + 2 * N * (f_taker + s_perp) + C_fixed</span>
             </div>
             <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
               Anchoring single-leg spot execution costs to Jupiter&apos;s own executable implied mid
@@ -685,8 +691,10 @@ export default function DocsPage() {
                 src/lib/math/friction.ts
               </code>
             </div>
-            <div className="bd-num mt-3 overflow-x-auto rounded-[8px] border border-line bg-canvas px-4 py-3 text-[13.5px] font-semibold text-warn">
-              f_taker = 0.045% (9.0 bps RT) &nbsp;&nbsp;|&nbsp;&nbsp; s_perp = avg(VWAP_bid, VWAP_ask) vs mid
+            <div className="bd-num mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-[8px] border border-line bg-canvas px-3.5 py-3 text-[13px] font-semibold text-warn sm:px-4 sm:text-[13.5px]">
+              <span>f_taker = 0.045% (9.0 bps RT)</span>
+              <span aria-hidden="true" className="hidden text-ink-2 sm:inline">|</span>
+              <span>s_perp = avg(VWAP_bid, VWAP_ask) vs mid</span>
             </div>
             <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
               BasisDesk walks live Hyperliquid <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">l2Book</code> bid and ask tiers up to notional <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">N</code>. If
@@ -766,40 +774,68 @@ export default function DocsPage() {
           . Every verdict is labeled <strong className="text-ink">Computed by BasisDesk · not CoinGecko</strong>.
         </p>
 
-        {/* Strict 7-Gate Precedence Table */}
-        <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
-          <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
-                <th className="px-4 py-3">Priority</th>
-                <th className="px-4 py-3">Verdict</th>
-                <th className="px-4 py-3">Deterministic Trigger Rule</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {VERDICT_PRECEDENCE.map((row) => {
-                const badgeClass =
-                  row.tone === 'good'
-                    ? 'border-good/50 bg-good-bg text-good'
-                    : row.tone === 'warn'
-                      ? 'border-warn/50 bg-warn-bg text-warn-ink'
-                      : 'border-line-strong bg-canvas text-ink-2';
-                return (
-                  <tr key={row.rank} className="hover:bg-canvas/50">
-                    <td className="bd-num px-4 py-3 font-bold text-accent">Gate {row.rank}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex whitespace-nowrap rounded-[6px] border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}
-                      >
-                        {row.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 leading-relaxed text-ink-body">{row.trigger}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        {/* Strict 7-Gate Precedence: Mobile stacked cards + Desktop table */}
+        <div className="overflow-hidden rounded-[12px] border border-line bg-surface">
+          <div className="divide-y divide-line md:hidden">
+            {VERDICT_PRECEDENCE.map((row) => {
+              const badgeClass =
+                row.tone === 'good'
+                  ? 'border-good/50 bg-good-bg text-good'
+                  : row.tone === 'warn'
+                    ? 'border-warn/50 bg-warn-bg text-warn-ink'
+                    : 'border-line-strong bg-canvas text-ink-2';
+              return (
+                <div key={row.rank} className="space-y-1.5 p-4 text-[13px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="bd-num text-[12px] font-bold text-accent">
+                      Gate {row.rank}
+                    </span>
+                    <span
+                      className={`inline-flex whitespace-nowrap rounded-[6px] border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}
+                    >
+                      {row.label}
+                    </span>
+                  </div>
+                  <p className="m-0 leading-relaxed text-ink-body">{row.trigger}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
+                  <th className="px-4 py-3">Priority</th>
+                  <th className="px-4 py-3">Verdict</th>
+                  <th className="px-4 py-3">Deterministic Trigger Rule</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {VERDICT_PRECEDENCE.map((row) => {
+                  const badgeClass =
+                    row.tone === 'good'
+                      ? 'border-good/50 bg-good-bg text-good'
+                      : row.tone === 'warn'
+                        ? 'border-warn/50 bg-warn-bg text-warn-ink'
+                        : 'border-line-strong bg-canvas text-ink-2';
+                  return (
+                    <tr key={row.rank} className="hover:bg-canvas/50">
+                      <td className="bd-num px-4 py-3 font-bold text-accent">Gate {row.rank}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex whitespace-nowrap rounded-[6px] border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}
+                        >
+                          {row.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 leading-relaxed text-ink-body">{row.trigger}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* CoinGecko On-Chain Spot Safety Gate & Smart Money Card */}
@@ -894,7 +930,7 @@ export default function DocsPage() {
           <div className="text-[11px] font-bold uppercase tracking-[0.07em] text-ink-2">
             Auditable CSV / JSONL Schema (17 Columns)
           </div>
-          <p className="bd-num mt-2 overflow-x-auto rounded-[8px] border border-line bg-canvas px-3.5 py-2.5 text-[12px] text-ink-body">
+          <p className="bd-num mt-2 break-words rounded-[8px] border border-line bg-canvas px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-body">
             id, timestamp_utc, action, asset, size_usd, leverage, horizon_days, verdict,
             rule_fired, apr_7d_pct, apr_live_pct, friction_bps, gt_score, top10_ex_lp_pct,
             liquidation_rise_pct, position_id, computed_by
@@ -1031,73 +1067,112 @@ export default function DocsPage() {
           ))}
         </div>
 
-        {/* CoinGecko Pro + WS G1 Endpoint Table */}
-        <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
+        {/* CoinGecko Pro + WS G1 Endpoint Map: Mobile/tablet stacked cards + Desktop table */}
+        <div className="overflow-hidden rounded-[12px] border border-line bg-surface">
           <div className="border-b border-line px-4 py-3 text-[12px] font-bold uppercase tracking-[0.07em] text-ink">
             CoinGecko Pro &amp; WebSocket G1 Integration Map
           </div>
-          <table className="w-full min-w-[660px] border-collapse text-left text-[12.5px]">
-            <thead>
-              <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
-                <th className="px-4 py-2.5">Endpoint</th>
-                <th className="px-4 py-2.5">Role in BasisDesk</th>
-                <th className="px-4 py-2.5">Redis TTL / Key</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {COINGECKO_ENDPOINTS.map((row) => (
-                <tr key={row.endpoint} className="hover:bg-canvas/50">
-                  <td className="px-4 py-2.5 font-mono text-[11.5px] text-accent">
-                    {row.endpoint}
-                  </td>
-                  <td className="px-4 py-2.5 text-ink-body">{row.role}</td>
-                  <td className="bd-num whitespace-nowrap px-4 py-2.5 font-medium text-good">
-                    {row.ttl}
-                  </td>
+
+          <div className="divide-y divide-line lg:hidden">
+            {COINGECKO_ENDPOINTS.map((row) => (
+              <div key={row.endpoint} className="space-y-1.5 p-4 text-[12.5px]">
+                <div className="break-all font-mono text-[11.5px] font-semibold text-accent">
+                  {row.endpoint}
+                </div>
+                <p className="m-0 leading-relaxed text-ink-body">{row.role}</p>
+                <div className="bd-num inline-flex rounded-full border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-semibold text-good">
+                  TTL: {row.ttl}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[660px] border-collapse text-left text-[12.5px]">
+              <thead>
+                <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
+                  <th className="px-4 py-2.5">Endpoint</th>
+                  <th className="px-4 py-2.5">Role in BasisDesk</th>
+                  <th className="px-4 py-2.5">Redis TTL / Key</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {COINGECKO_ENDPOINTS.map((row) => (
+                  <tr key={row.endpoint} className="hover:bg-canvas/50">
+                    <td className="px-4 py-2.5 font-mono text-[11.5px] text-accent">
+                      {row.endpoint}
+                    </td>
+                    <td className="px-4 py-2.5 text-ink-body">{row.role}</td>
+                    <td className="bd-num whitespace-nowrap px-4 py-2.5 font-medium text-good">
+                      {row.ttl}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* Motion Graphic #7 (16s) */}
         <ArchitectureCacheMotion />
 
-        {/* Public API Routes Reference */}
-        <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
-          <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+        {/* Public API Routes Reference: Mobile stacked cards + Desktop table */}
+        <div className="overflow-hidden rounded-[12px] border border-line bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
             <span className="text-[12px] font-bold uppercase tracking-[0.07em] text-ink">
               Public Next.js API Route Reference (15 Routes)
             </span>
             <span className="inline-flex items-center gap-1 text-[11.5px] text-ink-2">
-              <Zap size={12} className="text-good" aria-hidden="true" />
+              <Zap size={12} className="shrink-0 text-good" aria-hidden="true" />
               Inspect live calls in Footer -&gt; API Ledger
             </span>
           </div>
-          <table className="w-full min-w-[680px] border-collapse text-left text-[12.5px]">
-            <thead>
-              <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
-                <th className="px-4 py-2.5">Route</th>
-                <th className="px-4 py-2.5">Method</th>
-                <th className="px-4 py-2.5">Upstream</th>
-                <th className="px-4 py-2.5">Purpose</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {API_ROUTES.map((r) => (
-                <tr key={r.route} className="hover:bg-canvas/50">
-                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] font-semibold text-ink">
+
+          <div className="divide-y divide-line lg:hidden">
+            {API_ROUTES.map((r) => (
+              <div key={r.route} className="space-y-1.5 p-4 text-[12.5px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="break-all font-mono text-[12px] font-bold text-ink">
                     {r.route}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-accent">
+                  </span>
+                  <span className="rounded bg-raised px-2 py-0.5 text-[11px] font-semibold text-accent">
                     {r.method}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-ink-2">{r.upstream}</td>
-                  <td className="px-4 py-2.5 leading-relaxed text-ink-body">{r.desc}</td>
+                  </span>
+                </div>
+                <div className="text-[11.5px] font-medium text-ink-2">
+                  Upstream: <span className="text-ink">{r.upstream}</span>
+                </div>
+                <p className="m-0 leading-relaxed text-ink-body">{r.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[680px] border-collapse text-left text-[12.5px]">
+              <thead>
+                <tr className="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">
+                  <th className="px-4 py-2.5">Route</th>
+                  <th className="px-4 py-2.5">Method</th>
+                  <th className="px-4 py-2.5">Upstream</th>
+                  <th className="px-4 py-2.5">Purpose</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {API_ROUTES.map((r) => (
+                  <tr key={r.route} className="hover:bg-canvas/50">
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] font-semibold text-ink">
+                      {r.route}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-accent">
+                      {r.method}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-ink-2">{r.upstream}</td>
+                    <td className="px-4 py-2.5 leading-relaxed text-ink-body">{r.desc}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 

@@ -23,7 +23,7 @@ interface CostWaterfallProps {
 function LegDetailRow({ leg, label }: { leg: SpotLegDetail | null; label: string }) {
   if (!leg) {
     return (
-      <div className="px-6 py-4">
+      <div className="px-4 py-4 sm:px-6">
         <div className="text-[15px] font-semibold text-ink">{label}</div>
         <p className="mt-1 text-[13px] text-warn-ink">
           No Jupiter quote stored for this size and side — cost is not estimated.
@@ -50,7 +50,7 @@ function CostLine({
   children: ReactNode;
 }) {
   return (
-    <div className="px-6 py-4">
+    <div className="px-4 py-4 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -146,7 +146,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
       aria-labelledby="waterfall-title"
       className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-4 py-4 sm:flex-nowrap sm:px-6 sm:py-5">
         <div className="min-w-0 flex-1">
           <h2 id="waterfall-title" className="text-[18px] font-bold text-ink">
             Trading costs breakdown
@@ -155,7 +155,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
             Round-trip costs for {fmtUsd(sizeUsd, 0)} from live Jupiter quotes and Hyperliquid fees.
           </p>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-left sm:text-right">
           <div className="whitespace-nowrap text-[13px] font-medium text-ink-2">Total cost</div>
           <div className="mt-0.5 whitespace-nowrap text-[22px] font-bold leading-tight tabular-nums text-ink">
             {friction ? fmtUsd(friction.totalFrictionUsd) : DASH}
@@ -169,7 +169,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
       </header>
 
       {/* Proportional cost bar */}
-      <div className="border-b border-line px-6 py-4">
+      <div className="border-b border-line px-4 py-4 sm:px-6">
         {friction && total > 0 ? (
           <>
             <div
@@ -300,7 +300,7 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
       </div>
 
       {/* Breakeven & carry summary */}
-      <div className="border-t border-line px-6 py-5">
+      <div className="border-t border-line px-4 py-4 sm:px-6 sm:py-5">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-[15px] font-semibold text-ink">
             Carry summary · {horizonDays} days
@@ -340,17 +340,10 @@ export function CostWaterfall({ scenario }: CostWaterfallProps) {
                   style={{ left: `${Math.min(100, horizonPos)}%` }}
                 />
               </div>
-              <div className="relative mt-2 h-4 text-[12px] tabular-nums text-ink-2">
-                <span className="absolute left-0">0d</span>
-                <span className="absolute -translate-x-1/2 text-warn" style={{ left: `${thresholdPos}%` }}>
-                  {effectiveMaxBeDays}d limit
-                </span>
-                <span
-                  className="absolute -translate-x-full text-accent"
-                  style={{ left: `${Math.min(100, horizonPos)}%` }}
-                >
-                  {horizonDays}d hold
-                </span>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] tabular-nums text-ink-2">
+                <span>0d</span>
+                <span className="text-warn">{effectiveMaxBeDays}d limit</span>
+                <span className="text-accent">{horizonDays}d hold</span>
               </div>
             </div>
 

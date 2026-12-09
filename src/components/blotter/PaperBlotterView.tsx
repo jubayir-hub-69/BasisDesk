@@ -243,12 +243,12 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
     <>
       <main className="mx-auto max-w-[1240px] px-4 sm:px-8">
         {/* Header row */}
-        <section className="flex flex-wrap items-end justify-between gap-6 pt-12">
+        <section className="flex flex-wrap items-end justify-between gap-5 pt-8 sm:gap-6 sm:pt-12">
           <div className="min-w-0">
-            <h1 className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[36px]">
+            <h1 className="m-0 text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[36px]">
               Paper Trading
             </h1>
-            <p className="mt-2.5 max-w-[640px] text-[17px] leading-[1.5] text-ink-2">
+            <p className="mt-2.5 max-w-[640px] text-[15.5px] leading-[1.5] text-ink-2 sm:text-[17px]">
               Practice the carry trade with no real money. We lock today’s real prices and track
               your funding and profit hour by hour.
             </p>
@@ -256,7 +256,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
 
           <button
             type="button"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90 sm:w-auto"
             onClick={handleOpenNewModal}
           >
             + New paper position
@@ -269,22 +269,22 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
         </div>
 
         {/* 4-Stat Summary Card */}
-        <section aria-label="Portfolio summary" className="mt-8">
+        <section aria-label="Portfolio summary" className="mt-6 sm:mt-8">
           <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
             {state.kind === 'loading' ? (
               <div
-                className="grid grid-cols-1 divide-y divide-line md:grid-cols-4 md:divide-x md:divide-y-0"
+                className="grid grid-cols-2 gap-px bg-line md:grid-cols-4"
                 aria-busy="true"
               >
                 {Array.from({ length: 4 }, (_, i) => (
-                  <div key={i} className="px-6 py-[22px]">
+                  <div key={i} className="bg-surface px-4 py-4 sm:px-6 sm:py-[22px]">
                     <div className="bd-skeleton h-3.5 w-24" />
-                    <div className="bd-skeleton mt-2.5 h-8 w-28" />
+                    <div className="bd-skeleton mt-2.5 h-8 w-24 sm:w-28" />
                   </div>
                 ))}
               </div>
             ) : (
-              <dl className="grid grid-cols-1 md:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-px bg-line md:grid-cols-4">
                 <SummaryStat
                   label="Open positions"
                   value={data ? `${data.summary.openCount}` : '—'}
@@ -292,19 +292,16 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
                 <SummaryStat
                   label="Amount in trades"
                   value={data ? fmtUsd(data.summary.totalNotionalUsd, 0) : '—'}
-                  bordered
                 />
                 <SummaryStat
                   label="Funding earned"
                   value={data ? formatFundingSummary(data.summary.totalAccruedFundingUsd) : '—'}
                   tone={data ? signTone(data.summary.totalAccruedFundingUsd) : undefined}
-                  bordered
                 />
                 <SummaryStat
                   label="Total profit"
                   value={data ? formatProfitSummary(data.summary.totalNetPnlUsd) : '—'}
                   tone={data ? signTone(data.summary.totalNetPnlUsd) : undefined}
-                  bordered
                 />
               </dl>
             )}
@@ -312,12 +309,12 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
         </section>
 
         {/* Tabs & Wallet Scope Row */}
-        <section className="mt-7">
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <section className="mt-6 sm:mt-7">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
             <div
               role="tablist"
               aria-label="Paper trading views"
-              className="flex flex-wrap gap-1 rounded-[10px] border border-line bg-surface p-1"
+              className="grid w-full grid-cols-3 gap-1 rounded-[10px] border border-line bg-surface p-1 sm:flex sm:w-auto sm:flex-wrap"
             >
               <button
                 ref={openTabRef}
@@ -329,7 +326,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
                 tabIndex={activeTab === 'open' ? 0 : -1}
                 onClick={() => setActiveTab('open')}
                 onKeyDown={handleTabKeyDown}
-                className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
+                className={`min-h-[44px] whitespace-nowrap rounded-[7px] px-2 text-[13px] font-semibold tabular-nums transition-colors sm:px-[18px] sm:text-[14px] ${
                   activeTab === 'open'
                     ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
                     : 'bg-transparent text-ink-2 hover:text-ink'
@@ -347,7 +344,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
                 tabIndex={activeTab === 'closed' ? 0 : -1}
                 onClick={() => setActiveTab('closed')}
                 onKeyDown={handleTabKeyDown}
-                className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
+                className={`min-h-[44px] whitespace-nowrap rounded-[7px] px-2 text-[13px] font-semibold tabular-nums transition-colors sm:px-[18px] sm:text-[14px] ${
                   activeTab === 'closed'
                     ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
                     : 'bg-transparent text-ink-2 hover:text-ink'
@@ -365,7 +362,7 @@ export function PaperBlotterView({ initialPrefill = null }: PaperBlotterViewProp
                 tabIndex={activeTab === 'decisions' ? 0 : -1}
                 onClick={() => setActiveTab('decisions')}
                 onKeyDown={handleTabKeyDown}
-                className={`min-h-[44px] rounded-[7px] px-[18px] text-[14px] font-semibold tabular-nums transition-colors ${
+                className={`min-h-[44px] whitespace-nowrap rounded-[7px] px-2 text-[13px] font-semibold tabular-nums transition-colors sm:px-[18px] sm:text-[14px] ${
                   activeTab === 'decisions'
                     ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
                     : 'bg-transparent text-ink-2 hover:text-ink'
@@ -465,22 +462,16 @@ function SummaryStat({
   label,
   value,
   tone,
-  bordered = false,
 }: {
   label: string;
   value: string;
   tone?: string;
-  bordered?: boolean;
 }) {
   return (
-    <div
-      className={`px-6 py-[22px] ${
-        bordered ? 'border-t border-line md:border-l md:border-t-0' : ''
-      }`}
-    >
-      <dt className="text-[13px] font-medium text-ink-2">{label}</dt>
+    <div className="bg-surface px-4 py-4 sm:px-6 sm:py-[22px]">
+      <dt className="text-[12.5px] font-medium text-ink-2 sm:text-[13px]">{label}</dt>
       <dd
-        className={`mt-1 text-[28px] font-bold leading-tight tabular-nums ${
+        className={`mt-1 text-[22px] font-bold leading-tight tabular-nums sm:text-[28px] ${
           tone ?? 'text-ink'
         }`}
       >
@@ -509,11 +500,11 @@ function EmptyBlotterState({
           When you close an open paper trade, we lock live exit prices, reconcile every settled
           Hyperliquid funding print, and save the completed trade here.
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
           {hasOtherPositions ? (
             <button
               type="button"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90 sm:w-auto"
               onClick={onSwitchTab}
             >
               View open positions
@@ -521,7 +512,7 @@ function EmptyBlotterState({
           ) : (
             <button
               type="button"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90 sm:w-auto"
               onClick={onNewPosition}
             >
               + New paper position
@@ -529,7 +520,7 @@ function EmptyBlotterState({
           )}
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 sm:w-auto"
           >
             See which assets are viable
           </Link>
@@ -580,24 +571,24 @@ function EmptyBlotterState({
         </div>
       </div>
 
-      <div className="flex flex-wrap justify-center gap-3">
+      <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
         <button
           type="button"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
+          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90 sm:w-auto"
           onClick={onNewPosition}
         >
           + New paper position
         </button>
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
+          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 sm:w-auto"
         >
           See which assets are viable
         </Link>
         {hasOtherPositions && (
           <button
             type="button"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-line-strong bg-transparent px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 sm:w-auto"
             onClick={onSwitchTab}
           >
             View closed trades

@@ -146,7 +146,7 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
       aria-labelledby={`${uid}-title`}
       className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-6 py-5">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-4 sm:px-6 sm:py-5">
         <div>
           <h2 id={`${uid}-title`} className="text-[18px] font-bold text-ink">
             30-day historical carry backtest
@@ -163,7 +163,7 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
       </header>
 
       {!backtest || !chart ? (
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <p className="m-0 rounded-[10px] border border-dashed border-line bg-canvas px-4 py-5 text-center text-[13px] text-ink-2">
             {totalFrictionUsd === null
               ? 'Live Jupiter buy and sell quotes are required to simulate net carry backtest after trading friction.'
@@ -205,10 +205,11 @@ export function BacktestPanel({ symbol, scenario, history }: BacktestPanelProps)
                   : 'Never'
               }
               sub={`${backtest.squeezeHoursCount} hrs > p95`}
+              className="col-span-2 sm:col-span-1"
             />
           </dl>
 
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-2">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
@@ -405,14 +406,16 @@ function Kpi({
   value,
   sub,
   tone,
+  className = '',
 }: {
   label: string;
   value: string;
   sub?: string;
   tone?: string;
+  className?: string;
 }) {
   return (
-    <div className="bg-surface px-4 py-4">
+    <div className={`bg-surface px-4 py-3.5 sm:py-4 ${className}`}>
       <dt className="text-[12px] font-medium text-ink-2">{label}</dt>
       <dd className={`mt-1 text-[19px] font-bold tabular-nums ${tone ?? 'text-ink'}`}>
         {value || DASH}

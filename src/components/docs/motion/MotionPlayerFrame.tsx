@@ -204,7 +204,7 @@ export function MotionPlayerFrame({
       className="my-6 overflow-hidden rounded-[14px] border border-line bg-surface"
     >
       {/* Top Broadcast Header */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-surface px-4 py-2.5 sm:flex-nowrap sm:px-5">
+      <div className="flex flex-col gap-2 border-b border-line bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span
@@ -213,13 +213,13 @@ export function MotionPlayerFrame({
                 isPlaying ? 'bg-good' : 'bg-ink-2'
               }`}
             />
-            <span className="truncate text-[13px] font-semibold text-ink">
+            <span className="text-[13px] font-semibold leading-snug text-ink sm:truncate">
               {title}
             </span>
           </div>
-          <p className="mt-0.5 truncate text-[12px] text-ink-2">{subtitle}</p>
+          <p className="mt-0.5 text-[12px] leading-snug text-ink-2 sm:truncate">{subtitle}</p>
         </div>
-        <span className="shrink-0 rounded-full border border-line-strong bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-2">
+        <span className="w-fit max-w-full rounded-full border border-line-strong bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-2 sm:shrink-0">
           Workflow explainer · live market figures on /
         </span>
       </div>
@@ -313,7 +313,7 @@ export function MotionPlayerFrame({
                       : 'border-line bg-canvas/50 font-medium text-ink-2 hover:border-line-strong hover:text-ink'
                 }`}
               >
-                <span className="truncate">{step.label}</span>
+                <span className="leading-snug sm:truncate">{step.label}</span>
                 <span className="bd-num shrink-0 text-[11px] text-ink-2">
                   {formatTimecode(step.atSec)}
                 </span>

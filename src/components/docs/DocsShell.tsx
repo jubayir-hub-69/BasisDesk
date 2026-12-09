@@ -98,7 +98,7 @@ export function DocsShell({ children }: DocsShellProps) {
       <div
         ref={progressRef}
         aria-hidden="true"
-        className="bd-docs-progress pointer-events-none fixed left-0 top-[72px] z-30 h-[2px] w-full origin-left bg-accent"
+        className="bd-docs-progress pointer-events-none fixed left-0 top-0 z-50 h-[2px] w-full origin-left bg-accent"
       />
 
       <div className="bd-wrap py-6 sm:py-8">

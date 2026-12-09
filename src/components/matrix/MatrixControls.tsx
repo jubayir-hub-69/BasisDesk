@@ -134,15 +134,21 @@ export function MatrixControls({
           {/* How long to hold */}
           <div>
             <div className="bd-lbl mb-2">How long to hold</div>
-            <div className="bd-seg" role="group" aria-label="How long to hold">
+            <div
+              className="bd-seg !grid !grid-cols-4 sm:!flex"
+              role="group"
+              aria-label="How long to hold"
+            >
               {HORIZON_OPTIONS.map((days) => (
                 <button
                   key={days}
                   type="button"
                   aria-pressed={horizonDays === days}
                   onClick={() => onHorizonChange(days)}
+                  className="!min-w-0 !px-1.5 sm:!px-3"
                 >
-                  {days} days
+                  <span className="sm:hidden">{days}d</span>
+                  <span className="hidden sm:inline">{days} days</span>
                 </button>
               ))}
             </div>

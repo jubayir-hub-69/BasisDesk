@@ -190,7 +190,7 @@ export function ThemeToggle({ variant = 'compact' }: ThemeToggleProps) {
     <div
       role="radiogroup"
       aria-label="Color theme"
-      className="inline-flex h-[36px] shrink-0 items-center gap-0.5 rounded-[9px] border border-line-strong bg-surface p-0.5"
+      className="inline-flex h-[32px] shrink-0 items-center gap-0.5 rounded-[9px] border border-line-strong bg-surface p-0.5 sm:h-[36px]"
     >
       {OPTIONS.map(({ value, label, Icon }) => {
         const active = preference === value;
@@ -207,13 +207,13 @@ export function ThemeToggle({ variant = 'compact' }: ThemeToggleProps) {
             aria-label={accessibleLabel}
             title={accessibleLabel}
             onClick={() => setPreference(value)}
-            className={`inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-[6px] transition-colors ${
+            className={`inline-flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[6px] transition-colors sm:h-[30px] sm:w-[30px] ${
               active
                 ? 'bg-raised text-accent shadow-[inset_0_0_0_1px_var(--accent)]'
                 : 'text-ink-2 hover:text-ink'
             }`}
           >
-            <Icon size={14} aria-hidden="true" />
+            <Icon size={13} aria-hidden="true" className="sm:h-[14px] sm:w-[14px]" />
           </button>
         );
       })}

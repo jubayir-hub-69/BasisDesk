@@ -138,18 +138,22 @@ function Segmented<T extends number>({
   value,
   onChange,
   format,
+  compactFormat,
+  className = '',
 }: {
   label: string;
   options: readonly T[];
   value: T;
   onChange: (v: T) => void;
   format: (v: T) => string;
+  compactFormat?: (v: T) => string;
+  className?: string;
 }) {
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${className}`}>
       <div className="mb-2 text-[13px] font-medium text-ink-2">{label}</div>
       <div
-        className="flex flex-wrap gap-1 rounded-[10px] border border-line bg-canvas p-1"
+        className="flex flex-nowrap gap-1 rounded-[10px] border border-line bg-canvas p-1"
         role="group"
         aria-label={label}
       >
@@ -161,13 +165,20 @@ function Segmented<T extends number>({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(opt)}
-              className={`min-h-[44px] flex-1 rounded-[7px] px-3 text-[14px] font-semibold tabular-nums transition-colors ${
+              className={`min-h-[44px] flex-1 whitespace-nowrap rounded-[7px] px-2 text-[13px] font-semibold tabular-nums transition-colors sm:px-3 sm:text-[14px] ${
                 active
                   ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
                   : 'bg-transparent text-ink-2 hover:text-ink'
               }`}
             >
-              {format(opt)}
+              {compactFormat ? (
+                <>
+                  <span className="sm:hidden">{compactFormat(opt)}</span>
+                  <span className="hidden sm:inline">{format(opt)}</span>
+                </>
+              ) : (
+                format(opt)
+              )}
             </button>
           );
         })}
@@ -398,7 +409,7 @@ export function AssetDetailView({
   const walletUsdcAmount = walletBalances?.usdcBalance ?? null;
 
   return (
-    <main className="mx-auto max-w-[1240px] space-y-6 px-4 pt-8 sm:px-8">
+    <main className="mx-auto max-w-[1240px] space-y-6 px-4 pt-6 sm:px-8 sm:pt-8">
       {/* Top breadcrumb & asset quick-switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
@@ -411,7 +422,7 @@ export function AssetDetailView({
 
         <nav
           aria-label="Switch asset"
-          className="flex flex-wrap gap-1 rounded-[10px] border border-line bg-surface p-1"
+          className="flex w-full flex-wrap gap-1 rounded-[10px] border border-line bg-surface p-1 sm:w-auto"
         >
           {ASSETS.map((sym) => {
             const isCurrent = sym === symbol;
@@ -420,7 +431,7 @@ export function AssetDetailView({
                 key={sym}
                 href={`/asset/${sym}?size=${sizeUsd}&leverage=${leverage}`}
                 aria-current={isCurrent ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] items-center rounded-[7px] px-4 text-[14px] font-semibold transition-colors ${
+                className={`inline-flex min-h-[38px] items-center rounded-[7px] px-2.5 text-[12.5px] font-semibold transition-colors sm:min-h-[42px] sm:px-3.5 sm:text-[13.5px] ${
                   isCurrent
                     ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--accent)]'
                     : 'text-ink-2 hover:text-ink'
@@ -435,13 +446,13 @@ export function AssetDetailView({
 
       {/* Header + live metrics + interactive controls */}
       <section aria-labelledby="asset-title" className="overflow-hidden rounded-[14px] border border-line bg-surface">
-        <div className="flex flex-wrap items-start justify-between gap-5 p-6">
+        <div className="flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 id="asset-title" className="m-0 text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[34px]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h1 id="asset-title" className="m-0 text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[34px]">
                 {symbol}
               </h1>
-              <span className="text-[16px] text-ink-2">
+              <span className="text-[14.5px] text-ink-2 sm:text-[16px]">
                 {cfg.name} · Spot / {hlCoin}-PERP
               </span>
               {priceScale > 1 && (
@@ -465,11 +476,11 @@ export function AssetDetailView({
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-3">
-            <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex w-full flex-col items-start gap-3 lg:w-auto lg:shrink-0 lg:items-end">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center lg:justify-end">
               <button
                 type="button"
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-transparent px-3.5 text-[13.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-transparent px-3 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 sm:px-3.5 sm:text-[13.5px]"
                 onClick={() => {
                   const actionUrl = `${window.location.origin}/api/actions/spot-leg?asset=${symbol}&amount=25`;
                   const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}`;
@@ -490,7 +501,7 @@ export function AssetDetailView({
               <button
                 type="button"
                 disabled={loggingDecision}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-transparent px-3.5 text-[13.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 disabled:opacity-50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-transparent px-3 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 disabled:opacity-50 sm:px-3.5 sm:text-[13.5px]"
                 onClick={() => {
                   setLoggingDecision(true);
                   void fetch('/api/blotter/decisions', {
@@ -527,7 +538,7 @@ export function AssetDetailView({
               </button>
               <button
                 type="button"
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-transparent px-4 text-[14px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50"
+                className="col-span-2 inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-transparent px-4 text-[14px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised/50 sm:col-span-1"
                 onClick={() =>
                   openSwap({ asset: symbol, side: 'buy', amountUsd: 25, matrixSizeUsd: sizeUsd })
                 }
@@ -537,14 +548,14 @@ export function AssetDetailView({
               </button>
               <Link
                 href={blotterHref}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
+                className="col-span-2 inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-accent bg-accent px-5 text-[14.5px] font-semibold text-accent-ink transition-opacity hover:opacity-90 sm:col-span-1 sm:text-[15px]"
               >
                 Practice with a paper trade
               </Link>
             </div>
 
             {isClient && walletConnected && walletAddress ? (
-              <div className="flex flex-wrap items-center justify-end gap-2 rounded-[10px] border border-line bg-canvas px-3 py-1.5 text-[12px] tabular-nums text-ink-2">
+              <div className="flex flex-wrap items-center justify-start gap-2 rounded-[10px] border border-line bg-canvas px-3 py-1.5 text-[12px] tabular-nums text-ink-2 lg:justify-end">
                 <Wallet size={13} className="text-good" aria-hidden="true" />
                 <span title={walletAddress}>{shortAddress(walletAddress)}</span>
                 <span aria-hidden="true">·</span>
@@ -577,13 +588,13 @@ export function AssetDetailView({
               </div>
             ) : null}
 
-            <div className="text-right text-[12px] tabular-nums text-ink-2">
+            <div className="text-left text-[12px] tabular-nums text-ink-2 lg:text-right">
               Snapshot {fmtUtcDateTime(detail.updatedAt)} · age {fmtAgeSeconds(liveAgeSeconds)}
             </div>
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line px-6 py-5 sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line px-4 py-4 sm:grid-cols-3 sm:gap-x-6 sm:px-6 sm:py-5 lg:grid-cols-6">
           <Stat label="Spot price" value={fmtPrice(asset.spotMidPrice)} sub="CoinGecko on-chain" />
           <Stat label="Perp price" value={fmtPrice(asset.perpMarkPrice)} sub={`Hyperliquid ${hlCoin}`} />
           <Stat
@@ -608,7 +619,7 @@ export function AssetDetailView({
         </dl>
 
         {/* Interactive trade setup controls */}
-        <div className="border-t border-line px-6 py-5">
+        <div className="border-t border-line px-4 py-4 sm:px-6 sm:py-5">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-[15px] font-semibold text-ink">Adjust trade parameters</span>
             <span className="text-[13px] font-medium tabular-nums text-ink-2">
@@ -620,7 +631,7 @@ export function AssetDetailView({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_1fr_1.3fr]">
+          <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]">
             <Segmented
               label="How much to invest"
               options={STANDARD_SIZES_USD}
@@ -641,6 +652,8 @@ export function AssetDetailView({
               value={horizon}
               onChange={setHorizon}
               format={(v) => `${v} days`}
+              compactFormat={(v) => `${v}d`}
+              className="md:col-span-2 lg:col-span-1"
             />
           </div>
 

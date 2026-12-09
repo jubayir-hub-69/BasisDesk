@@ -244,7 +244,7 @@ export function SqueezeRadarChart({
       aria-labelledby={`${uid}-title`}
       className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-6 py-5">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-4 sm:px-6 sm:py-5">
         <div>
           <h2 id={`${uid}-title`} className="text-[18px] font-bold text-ink">
             Squeeze radar &amp; 30-day funding history
@@ -260,7 +260,7 @@ export function SqueezeRadarChart({
 
       {/* KPI strip */}
       <dl className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
-        <div className="bg-surface p-5 lg:col-span-1">
+        <div className="bg-surface p-4 sm:p-5 lg:col-span-1">
           <dt className="text-[13px] font-medium text-ink-2">
             30-day funding percentile
           </dt>
@@ -313,7 +313,7 @@ export function SqueezeRadarChart({
           </dd>
         </div>
 
-        <div className="bg-surface p-5">
+        <div className="bg-surface p-4 sm:p-5">
           <dt className="text-[13px] font-medium text-ink-2">
             24h open interest change (cross-exchange)
           </dt>
@@ -325,7 +325,7 @@ export function SqueezeRadarChart({
           </p>
         </div>
 
-        <div className="bg-surface p-5">
+        <div className="bg-surface p-4 sm:p-5">
           <dt className="text-[13px] font-medium text-ink-2">
             1h open interest change (cross-exchange)
           </dt>
@@ -337,7 +337,7 @@ export function SqueezeRadarChart({
           </p>
         </div>
 
-        <div className="bg-surface p-5">
+        <div className="bg-surface p-4 sm:p-5">
           <dt className="text-[13px] font-medium text-ink-2">
             {openInterestSource === 'hyperliquid'
               ? 'Hyperliquid open interest'
@@ -355,7 +355,7 @@ export function SqueezeRadarChart({
       </dl>
 
       {/* Chart */}
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-ink-2">
           <span className="inline-flex items-center gap-2">
             <span className="h-0.5 w-4 rounded bg-good" aria-hidden="true" /> Annualized APR

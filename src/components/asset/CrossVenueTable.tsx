@@ -46,7 +46,7 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
       aria-labelledby="cross-venue-title"
       className="overflow-hidden rounded-[14px] border border-line bg-surface"
     >
-      <header className="border-b border-line px-6 py-5">
+      <header className="border-b border-line px-4 py-4 sm:px-6 sm:py-5">
         <h2 id="cross-venue-title" className="text-[18px] font-bold text-ink">
           Cross-venue normalized funding
         </h2>
@@ -55,7 +55,77 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
         </p>
       </header>
 
-      <div className="overflow-x-auto">
+      {/* Mobile stacked venue cards (0px horizontal scroll) */}
+      <div className="divide-y divide-line md:hidden">
+        {rows.map(({ id, label, snap, cur }) => {
+          const sampleCount = snap?.trailing7dSampleCount ?? 0;
+          const trailingApr = isNum(snap?.trailing7dApr) ? snap.trailing7dApr * 100 : null;
+          const curAprPct = cur ? cur.apr * 100 : null;
+          return (
+            <div key={id} className="px-4 py-3.5 tabular-nums">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-ink">{label}</div>
+                  {cur ? (
+                    <div className="mt-0.5 text-[11.5px] text-ink-2">
+                      {fmtUtcMinute(cur.ts)}
+                      {id === 'bybit'
+                        ? ' · Funding-only (HL feed)'
+                        : id === 'pacifica'
+                          ? ' · Solana perp DEX (CoinGecko Pro)'
+                          : ''}
+                    </div>
+                  ) : null}
+                </div>
+                <IntervalBadge hours={cur ? cur.intervalHours : null} />
+              </div>
+
+              <dl className="mt-2.5 grid grid-cols-2 gap-2 rounded-[9px] border border-line bg-canvas p-2.5 text-[12px]">
+                <div>
+                  <dt className="text-[11px] text-ink-2">Current APR</dt>
+                  <dd className={`mt-0.5 text-[13.5px] font-semibold ${signTone(curAprPct)}`}>
+                    {curAprPct === null ? DASH : fmtPct(curAprPct, 2)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-ink-2">7d average APR</dt>
+                  <dd className="mt-0.5">
+                    {trailingApr !== null && sampleCount > 0 ? (
+                      <>
+                        <span className={`text-[13.5px] font-semibold ${signTone(trailingApr)}`}>
+                          {fmtPct(trailingApr, 2)}
+                        </span>
+                        <div className="text-[10.5px] text-ink-2">
+                          {sampleCount} {id === 'hyperliquid' ? 'hourly prints' : 'snapshots'}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-[12px] text-ink-2">
+                        {cur ? 'Accumulating' : DASH}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-ink-2">Raw period rate</dt>
+                  <dd className="mt-0.5 font-medium text-ink">
+                    {cur ? fmtRawRate(cur.rawRatePerPeriod) : DASH}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-ink-2">Normalized hourly</dt>
+                  <dd className="mt-0.5 font-medium text-ink">
+                    {cur ? fmtHourlyRate(cur.hourlyRate) : DASH}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop 6-column venue comparison table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[680px] text-left text-[14px]">
           <thead>
             <tr className="border-b border-line text-[12px] font-medium text-ink-2">
@@ -120,15 +190,19 @@ export function CrossVenueTable({ symbol, venues }: CrossVenueTableProps) {
         </table>
       </div>
 
-      <footer className="border-t border-line px-6 py-3.5 text-[12px] leading-relaxed text-ink-2">
+      <footer className="border-t border-line px-4 py-3.5 text-[12px] leading-relaxed text-ink-2 sm:px-6">
         {anyNonHourly
           ? 'Amber intervals settle less often than hourly: a raw 8h rate is one-eighth as large per hour, so comparing raw period rates across venues overstates them. '
           : 'All reporting venues currently settle hourly. '}
         Hyperliquid 7d averages come from settled 1h history; Pacifica (Solana-native perp DEX via
         CoinGecko Pro), Binance, and Bybit 7d averages aggregate stored Turso snapshots as history
         accumulates (never extrapolated). Bybit is tracked as a funding-only comparison benchmark
-        via Hyperliquid predictedFundings (Drift&apos;s legacy `data.api.drift.trade` returned
-        NXDOMAIN during live verification; Pacifica provides active Solana-native 1h perp funding).
+        via Hyperliquid predictedFundings (Drift&apos;s legacy{' '}
+        <code className="rounded bg-canvas px-1 py-0.5 font-mono text-[11.5px] text-ink">
+          data.api.drift.trade
+        </code>{' '}
+        returned NXDOMAIN during live verification; Pacifica provides active Solana-native 1h perp
+        funding).
       </footer>
     </section>
   );

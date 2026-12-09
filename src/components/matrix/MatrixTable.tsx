@@ -82,12 +82,181 @@ export function MatrixTable({
   const captionId = useId();
 
   return (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-labelledby={captionId}
-      className="bd-table-wrap -mx-2 px-2"
-    >
+    <div>
+      {/* Mobile & Tablet Stacked Cards (< lg): 100% visible with zero horizontal clipping */}
+      <div className="space-y-3 lg:hidden">
+        {rows.map((row) => {
+          const cfg = ASSET_REGISTRY[row.symbol];
+          const priceScale = row.asset?.hyperliquidPriceScale ?? cfg.hyperliquidPriceScale;
+          const hlCoin = row.asset?.hyperliquidCoin ?? cfg.hyperliquidCoin;
+          const isScaledContract = priceScale !== 1;
+          const isFeatured = featuredSymbol === row.symbol;
+          const detailHref = `/asset/${row.symbol}?size=${sizeUsd}&leverage=${leverage}`;
+          const blotterHref = `/blotter?asset=${row.symbol}&size=${sizeUsd}&leverage=${leverage}`;
+
+          return (
+            <article
+              key={row.symbol}
+              className={`rounded-[12px] border p-4 ${
+                isFeatured
+                  ? 'border-accent/60 bg-raised/35'
+                  : 'border-line bg-canvas/70'
+              }`}
+            >
+              {/* Top row: Asset title + Verdict */}
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {onSelectAsset ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectAsset(row.symbol)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-left text-[15px] font-bold text-ink hover:text-accent"
+                      >
+                        <span>{row.symbol}</span>
+                        <span className="font-normal text-ink-2">{cfg.name}</span>
+                      </button>
+                    ) : (
+                      <span className="text-[15px] font-bold text-ink">
+                        {row.symbol}{' '}
+                        <span className="font-normal text-ink-2">{cfg.name}</span>
+                      </span>
+                    )}
+                    {isScaledContract ? (
+                      <span className="bd-num rounded-[6px] border border-line bg-surface px-1.5 py-0.5 text-[10px] font-medium text-ink-2">
+                        {hlCoin} {priceScale}×
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="bd-num mt-0.5 text-[11.5px] text-ink-2">
+                    {formatPrice(row.asset?.spotMidPrice)} / {formatPrice(row.asset?.perpMarkPrice)}{' '}
+                    ·{' '}
+                    <span className={signedColor(row.asset?.basisBps ?? null)}>
+                      {formatBps(row.asset?.basisBps, { signed: true })}
+                    </span>
+                  </div>
+                </div>
+                <VerdictBadge
+                  label={row.verdictLabel}
+                  showComputedTag={false}
+                />
+              </div>
+
+              {row.ruleFired ? (
+                <p className="mt-2 text-[12px] leading-snug text-ink-2">{row.ruleFired}</p>
+              ) : null}
+
+              {/* 2x2 Key Metrics Grid */}
+              <dl className="mt-3 grid grid-cols-2 gap-2.5 border-t border-line/70 pt-3">
+                <div className="rounded-[8px] border border-line bg-surface px-2.5 py-2">
+                  <dt className="text-[11px] text-ink-2">Funding (7d / now)</dt>
+                  <dd className="bd-num m-0 mt-0.5 text-[13.5px] font-semibold">
+                    <span className={signedColor(row.trailing7dFundingApr)}>
+                      {formatApr(row.trailing7dFundingApr)}
+                    </span>
+                    <span className="ml-1 text-[11px] font-normal text-ink-2">
+                      / <span className={signedColor(row.currentFundingApr)}>{formatApr(row.currentFundingApr)}</span>
+                    </span>
+                  </dd>
+                </div>
+
+                <div className="rounded-[8px] border border-line bg-surface px-2.5 py-2">
+                  <dt className="text-[11px] text-ink-2">Round-trip costs</dt>
+                  <dd className="bd-num m-0 mt-0.5 text-[13.5px] font-semibold text-ink">
+                    {formatUsd(row.totalFrictionUsd)}
+                    {row.totalFrictionBps !== null ? (
+                      <span className="ml-1 text-[11px] font-normal text-ink-2">
+                        ({formatBps(row.totalFrictionBps)})
+                      </span>
+                    ) : null}
+                  </dd>
+                </div>
+
+                <div className="rounded-[8px] border border-line bg-surface px-2.5 py-2">
+                  <dt className="text-[11px] text-ink-2">Breakeven · Daily</dt>
+                  <dd className="bd-num m-0 mt-0.5 text-[13.5px] font-semibold text-ink">
+                    {row.breakevenDays !== null ? `${row.breakevenDays.toFixed(1)}d` : EM_DASH}
+                    <span className="ml-1.5 text-[11px] font-normal text-ink-2">
+                      {row.dailyFundingUsd !== null
+                        ? `${formatUsd(row.dailyFundingUsd, { signed: true })}/d`
+                        : ''}
+                    </span>
+                  </dd>
+                </div>
+
+                <div className="rounded-[8px] border border-line bg-surface px-2.5 py-2">
+                  <dt className="text-[11px] text-ink-2">
+                    Profit ({horizonDays}d) · Liq {leverage}x
+                  </dt>
+                  <dd className="bd-num m-0 mt-0.5 text-[13.5px] font-semibold">
+                    <span className={signedColor(row.netCarryUsd)}>
+                      {formatUsd(row.netCarryUsd, { signed: true })}
+                    </span>
+                    <span className="ml-1.5 text-[11px] font-medium text-ink-2">
+                      {formatPctPoints(row.liquidationRisePct, { digits: 1, signed: true })}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+
+              {/* Venues & L2 Depth Strip */}
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <VenueFundingStrip venues={row.venues} />
+                {row.perpSlippageSource ? (
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap ${
+                      row.perpSlippageSource === 'orderbook'
+                        ? 'bg-good-bg text-good'
+                        : 'bg-warn-bg text-warn-ink'
+                    }`}
+                  >
+                    {row.perpSlippageSource === 'orderbook'
+                      ? 'L2 Orderbook'
+                      : row.perpSlippageSource === 'insufficient_depth'
+                        ? 'Insufficient L2 depth'
+                        : '2 bps assumption'}
+                  </span>
+                ) : null}
+              </div>
+
+              {/* Clean Full-Width Mobile Actions */}
+              <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line/70 pt-3">
+                <Link
+                  href={detailHref}
+                  className="inline-flex min-h-[40px] items-center justify-center rounded-[8px] border border-line-strong bg-surface px-2 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised"
+                >
+                  Breakdown
+                </Link>
+                <Link
+                  href={blotterHref}
+                  className="inline-flex min-h-[40px] items-center justify-center rounded-[8px] border border-line-strong bg-surface px-2 text-[12.5px] font-semibold text-accent transition-colors hover:border-accent hover:bg-raised"
+                >
+                  Paper
+                </Link>
+                {onSwapSpot ? (
+                  <button
+                    type="button"
+                    onClick={() => onSwapSpot(row.symbol)}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[8px] border border-line-strong bg-surface px-2 text-[12.5px] font-semibold text-ink-2 transition-colors hover:border-accent hover:text-ink"
+                  >
+                    Swap
+                  </button>
+                ) : (
+                  <span />
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Desktop Institutional Table (>= lg) */}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-labelledby={captionId}
+        className="bd-table-wrap -mx-2 hidden px-2 lg:block"
+      >
       <table className="bd-table">
         <caption id={captionId} className="sr-only">
           All tracked Solana carry assets for {formatUsd(sizeUsd, { digits: 0 })} notional at{' '}
@@ -287,6 +456,7 @@ export function MatrixTable({
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

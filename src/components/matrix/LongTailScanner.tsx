@@ -94,36 +94,41 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter ticker or token..."
               aria-label="Filter long-tail Solana markets"
-              className="bd-input w-[200px] text-[13px]"
+              className="bd-input w-full text-[13px] sm:w-[220px]"
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-5 py-3 sm:px-6">
-          <div className="bd-seg" role="group" aria-label="Filter scanner markets">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3 sm:px-6">
+          <div
+            className="bd-seg !grid w-full !grid-cols-2 sm:!flex sm:w-auto"
+            role="group"
+            aria-label="Filter scanner markets"
+          >
             {(
               [
-                ['all', `All (${counts.all})`],
-                ['positive', `Positive Carry (${counts.positive})`],
-                ['deep', `Deep Quoted (${counts.deep})`],
-                ['long_tail', `Long-Tail On-Demand (${counts.longTail})`],
+                ['all', `All (${counts.all})`, `All (${counts.all})`],
+                ['positive', `Positive (${counts.positive})`, `Positive Carry (${counts.positive})`],
+                ['deep', `Deep (${counts.deep})`, `Deep Quoted (${counts.deep})`],
+                ['long_tail', `On-Demand (${counts.longTail})`, `Long-Tail On-Demand (${counts.longTail})`],
               ] as const
-            ).map(([id, label]) => (
+            ).map(([id, shortLabel, fullLabel]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
-                className="!min-h-[38px] !px-3 !text-[13px]"
+                className="!min-h-[38px] !min-w-0 !px-2 !text-[12.5px] sm:!px-3 sm:!text-[13px]"
               >
-                {label}
+                <span className="sm:hidden">{shortLabel}</span>
+                <span className="hidden sm:inline">{fullLabel}</span>
               </button>
             ))}
           </div>
@@ -133,11 +138,113 @@ export function LongTailScanner({ entries, sizeUsd, leverage }: LongTailScannerP
           </span>
         </div>
 
+        {/* Mobile & Tablet Stacked Cards (< lg): Zero horizontal cutoff */}
+        <div className="divide-y divide-line lg:hidden">
+          {filtered.map((row) => (
+            <div key={row.symbol} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[15px] font-bold text-ink">{row.symbol}</span>
+                    <span className="truncate text-[12.5px] text-ink-2">{row.name}</span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                        row.tier === 'core'
+                          ? 'bg-raised text-accent'
+                          : row.tier === 'deep_long_tail'
+                            ? 'bg-good-bg text-good'
+                            : 'bg-canvas text-ink-2 ring-1 ring-line'
+                      }`}
+                    >
+                      {row.tier === 'core'
+                        ? 'Core'
+                        : row.tier === 'deep_long_tail'
+                          ? 'Deep Long-Tail'
+                          : 'On-Demand'}
+                    </span>
+                  </div>
+                  <div className="bd-num mt-1 text-[11.5px] text-ink-2">
+                    Spot {formatPrice(row.spotMidPrice)} · Perp {formatPrice(row.perpMarkPrice)} ·{' '}
+                    <span className={signedColor(row.basisBps)}>
+                      {formatBps(row.basisBps, { signed: true })}
+                    </span>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/asset/${row.symbol}?size=${sizeUsd}&leverage=${leverage}`}
+                  className="inline-flex min-h-[38px] shrink-0 items-center rounded-[8px] border border-line-strong bg-canvas px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:bg-raised"
+                >
+                  {row.hasDeepQuotes ? 'Inspect' : 'Quote live'}
+                </Link>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-3 gap-2">
+                <div className="rounded-[8px] border border-line bg-canvas px-2.5 py-1.5">
+                  <dt className="text-[10.5px] text-ink-2">Live APR</dt>
+                  <dd className={`bd-num m-0 mt-0.5 text-[13px] font-semibold ${signedColor(row.liveFundingApr)}`}>
+                    {formatApr(row.liveFundingApr)}
+                  </dd>
+                </div>
+                <div className="rounded-[8px] border border-line bg-canvas px-2.5 py-1.5">
+                  <dt className="text-[10.5px] text-ink-2">7d Avg</dt>
+                  <dd className={`bd-num m-0 mt-0.5 text-[13px] font-medium ${signedColor(row.trailing7dFundingApr)}`}>
+                    {row.trailing7dFundingApr !== null ? formatApr(row.trailing7dFundingApr) : EM_DASH}
+                  </dd>
+                </div>
+                <div className="rounded-[8px] border border-line bg-canvas px-2.5 py-1.5">
+                  <dt className="text-[10.5px] text-ink-2">Open Interest</dt>
+                  <dd className="bd-num m-0 mt-0.5 text-[13px] font-medium text-ink">
+                    {formatCompactUsd(row.openInterestUsd)}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {row.verdictLabel ? (
+                    <VerdictBadge label={row.verdictLabel} showComputedTag={false} />
+                  ) : (
+                    <span className="text-[12px] text-ink-2">
+                      {row.liveFundingApr !== null && row.liveFundingApr > 0
+                        ? 'Positive live carry'
+                        : 'Negative live carry'}
+                    </span>
+                  )}
+                  {row.gtScore !== null ? (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                        row.spotRiskFlagged
+                          ? 'bg-warn-bg text-warn-ink'
+                          : 'bg-good-bg text-good'
+                      }`}
+                    >
+                      {row.spotRiskFlagged ? (
+                        <ShieldAlert size={11} aria-hidden="true" />
+                      ) : (
+                        <ShieldCheck size={11} aria-hidden="true" />
+                      )}
+                      GT {row.gtScore.toFixed(0)}
+                    </span>
+                  ) : null}
+                </div>
+                <span className="bd-num text-[11px] text-ink-2">
+                  24h Vol {formatCompactUsd(row.dayNotionalVolumeUsd)}
+                  {row.oiChange24hPct !== null
+                    ? ` · OI ${formatPctPoints(row.oiChange24hPct, { digits: 1, signed: true })}`
+                    : ''}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table (>= lg) */}
         <div
           tabIndex={0}
           role="region"
           aria-labelledby={captionId}
-          className="bd-table-wrap px-3 py-2 sm:px-5"
+          className="bd-table-wrap hidden px-3 py-2 sm:px-5 lg:block"
         >
           <table className="bd-table">
             <caption id={captionId} className="sr-only">
