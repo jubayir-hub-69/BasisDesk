@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import type { FeedStatus } from './FeedStatus';
 import { formatTimestampUtc } from './formatters';
 
@@ -69,21 +70,29 @@ export function ComplianceFooter({
           ) : null}
         </div>
 
-        {onOpenLedger ? (
-          <button
-            type="button"
-            onClick={onOpenLedger}
-            aria-haspopup="dialog"
-            className="bd-num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-1 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <Link
+            href="/docs"
+            className="inline-flex min-h-[44px] items-center px-1 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
           >
-            <span>API Ledger</span>
-            {typeof ledgerCount === 'number' && ledgerCount > 0 ? (
-              <span className="rounded-full border border-[#1f2733] bg-[#121821] px-2 py-0.5 text-[11px] font-semibold text-[#e8edf3]">
-                {ledgerCount.toLocaleString('en-US')}
-              </span>
-            ) : null}
-          </button>
-        ) : null}
+            Docs
+          </Link>
+          {onOpenLedger ? (
+            <button
+              type="button"
+              onClick={onOpenLedger}
+              aria-haspopup="dialog"
+              className="bd-num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-1 text-[13px] font-medium text-[#9aa7b6] transition-colors hover:text-[#e8edf3]"
+            >
+              <span>API Ledger</span>
+              {typeof ledgerCount === 'number' && ledgerCount > 0 ? (
+                <span className="rounded-full border border-[#1f2733] bg-[#121821] px-2 py-0.5 text-[11px] font-semibold text-[#e8edf3]">
+                  {ledgerCount.toLocaleString('en-US')}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#1f2733] pt-3 text-[12px] leading-relaxed text-[#9aa7b6]">

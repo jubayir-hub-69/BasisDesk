@@ -596,9 +596,42 @@ body {
   animation: bd-spin 0.9s linear infinite;
 }
 
+.bd-docs-section {
+  scroll-margin-top: 96px;
+}
+
+.bd-docs-progress {
+  transform: scaleX(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    @keyframes bd-docs-grow-progress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .bd-docs-progress {
+      animation: bd-docs-grow-progress auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
 /* ---------------------------------------------------------- reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
+  .bd-docs-progress {
+    display: none;
+  }
   *,
   *::before,
   *::after {

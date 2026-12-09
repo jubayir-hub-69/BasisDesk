@@ -153,7 +153,7 @@ $$F = C_{\text{spot}} + 2 \cdot N \cdot (f_{\text{taker}} + s_{\text{perp}}) + C
 
 - **Jupiter Implied-Mid single-leg attribution (`computeJupiterImpliedMidPair`):** Given executable buy effective price $P_{\text{buy}} = \text{in}_{\text{USDC}} / \text{out}_{\text{token}}$ and sell effective price $P_{\text{sell}} = \text{out}_{\text{USDC}} / \text{in}_{\text{token}}$:
 
-$$P_{\text{jup\_mid}} = \sqrt{P_{\text{buy}} \cdot P_{\text{sell}}}, \qquad s_{\text{half}} = \max\!\left(0, \frac{P_{\text{buy}} - P_{\text{jup\_mid}}}{P_{\text{jup\_mid}}}\right)$$
+$$P_{\text{jup\_mid}} = \frac{P_{\text{buy}} + P_{\text{sell}}}{2}, \qquad s_{\text{half}} = \max\!\left(0, \frac{P_{\text{buy}} - P_{\text{jup\_mid}}}{P_{\text{jup\_mid}}}\right)$$
 
   - Both single legs (`Jupiter buy` and `Jupiter sell`) are strictly non-negative and sum cleanly with Hyperliquid perp fees + fixed/bridge cost to **`100.0%`**.
   - Divergence between CoinGecko's on-chain reference mid $P_{\text{mid}}$ and $P_{\text{jup\_mid}}$ is surfaced separately as an informational **`Spot Oracle Divergence (bps)`** badge so oracle lag never creates negative swap leg costs or `>100%` waterfall bars.
@@ -177,7 +177,7 @@ Maintenance margin tiers are resolved dynamically from Hyperliquid's live `meta.
 ### Step 5 — On-Chain Spot-Leg Safety Gate (`src/lib/math/safety.ts`)
 
 Evaluates live CoinGecko On-Chain token metadata, top-20 holders (filtering known DEX pools/programs to compute ex-LP top-10 concentration), and top-20 realized-PnL traders:
-- **Hard fail (`SPOT RISK GATE`):** Honeypot flag, active SPL mint authority (except native wSOL wrapper), active SPL freeze authority (except native wSOL wrapper), `GT Score < 60`, or top-10 ex-LP holder concentration `> 80%`.
+- **Hard fail (`SPOT RISK GATE`):** Honeypot flag, active SPL mint authority (except native wSOL wrapper), active SPL freeze authority (except native wSOL wrapper), `GT Score < 60`, or top-10 ex-LP holder concentration `> 60%`.
 - **Smart-money telemetry:** Displays top-20 realized/unrealized PnL, net wallet accumulation/exit flow, and `#1` trader historical Solana PnL.
 
 ### Step 6 — Deterministic App-Computed Verdict Precedence (`src/lib/math/verdict.ts`)
@@ -187,13 +187,12 @@ Evaluated in strict precedence order (`Computed by BasisDesk · not CoinGecko`):
 | Priority | Verdict | Trigger Rule |
 | :---: | --- | --- |
 | **1** | `NO CARRY` | Trailing 7-day average hourly funding rate is unavailable (`null`) or `<= 0` |
-| **2** | `SPOT RISK GATE` | CoinGecko on-chain spot safety gate failed (honeypot, active mint/freeze authority, GT `< 60`, or top-10 ex-LP `> 80%`) |
-| **3** | `LOW LIQUIDITY` | Hyperliquid L2 order book depth cannot fill notional $N$ (`insufficient_depth`) |
-| **4** | `SQUEEZE DANGER` | Current funding `> 95th` 30-day empirical percentile **OR** 24-hour OI surge `> +25%` |
-| **5** | `HIGH FRICTION` | Breakeven is unavailable (`null`) **OR** exceeds $\min(14, H)$ days |
+| **2** | `SQUEEZE DANGER` | Current funding `> 95th` 30-day empirical percentile **OR** 24-hour OI surge `> +25%` |
+| **3** | `SPOT RISK GATE` | CoinGecko on-chain spot safety gate failed (honeypot, active mint/freeze authority, GT `< 60`, or top-10 ex-LP `> 60%`) |
+| **4** | `LOW LIQUIDITY` | Hyperliquid L2 order book depth cannot fill notional $N$ (`insufficient_depth`) |
+| **5** | `HIGH FRICTION` | Breakeven is unavailable (`null`), exceeds $\min(14, H)$ days, **OR** annualized ROC falls below the user's risk-free USDC hurdle rate (default `4.0%`) |
 | **6** | `CAUTION · FLIPPING` | Trailing 7-day average is positive, but live current funding rate has flipped `<= 0` |
-| **7** | `BELOW HURDLE` | Positive viable carry whose annualized ROC falls below the user's risk-free USDC hurdle rate (default `4.0%`) |
-| **8** | `VIABLE CARRY` | Positive 7-day & live funding, passes spot safety & L2 depth gates, no squeeze, breakeven `<= min(14, H)`, and annualized ROC `>= hurdle` |
+| **7** | `VIABLE CARRY` | Positive 7-day & live funding, passes spot safety & L2 depth gates, no squeeze, breakeven `<= min(14, H)`, and annualized ROC `>= hurdle` |
 
 ### Step 7 — 30-Day Real Historical Carry Backtest (`src/lib/math/backtest.ts`)
 
@@ -326,6 +325,7 @@ npm run lint      # ESLint checks
 
 | Route | Method | Upstream Calls | Description |
 | --- | :---: | :---: | --- |
+| `/docs` | `GET` | 0 (Static) | In-app institutional documentation with exact math, 7-gate risk rules, API reference, and seven 15-20s motion-graphics explainers |
 | `/api/matrix` | `GET` | 0 blocking (`after()` SWR) | Returns immediately from Redis `carry:matrix` (10 Tier-2 assets + 27-asset scanner) or Turso fallback |
 | `/api/schedules/collect` | `POST` | Collector cycle | 15-minute Vercel Schedule (`vercel.json`) running the cloud collector cycle (`sched:exec:*` deduplicated) |
 | `/api/assets/[symbol]` | `GET` | 0 (Tier-2) / On-demand 180s cache (Tier-1) | Full detail for all 27 tracked Solana perps: 30d HL funding history, quotes, 4-venue funding, spot safety, stress, backtest |

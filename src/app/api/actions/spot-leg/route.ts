@@ -74,7 +74,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const amountUsd = parseAmountUsd(url.searchParams.get('amount'));
   const cfg = ASSET_REGISTRY[symbol];
   const origin = url.origin;
-  const icon = `${origin}/icon.svg`;
+  const icon = `${origin}/brand/basisdesk-logo.png`;
 
   const matrix = await loadMatrixWithFallback({
     redis: safeGetRedis(),

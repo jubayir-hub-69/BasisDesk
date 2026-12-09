@@ -12,9 +12,33 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'BasisDesk — Carry Matrix',
+  metadataBase: new URL('https://basisdesk-theta.vercel.app'),
+  title: {
+    default: 'BasisDesk — Solana Spot-Perp Carry Desk',
+    template: '%s · BasisDesk',
+  },
   description:
-    'Live Solana spot-perp funding carry after real execution costs: Jupiter spot round-trip quotes, Hyperliquid perp fees, breakeven, and liquidation stress.',
+    'Institutional Solana cash-and-carry workbench screening 27 Solana-ecosystem perpetuals after live Jupiter Swap V2 quotes, Hyperliquid L2 depth, CoinGecko on-chain safety gates, and 30-day backtests.',
+  openGraph: {
+    title: 'BasisDesk — Solana Spot-Perp Carry Desk',
+    description:
+      'Live Solana spot-perp funding carry after real execution costs, L2 depth, on-chain spot safety gates, and 30-day historical backtests.',
+    images: [
+      {
+        url: '/brand/basisdesk-logo.png',
+        width: 512,
+        height: 512,
+        alt: 'BasisDesk Brand Logo',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'BasisDesk — Solana Spot-Perp Carry Desk',
+    description:
+      'Live Solana spot-perp funding carry after real Jupiter V2 quotes, Hyperliquid L2 depth, and CoinGecko on-chain safety gates.',
+    images: ['/brand/basisdesk-logo.png'],
+  },
 };
 
 export const viewport: Viewport = {

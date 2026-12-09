@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -18,6 +19,11 @@ const NAV_ITEMS: ReadonlyArray<{ href: string; label: string; match: (path: stri
     label: 'Paper Trading',
     match: (path) => path.startsWith('/blotter'),
   },
+  {
+    href: '/docs',
+    label: 'Docs',
+    match: (path) => path.startsWith('/docs'),
+  },
 ];
 
 export interface TopNavProps {
@@ -29,12 +35,18 @@ export interface TopNavProps {
   walletSlot?: ReactNode;
 }
 
-export function BrandMark({ size = 30 }: { size?: number }) {
+export function BrandMark({ size = 32 }: { size?: number }) {
   return (
-    <span
+    <Image
+      src="/brand/basisdesk-logo-192.png"
+      alt=""
       aria-hidden="true"
-      style={{ width: size, height: size, borderRadius: 9, backgroundColor: '#3ea6ff' }}
-      className="block shrink-0"
+      width={size}
+      height={size}
+      unoptimized
+      priority
+      style={{ width: size, height: size }}
+      className="block shrink-0 rounded-[9px] object-cover ring-1 ring-[#d4a373]/30"
     />
   );
 }
@@ -53,39 +65,40 @@ export function TopNav({ feed, walletSlot }: TopNavProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#1f2733] bg-[#0b0f14]">
-      <div className="bd-wrap flex min-h-[72px] flex-wrap items-stretch justify-between gap-x-4 gap-y-1 sm:h-[72px] sm:flex-nowrap">
-        <div className="flex min-w-0 items-stretch gap-4 sm:gap-9">
-          <Link
-            href="/"
-            className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-[8px]"
-            aria-label="BasisDesk — Carry Matrix"
-          >
-            <BrandMark />
-            <span className="text-[18px] font-bold leading-none text-[#e8edf3]">BasisDesk</span>
-          </Link>
+      <div className="bd-wrap flex flex-wrap items-center justify-between gap-x-4 sm:h-[72px] sm:flex-nowrap">
+        <Link
+          href="/"
+          className="order-1 flex min-h-[54px] shrink-0 items-center gap-2.5 rounded-[8px] sm:min-h-[44px]"
+          aria-label="BasisDesk — Carry Matrix"
+        >
+          <BrandMark />
+          <span className="text-[18px] font-bold leading-none text-[#e8edf3]">BasisDesk</span>
+        </Link>
 
-          <nav aria-label="Primary" className="flex items-stretch gap-1">
-            {NAV_ITEMS.map((item) => {
-              const active = item.match(pathname);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-[44px] items-center whitespace-nowrap border-b-[3px] px-2 text-[14px] transition-colors sm:px-3.5 sm:text-[15px] ${
-                    active
-                      ? 'border-[#3ea6ff] font-semibold text-white'
-                      : 'border-transparent font-medium text-[#9aa7b6] hover:text-[#e8edf3]'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+        <nav
+          aria-label="Primary"
+          className="order-3 flex w-full items-stretch gap-1 border-t border-[#1f2733]/80 sm:order-2 sm:ml-6 sm:mr-auto sm:h-[72px] sm:w-auto sm:border-t-0"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = item.match(pathname);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-[44px] items-center whitespace-nowrap border-b-[3px] px-2.5 text-[14px] transition-colors sm:px-3.5 sm:text-[15px] ${
+                  active
+                    ? 'border-[#3ea6ff] font-semibold text-white'
+                    : 'border-transparent font-medium text-[#9aa7b6] hover:text-[#e8edf3]'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-3 sm:ml-0 sm:gap-[14px]">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-2.5 sm:order-3 sm:ml-0 sm:gap-[14px]">
           <FeedIndicator feed={feed} />
           {walletSlot ? <div className="flex items-center">{walletSlot}</div> : null}
         </div>
