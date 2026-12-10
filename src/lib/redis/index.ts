@@ -16,6 +16,7 @@ export {
   closeRedisClient,
   pingRedis,
   getJson,
+  getJsonBatch,
   setJson,
   type CreateRedisClientOptions,
   type RedisJsonClient,

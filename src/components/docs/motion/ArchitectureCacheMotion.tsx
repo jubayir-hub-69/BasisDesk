@@ -160,7 +160,7 @@ export function ArchitectureCacheMotion() {
                 Upstash Redis Hot Cache
               </text>
               {[
-                'carry:matrix · 1200s',
+                'carry:matrix · 1800s',
                 'jup:quote:* · 420s',
                 'cg:safety:* · 6h',
                 'cg:megafilter · 600s',

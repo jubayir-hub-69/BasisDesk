@@ -337,21 +337,21 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
     expect(spies.runHyperliquidSettledSyncJob).toHaveBeenCalledTimes(1);
   });
 
-  it('skips triggerBackgroundRefreshIfNeeded when fresh (< 75s & !stale) or within 60s cooldown', async () => {
+  it('skips triggerBackgroundRefreshIfNeeded when fresh (< 300s & !stale) or within 240s cooldown', async () => {
     const callOrder: string[] = [];
     const { jobs, spies } = createTrackedJobs(callOrder);
 
     const freshRes = await triggerBackgroundRefreshIfNeeded(
-      { stale: false, ageSeconds: 74 },
+      { stale: false, ageSeconds: BG_THRESHOLDS_MS.TRIGGER_AGE_SEC - 1 },
       { db, redis, now: () => baseNowMs, jobs, skipMigrationCache: true },
     );
     expect(freshRes.status).toBe('fresh_skip');
     expect(spies.runCoinGeckoPollJob).not.toHaveBeenCalled();
 
-    // Recent bg:ts:last_run (< 60s ago) triggers cooldown skip even when stale=true
+    // Recent bg:ts:last_run (< 240s ago) triggers cooldown skip even when stale=true
     await setJson(redis, BG_TS_KEYS.LAST_RUN, baseNowMs - 25_000, 3600);
     const cooldownRes = await triggerBackgroundRefreshIfNeeded(
-      { stale: true, ageSeconds: 180 },
+      { stale: true, ageSeconds: 360 },
       { db, redis, now: () => baseNowMs, jobs, skipMigrationCache: true },
     );
     expect(cooldownRes.status).toBe('cooldown_skip');
@@ -408,13 +408,13 @@ describe('Cloud Background & Scheduled Collector (src/lib/server/background-coll
     expect(tracked1.spies.runMatrixBuildJob).toHaveBeenCalledTimes(1);
     expect(tracked1.spies.runJupiterQuotesJob).not.toHaveBeenCalled();
 
-    // Advance clock past 60s cooldown AND past 180s Jupiter threshold -> Phase A + Phase B!
-    const laterNowMs = baseNowMs + 130_000; // last_jup is now 190s old >= 180s; last_run is 130s old >= 60s
+    // Advance clock past 240s cooldown AND past 180s Jupiter threshold -> Phase A + Phase B!
+    const laterNowMs = baseNowMs + 250_000; // last_jup is now 310s old >= 180s; last_run is 250s old >= 240s
     const callOrder2: string[] = [];
     const tracked2 = createTrackedJobs(callOrder2);
 
     const fullRefresh = await triggerBackgroundRefreshIfNeeded(
-      { stale: false, ageSeconds: 90 },
+      { stale: false, ageSeconds: BG_THRESHOLDS_MS.TRIGGER_AGE_SEC + 15 },
       { db, redis, now: () => laterNowMs, jobs: tracked2.jobs, skipMigrationCache: true },
     );
 

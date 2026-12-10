@@ -172,7 +172,7 @@ const API_ROUTES = [
     route: '/api/matrix',
     method: 'GET',
     upstream: '0 blocking (after() SWR)',
-    desc: 'Returns 10 Tier-2 assets, 27-market scanner, 30 quote pairs, 90 verdicts, and spot safety from Redis carry:matrix (1200s) or Turso fallback.',
+    desc: 'Returns 10 Tier-2 assets, 27-market scanner, 30 quote pairs, 90 verdicts, and spot safety from Redis carry:matrix (1800s) or Turso fallback.',
   },
   {
     route: '/api/assets/[symbol]',
@@ -350,7 +350,7 @@ export default function DocsPage() {
             { k: 'Tracked Universe', v: '27 Solana Perps', sub: '10 Tier-2 + 17 Tier-1' },
             { k: 'Risk Architecture', v: '7 Hard Gates', sub: 'Strict verdict precedence' },
             { k: 'Historical Replay', v: '720h Backtest', sub: 'Real Turso HL prints' },
-            { k: 'Web Read Path', v: '0 Upstream Calls', sub: 'Redis 1200s + Turso fallback' },
+            { k: 'Web Read Path', v: '0 Upstream Calls', sub: 'Redis 1800s + Turso fallback' },
           ].map((stat) => (
             <div
               key={stat.k}
@@ -1067,7 +1067,7 @@ export default function DocsPage() {
         <p className="text-[15px] leading-relaxed text-ink-body">
           All upstream keys (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">COINGECKO_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUPITER_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">REDIS_URL</code>,{' '}
           <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">TURSO_AUTH_TOKEN</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOLANA_RPC_URL</code>) remain strictly server-only. Web requests read
-          directly from Upstash Redis (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">carry:matrix</code> <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1200s</code> TTL spanning Vercel&apos;s 15-minute
+          directly from Upstash Redis (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">carry:matrix</code> <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1800s</code> TTL spanning Vercel&apos;s 15-minute
           schedule) with non-blocking Next.js <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">after()</code> SWR refreshes, single-flight locks, an
           atomic Redis Lua <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">rl:jup &lt;= 1 RPS</code> token bucket, and durable Turso <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">matrix_snapshot</code>{' '}
           stale failover.

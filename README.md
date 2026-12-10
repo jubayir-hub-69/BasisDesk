@@ -88,7 +88,7 @@ flowchart LR
   end
 
   subgraph Storage["Hot Cache & Durable Persistence"]
-    REDIS["Redis Hot Cache\n(carry:matrix 1200s, jup:quote 420s,\ncg:safety 6h, cg:megafilter 600s,\ncg:ws:prices, 500-entry API ledger)"]
+    REDIS["Redis Hot Cache\n(carry:matrix 1800s, jup:quote 420s,\ncg:safety 6h, cg:megafilter 600s,\ncg:ws:prices, 500-entry API ledger)"]
     TURSO["Turso libSQL\n(funding_snapshot, quote_snapshot,\npaper_position, paper_funding,\ndecision_log, matrix_snapshot fallback)"]
   end
 
@@ -116,7 +116,7 @@ flowchart LR
 ### Why Multi-User Web Traffic Never Hits Upstream Rate Limits
 
 - **Non-blocking read path with single-flight stale-while-revalidate:** `GET /api/matrix`, `GET /api/assets/[symbol]` (for all 10 Tier-2 assets), `GET /api/health`, and `GET /api/ledger` return immediately from Redis (`carry:matrix`, `pct:*`, `cg:safety:*`, `ledger`) and indexed Turso primary-key lookups without blocking on upstream APIs. Tier-1 scanner-only assets (`TRUMP`, `PENGU`, etc.) hydrate on-demand when inspected and cache the full detail bundle in Redis (`asset:ondemand:{symbol}`, `180s` TTL).
-- **Zero false staleness across Vercel schedules:** `carry:matrix` uses a `1200s` (20-minute) Redis TTL and `jup:quote:*` uses a `420s` TTL, spanning Vercel's 15-minute scheduled collector cadence (`POST /api/schedules/collect` in `vercel.json`, deduplicated via `sched:exec:*`) while Next.js `after()` SWR refreshes trigger at `>= 75s` age behind a single-flight `lock:cloud-collect` lock.
+- **Zero false staleness across Vercel schedules:** `carry:matrix` uses an `1800s` (30-minute) Redis TTL and `jup:quote:*` uses a `420s` TTL, spanning Vercel's 15-minute scheduled collector cadence (`POST /api/schedules/collect` in `vercel.json`, deduplicated via `sched:exec:*`) while Next.js `after()` SWR refreshes trigger at `>= 300s` age behind a single-flight `lock:cloud-collect` lock.
 - **Distributed `rl:jup` Lua token bucket:** The background collector (60 quotes per 120s cycle), Tier-1 on-demand quotes, interactive Mainnet spot swap routes (`POST /api/swap/order`, `POST /api/swap/execute`), and Solana Blinks (`POST /api/actions/spot-leg`) all share the same atomic Redis Lua token bucket (`rl:jup`, using Redis server `TIME`) enforcing `<= 1 RPS`.
 - **Single-flight collector locks:** Every collector job acquires a `lock:{job}` (`SET NX PX`) lease with token-verified Lua release so concurrent instances never duplicate upstream polls.
 - **Graceful Turso stale fallback:** Every matrix build writes both Redis `carry:matrix` and single-row Turso `matrix_snapshot (id = 1)`. If Redis is cold or unreachable, `GET /api/matrix` and `GET /api/assets/[symbol]` fall back to Turso with `stale: true`, `dataSource: "turso_fallback"`, and accurate source wording (`StaleBanner` + `TopNav` tooltip).
@@ -125,7 +125,7 @@ flowchart LR
 
 | Layer | Key / Table | TTL / Indexing | Purpose |
 | --- | --- | --- | --- |
-| **Redis** | `carry:matrix` | `1200s` | Precomputed matrix snapshot (10 Tier-2 assets, 27-asset scanner, 30 quote pairs, 90 verdicts, safety summaries) |
+| **Redis** | `carry:matrix` | `1800s` | Precomputed matrix snapshot (10 Tier-2 assets, 27-asset scanner, 30 quote pairs, 90 verdicts, safety summaries) |
 | **Redis** | `cg:derivatives` | `60s` | Cached CoinGecko Pro Hyperliquid, Binance Futures, and Pacifica tickers + 27 Solana on-chain spot mid prices |
 | **Redis** | `cg:underlyings` | `60s` | Cached CoinGecko Pro derivatives underlyings (OI, 1h & 24h OI deltas) |
 | **Redis** | `cg:megafilter` | `600s` | Cached CoinGecko Pro `/coins/markets` 27/27 Solana market-cap, volume & 24h performance enrichment |

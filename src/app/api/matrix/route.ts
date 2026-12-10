@@ -1,12 +1,15 @@
 import { after, NextResponse } from 'next/server';
-import { triggerBackgroundRefreshIfNeeded } from '@/lib/server/background-collector';
+import {
+  BG_THRESHOLDS_MS,
+  triggerBackgroundRefreshIfNeeded,
+} from '@/lib/server/background-collector';
 import { loadMatrixWithFallback } from '@/lib/server/matrix-service';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 300;
 
-const BACKGROUND_REFRESH_AGE_SEC = 75;
+const BACKGROUND_REFRESH_AGE_SEC = BG_THRESHOLDS_MS.TRIGGER_AGE_SEC;
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store',

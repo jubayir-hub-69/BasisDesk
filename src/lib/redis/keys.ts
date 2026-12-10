@@ -23,7 +23,7 @@ export const REDIS_KEYS = {
  * Note: `rl:jup` has no TTL (token bucket hash), and `ledger` is a capped list.
  */
 export const REDIS_TTLS_SEC = {
-  CARRY_MATRIX: 1200,
+  CARRY_MATRIX: 1800,
   CG_DERIVATIVES: 60,
   CG_UNDERLYINGS: 60,
   CG_MEGAFILTER: 600,

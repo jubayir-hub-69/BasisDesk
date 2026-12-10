@@ -37,8 +37,8 @@ export const BG_TS_KEYS = {
 } as const;
 
 export const BG_THRESHOLDS_MS = {
-  TRIGGER_AGE_SEC: 75,
-  COOLDOWN_MS: 60_000,
+  TRIGGER_AGE_SEC: 300,
+  COOLDOWN_MS: 240_000,
   JUPITER_MIN_INTERVAL_MS: 180_000,
   TURSO_SNAP_MIN_INTERVAL_MS: 5 * 60 * 1000,
   HOURLY_MIN_INTERVAL_MS: 55 * 60 * 1000,
@@ -537,8 +537,8 @@ export async function runScheduledCollectorCycle(
 /**
  * Non-blocking stale-while-revalidate background refresh triggered via Next.js `after()`
  * on `/api/matrix` requests:
- * - Only triggers when `opts.stale || opts.ageSeconds >= 75`.
- * - Checks Redis cooldown `bg:ts:last_run` (< 60s ago -> immediate skip).
+ * - Only triggers when `opts.stale || opts.ageSeconds >= 300`.
+ * - Checks Redis cooldown `bg:ts:last_run` (< 240s ago -> immediate skip).
  * - Guarded by distributed single-flight lock `lock:cloud-collect` (240s TTL) so
  *   1,000 concurrent visitors trigger AT MOST ONE upstream refresh.
  * - Phase A (~2s): CG + HL poll + `runMatrixBuildJob` -> immediately sets `carry:matrix` live.

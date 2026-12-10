@@ -38,6 +38,7 @@ import {
   cgSafetyKey,
   funding7dKey,
   getJson,
+  getJsonBatch,
   jupQuoteKey,
   pctKey,
   REDIS_KEYS,
@@ -1157,45 +1158,64 @@ export async function runMatrixBuildJob(
         }
       }
 
-      const [
-        cgDerivativesCache,
-        cgUnderlyingsCache,
-        cgMegafilterCache,
-        cgWsPricesCache,
-        hlCtxCache,
-        hlMetaCache,
-        rawQuotes,
-        rawPercentiles,
-        rawTrailing7d,
-        rawSpotSafety,
-      ] = await Promise.all([
-        getJson<CachedCoinGeckoDerivatives>(redis, REDIS_KEYS.CG_DERIVATIVES).catch(() => null),
-        getJson<CachedCoinGeckoUnderlyings>(redis, REDIS_KEYS.CG_UNDERLYINGS).catch(() => null),
-        getJson<CachedCoinGeckoMegafilter>(redis, REDIS_KEYS.CG_MEGAFILTER).catch(() => null),
-        getJson<CachedWsPricesPayload>(redis, REDIS_KEYS.CG_WS_PRICES).catch(() => null),
-        getJson<CachedHyperliquidCtx>(redis, REDIS_KEYS.HL_CTX).catch(() => null),
-        getJson<CachedHyperliquidMeta>(redis, REDIS_KEYS.HL_META).catch(() => null),
-        Promise.all(
-          quoteKeyPlan.map(({ asset, sizeUsd, side }) =>
-            getJson<QuoteSnapshotRow>(redis, jupQuoteKey(asset, sizeUsd, side)).catch(() => null),
-          ),
-        ),
-        Promise.all(
-          ASSETS.map((asset) =>
-            getJson<CachedPercentileRecord>(redis, pctKey(asset)).catch(() => null),
-          ),
-        ),
-        Promise.all(
-          ASSETS.map((asset) =>
-            getJson<CachedTrailing7dRecord>(redis, funding7dKey(asset)).catch(() => null),
-          ),
-        ),
-        Promise.all(
-          ASSETS.map((asset) =>
-            getJson<SpotSafetySnapshot>(redis, cgSafetyKey(asset)).catch(() => null),
-          ),
-        ),
-      ]);
+      const quoteKeys = quoteKeyPlan.map(({ asset, sizeUsd, side }) =>
+        jupQuoteKey(asset, sizeUsd, side),
+      );
+      const pctKeys = ASSETS.map((asset) => pctKey(asset));
+      const trailing7dKeys = ASSETS.map((asset) => funding7dKey(asset));
+      const spotSafetyKeys = ASSETS.map((asset) => cgSafetyKey(asset));
+
+      const coreKeys = [
+        REDIS_KEYS.CG_DERIVATIVES,
+        REDIS_KEYS.CG_UNDERLYINGS,
+        REDIS_KEYS.CG_MEGAFILTER,
+        REDIS_KEYS.CG_WS_PRICES,
+        REDIS_KEYS.HL_CTX,
+        REDIS_KEYS.HL_META,
+      ] as const;
+
+      const allBatchKeys = [
+        ...coreKeys,
+        ...quoteKeys,
+        ...pctKeys,
+        ...trailing7dKeys,
+        ...spotSafetyKeys,
+      ];
+
+      const batchValues = await getJsonBatch<unknown>(redis, allBatchKeys).catch(() =>
+        allBatchKeys.map(() => null),
+      );
+
+      let cursor = 0;
+      const cgDerivativesCache = (batchValues[cursor++] ?? null) as CachedCoinGeckoDerivatives | null;
+      const cgUnderlyingsCache = (batchValues[cursor++] ?? null) as CachedCoinGeckoUnderlyings | null;
+      const cgMegafilterCache = (batchValues[cursor++] ?? null) as CachedCoinGeckoMegafilter | null;
+      const cgWsPricesCache = (batchValues[cursor++] ?? null) as CachedWsPricesPayload | null;
+      const hlCtxCache = (batchValues[cursor++] ?? null) as CachedHyperliquidCtx | null;
+      const hlMetaCache = (batchValues[cursor++] ?? null) as CachedHyperliquidMeta | null;
+
+      const rawQuotes = batchValues.slice(
+        cursor,
+        cursor + quoteKeys.length,
+      ) as Array<QuoteSnapshotRow | null>;
+      cursor += quoteKeys.length;
+
+      const rawPercentiles = batchValues.slice(
+        cursor,
+        cursor + pctKeys.length,
+      ) as Array<CachedPercentileRecord | null>;
+      cursor += pctKeys.length;
+
+      const rawTrailing7d = batchValues.slice(
+        cursor,
+        cursor + trailing7dKeys.length,
+      ) as Array<CachedTrailing7dRecord | null>;
+      cursor += trailing7dKeys.length;
+
+      const rawSpotSafety = batchValues.slice(
+        cursor,
+        cursor + spotSafetyKeys.length,
+      ) as Array<SpotSafetySnapshot | null>;
 
       // Map cached CoinGecko mid prices across ALL 27 tracked assets, overlaid with live WS G1 ticks
       const spotMidPrices: BuildCarryMatrixInput['spotMidPrices'] = {};
@@ -1592,18 +1612,22 @@ export async function runTursoSnapshotsJob(
         }
       }
 
-      const [hlCtxCache, cgDerivCache, cachedQuotes, latestHlRows] = await Promise.all([
-        getJson<CachedHyperliquidCtx>(redis, REDIS_KEYS.HL_CTX).catch(() => null),
-        getJson<CachedCoinGeckoDerivatives>(redis, REDIS_KEYS.CG_DERIVATIVES).catch(() => null),
-        Promise.all(
-          quoteKeyPlan.map(({ asset, sizeUsd, side }) =>
-            getJson<QuoteSnapshotRow>(redis, jupQuoteKey(asset, sizeUsd, side)).catch(() => null),
-          ),
-        ),
+      const snapBatchKeys = [
+        REDIS_KEYS.HL_CTX,
+        REDIS_KEYS.CG_DERIVATIVES,
+        ...quoteKeyPlan.map(({ asset, sizeUsd, side }) => jupQuoteKey(asset, sizeUsd, side)),
+      ];
+
+      const [snapBatchValues, latestHlRows] = await Promise.all([
+        getJsonBatch<unknown>(redis, snapBatchKeys).catch(() => snapBatchKeys.map(() => null)),
         Promise.all(
           ASSETS.map((asset) => getLatestFunding(db, asset, 'hyperliquid').catch(() => null)),
         ),
       ]);
+
+      const hlCtxCache = (snapBatchValues[0] ?? null) as CachedHyperliquidCtx | null;
+      const cgDerivCache = (snapBatchValues[1] ?? null) as CachedCoinGeckoDerivatives | null;
+      const cachedQuotes = snapBatchValues.slice(2) as Array<QuoteSnapshotRow | null>;
 
       const fundingRows: FundingSnapshotRow[] = [];
 

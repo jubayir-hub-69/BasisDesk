@@ -12,6 +12,7 @@ export interface CreateRedisClientOptions {
 
 export interface RedisJsonClient {
   get(key: string): Promise<string | null>;
+  mget?(...keys: string[]): Promise<Array<string | null>>;
   set(key: string, value: string): Promise<unknown>;
   set(key: string, value: string, mode: 'EX', ttlSec: number): Promise<unknown>;
 }
@@ -123,6 +124,37 @@ export async function getJson<T>(redis: RedisJsonClient, key: string): Promise<T
   } catch {
     return null;
   }
+}
+
+/**
+ * Read and parse multiple JSON payloads in a single Redis `MGET` round-trip when
+ * supported by the client (eliminating N-key burst ops), falling back cleanly to
+ * parallel `getJson` calls for minimal mock clients without `mget`.
+ */
+export async function getJsonBatch<T = unknown>(
+  redis: RedisJsonClient,
+  keys: readonly string[],
+): Promise<Array<T | null>> {
+  if (keys.length === 0) {
+    return [];
+  }
+
+  if (typeof redis.mget === 'function') {
+    const rawValues = await redis.mget(...keys);
+    return keys.map((_, idx) => {
+      const raw = rawValues[idx] ?? null;
+      if (raw === null) {
+        return null;
+      }
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return null;
+      }
+    });
+  }
+
+  return Promise.all(keys.map((key) => getJson<T>(redis, key).catch(() => null)));
 }
 
 /**

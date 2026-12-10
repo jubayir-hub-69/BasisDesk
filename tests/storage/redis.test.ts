@@ -9,6 +9,7 @@ import {
   getApiLedger,
   getCacheTelemetryCounts,
   getJson,
+  getJsonBatch,
   JupiterRateLimitTimeoutError,
   jupQuoteKey,
   LEDGER_MAX_ENTRIES,
@@ -235,7 +236,7 @@ describe('Redis key builders, TTLs, and Lua script contracts', () => {
     expect(funding7dKey('SOL')).toBe('funding:7d:SOL');
     expect(lockKey('collect-matrix')).toBe('lock:collect-matrix');
 
-    expect(REDIS_TTLS_SEC.CARRY_MATRIX).toBe(1200);
+    expect(REDIS_TTLS_SEC.CARRY_MATRIX).toBe(1800);
     expect(REDIS_TTLS_SEC.CG_DERIVATIVES).toBe(60);
     expect(REDIS_TTLS_SEC.CG_UNDERLYINGS).toBe(60);
     expect(REDIS_TTLS_SEC.HL_CTX).toBe(60);
@@ -284,6 +285,41 @@ describe('Redis primitives (deterministic contract & virtual-clock verification)
 
     // Invalid TTL rejected
     await expect(setJson(redis, 'bad-ttl', { a: 1 }, 0)).rejects.toThrow(RangeError);
+  });
+
+  it('batches multi-key reads through a single MGET round-trip and falls back cleanly when mget is absent', async () => {
+    const redis = new VerifiedFakeRedis();
+    await setJson(redis, 'k:1', { a: 1 }, 60);
+    await setJson(redis, 'k:2', { b: 2 }, 60);
+    await redis.set('k:bad', '{broken');
+
+    let mgetCalls = 0;
+    const mgetClient: RedisJsonClient = {
+      get: (key) => redis.get(key),
+      set: (key, val, mode?: 'EX', ttl?: number) =>
+        mode && ttl !== undefined ? redis.set(key, val, mode, ttl) : redis.set(key, val),
+      async mget(...keys: string[]) {
+        mgetCalls += 1;
+        return Promise.all(keys.map((k) => redis.get(k)));
+      },
+    };
+
+    const mgetResult = await getJsonBatch<{ a?: number; b?: number }>(mgetClient, [
+      'k:1',
+      'k:missing',
+      'k:2',
+      'k:bad',
+    ]);
+    expect(mgetCalls).toBe(1);
+    expect(mgetResult).toEqual([{ a: 1 }, null, { b: 2 }, null]);
+
+    // Fallback when mock client does not implement mget
+    const fallbackResult = await getJsonBatch<{ a?: number; b?: number }>(redis, [
+      'k:1',
+      'k:missing',
+      'k:2',
+    ]);
+    expect(fallbackResult).toEqual([{ a: 1 }, null, { b: 2 }]);
   });
 
   it('enforces strictly <= 1 req/sec token bucket and wait-loop acquisition', async () => {
