@@ -2,7 +2,7 @@
 
 > **Long Tail: A Solana Hackathon** — *Track 4: Trading & Financial Markets*
 >
-> **Live App:** https://basisdesk-theta.vercel.app/ · **Interactive Docs & 7 Motion Explainers:** https://basisdesk-theta.vercel.app/docs · **License:** [Apache-2.0](LICENSE)
+> **Live App:** https://basisdesk-theta.vercel.app/ · **Demo Video (2:45):** https://youtu.be/3CzKs8xePzs · **Interactive Docs & 7 Motion Explainers:** https://basisdesk-theta.vercel.app/docs · **License:** [Apache-2.0](LICENSE)
 
 **BasisDesk** is an institutional-grade Solana cash-and-carry workbench screening **27 live Solana-ecosystem perpetual markets** — **10 Tier-2 deep-quoted assets** (`SOL`, `JUP`, `BONK`, `WIF`, `PUMP`, `FARTCOIN`, `GRASS`, `PYTH`, `JTO`, `MET`) with precomputed `$1k / $10k / $50k` Jupiter Swap V2 quotes, live Hyperliquid L2 order-book depth, 30-day historical funding backtests, and CoinGecko on-chain spot safety gates, plus **17 Tier-1 long-tail assets** (`TRUMP`, `PENGU`, `RENDER`, `MELANIA`, `W`, `GOAT`, `GRIFFAIN`, `POPCAT`, `PNUT`, `MOODENG`, `ME`, `BOME`, `TNSR`, `IO`, `LAYER`, `SPX`, `BIO`) hydrated live on-demand.
 
@@ -18,6 +18,27 @@ Instead of quoting misleading headline funding APRs, BasisDesk computes **real n
 - **Multi-user Paper Execution Blotter** with live Hyperliquid settled funding print reconciliation and an **Auditable Decision Log** (`CSV` / `JSONL` export)
 - **Connected Wallet Carry Scanner**, optional **non-custodial Solana Mainnet Jupiter V2 spot leg execution**, and **Solana Actions / Blinks** (`/actions.json`, `/api/actions/spot-leg`)
 - **Institutional In-App Documentation (`/docs`) & Adaptive Themes (`Light` / `Dark` / `System`)** with 7 interactive 15–20s motion-graphics explainers and zero-FOUC CSS `color-scheme` + `light-dark()` theming across every page and chart
+
+---
+
+## Demo Video (2:45 · 1080p 60fps)
+
+Watch the full end-to-end production walkthrough of BasisDesk on YouTube or directly inside the interactive documentation player at **[basisdesk-theta.vercel.app/docs#demo-video](https://basisdesk-theta.vercel.app/docs#demo-video)**:
+
+[![BasisDesk — Real Solana Carry Desk Demo Video (2:45, 1080p 60fps)](docs/screenshots/00-demo-video-thumbnail.png)](https://youtu.be/3CzKs8xePzs)
+
+> **Watch on YouTube:** https://youtu.be/3CzKs8xePzs · **In-App Chapter Player:** https://basisdesk-theta.vercel.app/docs#demo-video
+
+| Timestamp | Chapter | What Is Demonstrated |
+| :---: | --- | --- |
+| [0:00](https://youtu.be/3CzKs8xePzs?t=0) | **Intro & The Headline APR Trap** | Why raw perpetual funding APRs mislead traders across slippage, thin L2 depth, and SPL mint risks |
+| [0:20](https://youtu.be/3CzKs8xePzs?t=20) | **Carry Matrix & 27-Market Scanner** | Live `$1k–$50k`, `2x–5x`, `7–90d`, `4% USDC` hurdle controls, 10 deep-quoted Tier-2 assets, and 27/27 Solana perp screening |
+| [0:49](https://youtu.be/3CzKs8xePzs?t=49) | **Cost Waterfall & 4-Venue Funding** | Non-negative `100.0%` Jupiter implied-mid waterfall (`/asset/PUMP`), L2 depth walks, and normalized 4-venue funding (incl. Pacifica) |
+| [1:10](https://youtu.be/3CzKs8xePzs?t=70) | **Safety Gate, Stress & 720h Backtest** | Automated `SPOT RISK GATE` blocking active mint risk (`GRASS`), `marginTables` liquidation stress, and 30-day real Turso replay |
+| [1:32](https://youtu.be/3CzKs8xePzs?t=92) | **Tier-1 Hydration & Paper Blotter** | On-demand `/asset/TRUMP` hydration, wallet-scoped Paper Blotter (`+42.86%` headroom, 1-click HL sync), and 17-column `CSV` / `JSONL` Decision Log |
+| [1:50](https://youtu.be/3CzKs8xePzs?t=110) | **Mainnet Spot Swap & Solana Blinks** | Non-custodial Phantom + Jupiter Swap V2 spot execution, two verified Mainnet Solscan receipts (`jupiterz` & `metis`), and Solana Blinks `v2.1.3` |
+| [2:12](https://youtu.be/3CzKs8xePzs?t=132) | **Zero-Rate-Limit Cache & `/docs`** | Live API Ledger (`93%` web cache hit, `0` errors, atomic Lua `rl:jup`), Light/Dark/System themes, and 7 interactive motion explainers |
+| [2:32](https://youtu.be/3CzKs8xePzs?t=152) | **Summary & Live Links** | `27/27` live Solana perps, `171/171` passing tests, Apache-2.0 open source, and CoinGecko / GeckoTerminal attribution |
 
 ---
 
@@ -345,18 +366,6 @@ npm run lint      # ESLint checks
 | `/api/actions/spot-leg/[symbol]` | `GET` / `POST` | `rl:jup` gated (POST) | Wildcard path-parameter Blink route mapped by `/actions.json` (`/asset/* -> /api/actions/spot-leg/*`) |
 | `/api/ledger` | `GET` | 0 | Live 500-entry Redis API ledger, lifetime read-cache telemetry, and WebSocket `G1` status |
 | `/api/health` | `GET` | 0 | Redis + Turso connectivity and carry matrix freshness diagnostics |
-
----
-
-## Demo Video
-
-> **Demo Video (`<= 3 minutes`) — TBD (link to be added upon upload prior to submission)**
->
-> *Walkthrough plan:*
-> 1. Live Carry Matrix & 27-Market Long-Tail Scanner (`/`) — adjusting notional (`$1k / $10k / $50k`), leverage (`2x / 3x / 5x`), horizon (`7–90d`), and USDC risk-free hurdle, showing live `SPOT RISK GATE` protection (`GRASS`) and screening all 27 Solana perps.
-> 2. Asset Detail (`/asset/PUMP` & `/asset/SOL`) — non-negative Jupiter implied-mid Cost Waterfall (`100.0%` + `Spot Oracle Divergence`), CoinGecko On-Chain Spot Safety Gate + Smart Money flow, 30-day Real Historical Carry Backtest, 4-venue funding including Pacifica (Solana), Squeeze Radar, and Copy Blink.
-> 3. Tier-1 On-Demand Hydration (`/asset/TRUMP`) & API Ledger Drawer — live on-demand quote/safety hydration and Redis API + WebSocket `G1` telemetry.
-> 4. Paper Execution Blotter, Decision Log & Non-Custodial Spot Swap (`/blotter`) — opening/reconciling a paper carry position, exporting `CSV` / `JSONL` Decision Log, scanning connected wallet carry opportunities, and previewing a safety-guarded Mainnet Jupiter V2 spot leg.
 
 ---
 

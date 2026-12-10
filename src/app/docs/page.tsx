@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Layers,
+  PlayCircle,
   ShieldAlert,
   ShieldCheck,
   Wallet,
@@ -15,6 +16,7 @@ import {
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { DemoVideoPlayer } from '@/components/docs/DemoVideoPlayer';
 import { DocsShell } from '@/components/docs/DocsShell';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import {
@@ -303,6 +305,13 @@ export default function DocsPage() {
             <span>Open Live Carry Matrix</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
+          <a
+            href="#demo-video"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] border border-accent/45 bg-raised/70 px-4 text-[13px] font-semibold text-ink transition-colors hover:border-accent"
+          >
+            <PlayCircle size={15} className="text-accent" aria-hidden="true" />
+            <span>Watch Demo (2:45)</span>
+          </a>
           <Link
             href="/asset/PUMP"
             className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] border border-line-strong bg-canvas px-4 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:text-ink"
@@ -354,6 +363,29 @@ export default function DocsPage() {
           ))}
         </div>
       </header>
+
+      {/* ===================================================================== */}
+      {/* SECTION 00: FULL PRODUCT DEMO VIDEO (YOUTUBE EMBED + CHAPTERS)        */}
+      {/* ===================================================================== */}
+      <section id="demo-video" className="bd-docs-section space-y-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="bd-num inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-raised text-[12px] font-bold text-accent">
+            00
+          </span>
+          <PlayCircle size={18} className="text-accent" aria-hidden="true" />
+          <h2 className="text-[22px] font-bold tracking-[-0.015em] text-ink">
+            Demo Video — End-to-End Production Walkthrough (2:45)
+          </h2>
+        </div>
+
+        <p className="text-[15px] leading-relaxed text-ink-body">
+          Watch the complete 1080p 60fps walkthrough of BasisDesk running against live CoinGecko
+          Pro, Jupiter Swap V2, Hyperliquid, Pacifica, Redis, and Turso feeds—including real
+          verified Solana Mainnet spot swaps on Solscan.
+        </p>
+
+        <DemoVideoPlayer />
+      </section>
 
       {/* ===================================================================== */}
       {/* SECTION 01: STARTER OVERVIEW                                          */}

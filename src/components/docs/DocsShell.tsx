@@ -14,6 +14,7 @@ export interface DocsNavSection {
 }
 
 export const DOCS_SECTIONS: readonly DocsNavSection[] = [
+  { id: 'demo-video', number: '00', title: 'Demo Video Walkthrough (2:45)', shortTitle: 'Demo Video (2:45)' },
   { id: 'overview', number: '01', title: 'Starter Overview', shortTitle: 'Overview & Benefits' },
   { id: 'carry-matrix', number: '02', title: 'Carry Matrix & 27-Market Scanner', shortTitle: '27-Market Scanner' },
   { id: 'methodology', number: '03', title: 'Exact Formulas & Cost Waterfall', shortTitle: 'Formulas & Waterfall' },
@@ -234,6 +235,7 @@ export function DocsShell({ children }: DocsShellProps) {
                     { href: '/', label: 'Carry Matrix (27 Markets)' },
                     { href: '/asset/PUMP', label: 'PUMP Breakdown' },
                     { href: '/blotter', label: 'Paper Trading & Log' },
+                    { href: 'https://youtu.be/3CzKs8xePzs', label: 'Demo Video (YouTube)', external: true },
                     { href: '/api/health', label: 'Live Health JSON', external: true },
                     { href: '/actions.json', label: 'Solana Blinks Manifest', external: true },
                   ].map((item) =>
