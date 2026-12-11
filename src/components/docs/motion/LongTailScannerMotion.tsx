@@ -161,7 +161,7 @@ export function LongTailScannerMotion() {
                 JTO · MET (6 Deep Long-Tail)
               </text>
               <text x="14" y="108" fill="#9aa7b6" fontSize="11">
-                60 Jupiter V2 quotes / 120s
+                60 Jupiter V2 quotes / 180s
               </text>
               <text x="14" y="125" fill="#9aa7b6" fontSize="11">
                 10 L2 books · 720h Turso history

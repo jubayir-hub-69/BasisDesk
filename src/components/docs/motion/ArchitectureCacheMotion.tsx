@@ -48,7 +48,7 @@ export function ArchitectureCacheMotion() {
               {[
                 { name: 'CoinGecko Pro + WS G1', detail: '5.1 calls/min (1% limit)', y: 0, color: '#34d399' },
                 { name: 'Hyperliquid Info API', detail: '60 wt/min (5% limit)', y: 102, color: '#3ea6ff' },
-                { name: 'Jupiter Swap V2 API', detail: '60 quotes / 120s cycle', y: 204, color: '#fbbf24' },
+                { name: 'Jupiter Swap V2 API', detail: '60 quotes / 180s cycle', y: 204, color: '#fbbf24' },
                 { name: 'Solana Mainnet RPC', detail: '15s cached balance proxy', y: 306, color: '#9aa7b6' },
               ].map((u) => (
                 <g key={u.name} transform={`translate(0, ${u.y})`}>
@@ -157,7 +157,7 @@ export function ArchitectureCacheMotion() {
                 strokeOpacity={timeSec >= 5.5 && timeSec < 11 ? 0.85 : 1}
               />
               <text x="16" y="28" fill="#34d399" fontSize="13" fontWeight="700">
-                Upstash Redis Hot Cache
+                Redis Cloud Hot Cache
               </text>
               {[
                 'carry:matrix · 1800s',

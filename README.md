@@ -82,7 +82,7 @@ flowchart LR
   end
 
   subgraph Collector["Collector (src/collector/index.ts & Cloud SWR)"]
-    JOBS["Scheduled Jobs\nCG/HL/Matrix 60s · Jupiter 120s (60 quotes)\nTurso 300s · Backfill/Pct/7dAvg/Accrual 3600s\nSpot Safety 6h · WebSocket G1 (daemon)"]
+    JOBS["Scheduled Jobs\nCG/HL/Matrix 60s · Jupiter 180s (60 quotes)\nTurso 300s · Backfill/Pct/7dAvg/Accrual 3600s\nSpot Safety 6h · WebSocket G1 (daemon)"]
     RL["Redis Lua Token Bucket\n(rl:jup <= 1 RPS)"]
     LOCKS["Single-Flight Locks\n(lock:* SET NX PX)"]
   end
@@ -117,7 +117,7 @@ flowchart LR
 
 - **Non-blocking read path with single-flight stale-while-revalidate:** `GET /api/matrix`, `GET /api/assets/[symbol]` (for all 10 Tier-2 assets), `GET /api/health`, and `GET /api/ledger` return immediately from Redis (`carry:matrix`, `pct:*`, `cg:safety:*`, `ledger`) and indexed Turso primary-key lookups without blocking on upstream APIs. Tier-1 scanner-only assets (`TRUMP`, `PENGU`, etc.) hydrate on-demand when inspected and cache the full detail bundle in Redis (`asset:ondemand:{symbol}`, `180s` TTL).
 - **Zero false staleness across Vercel schedules:** `carry:matrix` uses an `1800s` (30-minute) Redis TTL and `jup:quote:*` uses a `420s` TTL, spanning Vercel's 15-minute scheduled collector cadence (`POST /api/schedules/collect` in `vercel.json`, deduplicated via `sched:exec:*`) while Next.js `after()` SWR refreshes trigger at `>= 300s` age behind a single-flight `lock:cloud-collect` lock.
-- **Distributed `rl:jup` Lua token bucket:** The background collector (60 quotes per 120s cycle), Tier-1 on-demand quotes, interactive Mainnet spot swap routes (`POST /api/swap/order`, `POST /api/swap/execute`), and Solana Blinks (`POST /api/actions/spot-leg`) all share the same atomic Redis Lua token bucket (`rl:jup`, using Redis server `TIME`) enforcing `<= 1 RPS`.
+- **Distributed `rl:jup` Lua token bucket:** The background collector (60 quotes per 180s cycle), Tier-1 on-demand quotes, interactive Mainnet spot swap routes (`POST /api/swap/order`, `POST /api/swap/execute`), and Solana Blinks (`POST /api/actions/spot-leg`) all share the same atomic Redis Lua token bucket (`rl:jup`, using Redis server `TIME`) enforcing `<= 1 RPS`.
 - **Single-flight collector locks:** Every collector job acquires a `lock:{job}` (`SET NX PX`) lease with token-verified Lua release so concurrent instances never duplicate upstream polls.
 - **Graceful Turso stale fallback:** Every matrix build writes both Redis `carry:matrix` and single-row Turso `matrix_snapshot (id = 1)`. If Redis is cold or unreachable, `GET /api/matrix` and `GET /api/assets/[symbol]` fall back to Turso with `stale: true`, `dataSource: "turso_fallback"`, and accurate source wording (`StaleBanner` + `TopNav` tooltip).
 
@@ -131,7 +131,7 @@ flowchart LR
 | **Redis** | `cg:megafilter` | `600s` | Cached CoinGecko Pro `/coins/markets` 27/27 Solana market-cap, volume & 24h performance enrichment |
 | **Redis** | `cg:safety:{asset}` | `21600s` (6h) | Cached CoinGecko On-Chain Spot-Leg Safety Gate (`/info`, `/top_holders`, `/top_traders`, `#1` wallet `/pnl`) |
 | **Redis** | `cg:wallet:{address}` | `60s` | Cached CoinGecko On-Chain wallet SPL token balances for Connected Wallet Carry Scanner |
-| **Redis** | `cg:ws:prices` / `cg:ws:telemetry` | `120s` / `120s` | CoinGecko WebSocket `G1` live on-chain spot prices and stream telemetry (daemon mode) |
+| **Redis** | `cg:ws:prices` / `cg:ws:telemetry` | `120s` / `180s` | CoinGecko WebSocket `G1` live on-chain spot prices and stream telemetry (daemon mode) |
 | **Redis** | `hl:ctx` | `60s` | Cached Hyperliquid `assetCtxs` (all 27), `predictedFundings` (all 27), and L2 order-book slippage summaries (10) |
 | **Redis** | `hl:meta` | `3600s` | Cached Hyperliquid `universe` metadata and live `marginTables` tiers (all 27) |
 | **Redis** | `jup:quote:{asset}:{sizeUsd}:{side}` | `420s` | Real Jupiter Swap V2 quotes (`10 Tier-2 assets × 3 sizes × 2 sides = 60 keys`) |
@@ -156,7 +156,7 @@ flowchart LR
 
 ## Methodology & Exact Formulas
 
-Every calculation lives in pure, deterministic, unit-tested modules under `src/lib/math/` (`21` test files, `171` unit & integration tests) with live-verified venue contracts documented in [`docs/day1-findings.md`](docs/day1-findings.md).
+Every calculation lives in pure, deterministic, unit-tested modules under `src/lib/math/` (`21` test files, `172` unit & integration tests) with live-verified venue contracts documented in [`docs/day1-findings.md`](docs/day1-findings.md).
 
 ### Step 1 — Cross-Venue Funding Normalization (`src/lib/math/funding.ts`)
 
@@ -260,7 +260,7 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
 ## How Solana is used
 
 1. **27 Verified Mainnet SPL Mints (`src/lib/assets.ts`):** Every tracked asset (10 Tier-2 + 17 Tier-1 + USDC) is pinned to its live-verified Solana Mainnet SPL mint address and on-chain decimals.
-2. **60 Pre-Computed Jupiter Swap V2 Quotes (`src/lib/clients/jupiter.ts`):** Every 120 seconds, the collector fetches `60` live `GET /swap/v2/order` quotes (`10 Tier-2 assets × 3 sizes × 2 sides`) through the distributed `rl:jup` Lua token bucket (`<= 1 RPS`), measuring real Solana aggregator (`metis`) and RFQ (`jupiterz`) execution friction without double-counting `feeBps`.
+2. **60 Pre-Computed Jupiter Swap V2 Quotes (`src/lib/clients/jupiter.ts`):** Every 180 seconds, the collector fetches `60` live `GET /swap/v2/order` quotes (`10 Tier-2 assets × 3 sizes × 2 sides`) through the distributed `rl:jup` Lua token bucket (`<= 1 RPS`), measuring real Solana aggregator (`metis`) and RFQ (`jupiterz`) execution friction without double-counting `feeBps`.
 3. **Non-Custodial Wallet Standard Connect, Server-Proxied Balances & Wallet Carry Scanner:** Lean Wallet Standard discovery (Phantom, Solflare, Backpack) pairs with `GET /api/solana/balances` (15s cached RPC proxy) and `GET /api/solana/wallet-carry` (CoinGecko on-chain wallet scanner) to suggest carry tiers, scan idle SPL holdings for positive carry yields, and bind isolated Paper Blotter portfolios + Decision Logs to `wallet:<pubkey>` (or `HttpOnly` `basisdesk_uid` cookie when disconnected).
 4. **Safety-First Non-Custodial Mainnet Spot Swap (`SpotSwapModal.tsx`):** Server-enforced `mainnet-beta` guard (`403 MAINNET_ONLY`), **`$25` USDC safe default** (with secondary `"Sync matrix"` quick-fill and explicit confirmation guard for swaps `>= $500`), client-side `VersionedTransaction` signing, Solscan receipt link, and 1-click pairing into a Paper Blotter short perp.
 5. **Solana Actions / Blinks (`/actions.json`, `/api/actions/spot-leg`):** Standards-compliant Solana Actions (`v2.1.3` headers, `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` Mainnet chain ID, CORS `*`, `rl:jup` rate-limited `POST` returning unsigned Jupiter V2 `VersionedTransaction`) with 1-click `"Copy Blink"` buttons on every asset detail page.
@@ -274,7 +274,7 @@ BasisDesk integrates the **CoinGecko Pro API** (`https://pro-api.coingecko.com/a
 - **Node.js 20+** and **npm**
 - **CoinGecko Pro API key** (`COINGECKO_API_KEY`)
 - **Jupiter API key** (`JUPITER_API_KEY`, recommended for Swap V2 reliability)
-- **Redis** instance (local `redis://127.0.0.1:6379` or Upstash TLS `rediss://...`)
+- **Redis** instance (local `redis://127.0.0.1:6379` or Redis Cloud `redis://...` / TLS `rediss://...`)
 - **Turso (libSQL)** database URL + auth token (or local `file:./basisdesk.db` libSQL file)
 
 ### 1. Clone, Install & Configure Environment
@@ -338,7 +338,7 @@ Open `http://localhost:3000`.
 ### 5. Run Verification Suites
 
 ```bash
-npm test          # 21 Vitest suites / 171 unit & integration tests
+npm test          # 21 Vitest suites / 172 unit & integration tests
 npm run typecheck # Strict TypeScript type-checking (tsc --noEmit)
 npm run lint      # ESLint checks
 ```

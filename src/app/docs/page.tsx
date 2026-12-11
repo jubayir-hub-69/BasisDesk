@@ -582,7 +582,7 @@ export default function DocsPage() {
               </span>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
-              Precomputed <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">$1,000 / $10,000 / $50,000</code> buy+sell Jupiter V2 quotes every 120s, live
+              Precomputed <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">$1,000 / $10,000 / $50,000</code> buy+sell Jupiter V2 quotes every 180s, live
               Hyperliquid L2 order books, 720-hour Turso funding history, and 6-hour Spot Safety
               Gates. Opening any Tier-2 detail page performs <strong className="text-ink">0</strong>{' '}
               upstream API calls.
@@ -650,7 +650,7 @@ export default function DocsPage() {
         <p className="text-[15px] leading-relaxed text-ink-body">
           Every financial figure in BasisDesk is produced by pure, deterministic, unit-tested
           modules under <code className="rounded bg-surface px-1.5 py-0.5 text-[13px] text-accent">src/lib/math/</code>{' '}
-          (21 Vitest suites / 171 passing tests). Every equation below matches the live production
+          (21 Vitest suites / 172 passing tests). Every equation below matches the live production
           code 1-to-1.
         </p>
 
@@ -1067,7 +1067,7 @@ export default function DocsPage() {
         <p className="text-[15px] leading-relaxed text-ink-body">
           All upstream keys (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">COINGECKO_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">JUPITER_API_KEY</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">REDIS_URL</code>,{' '}
           <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">TURSO_AUTH_TOKEN</code>, <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">SOLANA_RPC_URL</code>) remain strictly server-only. Web requests read
-          directly from Upstash Redis (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">carry:matrix</code> <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1800s</code> TTL spanning Vercel&apos;s 15-minute
+          directly from Redis Cloud (<code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">carry:matrix</code> <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">1800s</code> TTL spanning Vercel&apos;s 15-minute
           schedule) with non-blocking Next.js <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">after()</code> SWR refreshes, single-flight locks, an
           atomic Redis Lua <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">rl:jup &lt;= 1 RPS</code> token bucket, and durable Turso <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink">matrix_snapshot</code>{' '}
           stale failover.
